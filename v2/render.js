@@ -5,6 +5,9 @@
 let ZOOM=1,DPR=1,VW=800,VH=600;    // VW×VH: visible area in world units
 let torchPhase=0,ambTimer=2500,beatTimer=0,hitStop=0,critFlash=0,AUTO=false,autoNextT=0;
 let GLOWQ=[],RINGS=[],SLOWT=0,AUTOQ=1,miniT=0;
+// shake and flashes: off by choice, or by default when the device asks for less motion
+const STILL=matchMedia('(prefers-reduced-motion: reduce)');
+const calm=()=>typeof OPTS!=='undefined'&&OPTS.shake!==undefined?!OPTS.shake:STILL.matches;
 const R0=Math.random;              // looks never draw from the seeded dungeon dice
 
 function resizeCanvas(){
@@ -190,6 +193,7 @@ function render(ts){
     if(G.maxHp&&G.hp>0&&G.hp/G.maxHp<.25){beatTimer-=dt;if(beatTimer<=0){sfx('heartbeat');beatTimer=950;}}
   }
   camX+=(tCamX-camX)*ease(.18,dt);camY+=(tCamY-camY)*ease(.18,dt);
+  if(calm()){shake=0;critFlash=0;hitStop=0;}
   let sx=0,sy=0;if(shake>0){sx=(R0()-.5)*shake*1.5;sy=(R0()-.5)*shake*1.5;shake*=Math.pow(.86,F);if(shake<.3)shake=0;}
   const S=ZOOM*DPR,X0=camX-sx,Y0=camY-sy;
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';

@@ -9,7 +9,8 @@ const CHANGED = new Set([
   'showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
-  // tools, puzzle rooms and bosses
+  // gear text and tools, puzzle rooms and bosses
+  'makeVariant', 'upgradedName',
   'checkSecrets', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
@@ -389,6 +390,43 @@ const checks = {
     const { p, down, move, up, rest } = await thumb(open), hint = () => p.evaluate(() => document.getElementById('stick-hint').classList.contains('on'));
     assert.strictEqual(await p.evaluate(() => document.getElementById('m-dpad')), null); await rest(100); assert.strictEqual(await hint(), true);
     await down(200, 300); await move(250, 300); await rest(150); await up(); assert.strictEqual(await hint(), false); assert.strictEqual(await p.evaluate(() => optsLoad().stick), true);
+  },
+  async 'no cheap ways out'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); G.regenItem = 1; G.hp = 100; for (let i = 0; i < 8; i++) { waitTurn(); await settled(); } const h0 = G.hp; for (let i = 0; i < 8; i++) { waitTurn(); await settled(); } ok('waiting does not heal', G.hp === h0 && h0 <= 101);
+      const e = foe('ogre', 3, 0); beginFight(false, e); const h = G.hp; e.asleep = true; e.sleepTurns = 9; e.plan = null; endTurn(); await settled(); ok('a fight does', G.hp === h + 1);
+      MAP[G.y + 1][G.x] = T.STAIR; tryMove(0, 1); await settled(); ok('no stairs in a fight', !overlayOpen() && FIGHT); ENEMIES = []; endFight(); stairPrompt(); const go = () => document.querySelector('#generic-panel [data-st="go"]'); ok('open when quiet', overlayOpen() && go().getAttribute('aria-disabled') !== 'true'); closeGeneric(); busy = false;
+      const g = foe('reddragon', 8, 5); g.guardian = true; g.aware = false; stairPrompt(); const was = G.floor; go().click(); ok('guardian holds the stairs', go() && go().getAttribute('aria-disabled') === 'true' && G.floor === was && overlayOpen()); closeGeneric(); busy = false; ENEMIES = []; stairPrompt(); ok('until it falls', go().getAttribute('aria-disabled') !== 'true'); return done();
+    });
+  },
+  async 'gear says what it gives'({ open }) {
+    const p = await open('v2.html');
+    return p.evaluate(() => {
+      const bad = []; let n = 0; for (const b of Object.keys(ITEMS).filter(k => ITEMS[k].slot)) for (const r of ['rare', 'legendary']) { let k = makeVariant(b, r); for (let i = 0; i < 4 && k; i++, k = upgradedName(k)) { n++; const t = ITEMS[k], d = t.desc, want = [t.ac && `+${t.ac} AC`.toLowerCase(), t.maxhp && `+${t.maxhp} max hp`, t.atk && `+${t.atk} to hit`, t.dodge && `+${Math.round(t.dodge * 100)}% dodge`, t.save && `+${t.save} to all`, t.regen && `regenerate ${t.regen}`, t.bonus && `+${t.bonus}`].filter(Boolean); if (want.some(w => !d.toLowerCase().includes(w)) || /undefined|\[/.test(d)) bad.push(k + ': ' + d); } }
+      if (bad.length) throw new Error(bad.slice(0, 4).join(' | ')); return n + ' pieces';
+    });
+  },
+  async 'on a phone every option is on screen, with its name'({ open }) {
+    const p = await arena(open, 4, { ...devices['iPhone 13'], defaultBrowserType: undefined });
+    await p.evaluate(() => { const { foe } = kit(); G.level = 14; G.classLevels = { wizard: 14 }; recalcFeats(); G.slots = G.maxSlots = 13; G.tools = { lantern: true, bombs: true, hook: true }; Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)).forEach(k => G.inv[k] = 1); beginFight(false, foe('ogre', 4, 0)); updateSidebar(); });
+    const found = []; for (const g of ['Spells', 'Skills', 'Items']) {
+      await p.click(`[data-g="${g}"]`); await p.waitForTimeout(80);
+      found.push(...await p.evaluate(() => { const T = document.getElementById('hud-tray'), R = T.getBoundingClientRect(); if (R.left < 0 || R.right > innerWidth || R.top < 0) throw new Error('tray off screen'); return [...T.querySelectorAll('.tr')].map(b => { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); if (r.height < 44 || r.right > R.right - 4 || r.bottom > innerHeight) throw new Error('bad button ' + b.textContent); return b.querySelector('.tn').textContent; }); }));
+    }
+    const all = await p.evaluate(() => SLOTS.filter(s => s.group !== 'Attack').map(s => s.name)); assert.deepStrictEqual([...found].sort(), [...all].sort());
+    await p.click('[data-g="Skills"]'); await p.locator('.tr', { hasText: 'Hookshot' }).click(); assert.deepStrictEqual(await p.evaluate(() => [AIM.name, TRAY]), ['hook', null]);
+    await p.click('[data-g="Items"]'); await p.touchscreen.tap(195, 120); await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => [TRAY, FIGHT.move, FIGHT.action]), [null, 5, true]); return all.length + ' options';
+  },
+  async 'a click on the bar never reaches the map behind it'({ open }) {
+    const p = await arena(open, 4); await p.evaluate(() => { window.leaks = 0; const h = handleClick; handleClick = (...a) => { leaks++; h(...a); }; const { foe } = kit(); beginFight(false, foe('ogre', 4, 0)); updateSidebar(); });
+    const n = await p.locator('#hud-acts [data-i]').count(); for (let i = 0; i < Math.min(n, 5); i++) await p.locator('#hud-acts [data-i]').nth(i).click();
+    assert.strictEqual(await p.evaluate(() => leaks), 0); await p.mouse.click(500, 300); assert.strictEqual(await p.evaluate(() => leaks), 1, 'the map still takes clicks');
+  },
+  async 'stillness is respected, and links have a preview'({ open }) {
+    const p = await arena(open, 0, { reducedMotion: 'reduce' }); assert.deepStrictEqual(await p.evaluate(async () => { shake = 20; critFlash = 1; await new Promise(r => setTimeout(r, 200)); return [calm(), shake, critFlash]; }), [true, 0, 0]);
+    assert.strictEqual(await p.evaluate(() => { OPTS.shake = true; return calm(); }), false);
+    for (const f of ['index.html', 'v2.html']) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert(/og:image" content="[^"]*share\.jpg/.test(h) && /og:description/.test(h), f); } assert(fs.statSync(path.join(ROOT, 'share.jpg')).size < 300000);
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');

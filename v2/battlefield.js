@@ -76,7 +76,7 @@ function drawPlanTags(){
     if(!e.aware)return;
     const [icon,txt,col]=planTag(e);let [x,y]=foeTop(e);y-=14;
     ctx.font=`700 ${16*s}px Alegreya,serif`;const w=ctx.measureText(txt).width+34*s,h=24*s;
-    if(x>camX-TS&&x<camX+VW+TS)x=Math.max(camX+w/2+6,Math.min(camX+VW-w/2-6,x));y=Math.max(camY+(ENEMIES.some(q=>q.finalBoss&&alert(q)&&inView(q))?118:ENEMIES.some(q=>q.boss&&alert(q)&&inView(q))?88:44)/ZOOM,y); // stay on screen
+    if(x>camX-TS&&x<camX+VW+TS)x=Math.max(camX+w/2+6,Math.min(camX+VW-w/2-6,x));y=Math.max(camY+(ENEMIES.some(q=>q.finalBoss&&alert(q)&&inView(q))?(MOBILE?178:118):ENEMIES.some(q=>q.boss&&alert(q)&&inView(q))?(MOBILE?160:88):MOBILE?98:44)/ZOOM,y); // stay on screen
     for(let n=0;n<6;n++){const hit=TAGS.find(t=>Math.abs(t.x-x)<(t.w+w)/2+3&&Math.abs(t.y-y)<h+2);if(!hit)break;y=hit.y-h-4;} // never let two plans cover each other
     TAGS.push({x,y,w,h});
     ctx.fillStyle='rgba(12,7,14,.9)';ctx.strokeStyle=col;ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(x-w/2,y-h/2);ctx.lineTo(x+w/2,y-h/2);ctx.lineTo(x+w/2,y+h/2);ctx.lineTo(x+6,y+h/2);ctx.lineTo(x,y+h/2+7);ctx.lineTo(x-6,y+h/2);ctx.lineTo(x-w/2,y+h/2);ctx.closePath();ctx.fill();ctx.stroke();
@@ -130,6 +130,7 @@ function placeForecast(){ // beside the target, wherever it hides the least
 }
 function handleClick(mx,my){
   if(DLG){advanceDialogue();return;}
+  if(closeTray())return; // a tap outside just puts the tray away
   if(busy||gameOver||overlayOpen())return;
   if(WALK){WALK=null;return;}
   const p=pointTile(mx,my),I=intentAt(p.foe?p.foe.x:p.x,p.foe?p.foe.y:p.y,p.foe);KEYFOE=null;
@@ -152,7 +153,7 @@ const FEAT_COST={second_wind:'bonus',rage:'bonus',cunning_dash:'bonus',lay_on_ha
 const quickPotion=()=>['Health Potion','Greater Potion','Scroll of Healing'].find(n=>G.inv[n]>0);
 function slots(){
   const L=[],can=c=>!FIGHT||!c||FIGHT[c]||(c==='action'&&FIGHT.strikes>0);
-  const add=(id,icon,name,cost,on,run,tip,off,n)=>L.push({id,icon,name,cost,on,run,tip,off:off||!can(cost),n});
+  const add=(id,icon,name,cost,on,run,tip,off,n)=>L.push({id,icon,name,cost,on,run,tip,off:off||!can(cost),n,group:/^sp-/.test(id)?'Spells':/^(it-|potion|pack)/.test(id)?'Items':id==='weapon'?'Attack':id==='rest'?'Rest':'Skills'});
   add('weapon',`⟦${G.weapon.name}⟧`,G.weapon.name,'action',AIM?AIM.kind==='weapon':!casterDefault(),()=>setAim(casterDefault()||AIM?{kind:'weapon',name:G.weapon.name}:null),`${G.weapon.dmg} damage`);
   (G.spells||[]).forEach(n=>{const s=SPELLS[n];if(!s)return;const d=casterDefault();
     add('sp-'+n,SPELL_ICON[n]||'✨',n,s.bonus?'bonus':'action',AIM?AIM.kind==='spell'&&AIM.name===n:!!d&&d.name===n,()=>s.self?castSpell(n):setAim({kind:'spell',name:n}),s.desc+(s.cost?` Uses ${s.cost} spell slot${s.cost>1?'s':''}.`:''),s.cost>G.slots||(FIGHT&&!s.bonus&&!FIGHT.action),s.cost||'');});
@@ -169,7 +170,33 @@ function slots(){
 let SLOTS=[];
 function renderActions(){
   SLOTS=slots();const bar=document.getElementById('hud-acts');
-  bar.innerHTML=SLOTS.map((s,i)=>`<button class="slot2${s.on?' on':''}${s.off?' off':''}" data-i="${i}" title="${(s.name+'. '+(s.tip||'')).replace(/"/g,'&quot;')}" aria-label="${s.name.replace(/"/g,'&quot;')}"><span class="si">${s.icon}</span>${s.n!==undefined&&s.n!==''?`<span class="sn2">${s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}${i<10&&!MOBILE?`<span class="sk">${(i+1)%10}</span>`:''}</button>`).join('');
+  if(MOBILE){renderGroups(bar);return;}
+  closeTray();
+  bar.innerHTML=SLOTS.map((s,i)=>`<button class="slot2${s.on?' on':''}${s.off?' off':''}" data-i="${i}" aria-label="${s.name.replace(/"/g,'&quot;')}"><span class="si">${s.icon}</span>${s.n!==undefined&&s.n!==''?`<span class="sn2">${s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}${i<10&&!MOBILE?`<span class="sk">${(i+1)%10}</span>`:''}</button>`).join('');
+}
+// ── ON A PHONE ── four groups, each opening a tray where everything has its name
+let TRAY=null;
+const GROUP_ICON={Spells:'✨',Skills:'🤜',Items:'🎒',Rest:'🏕'};
+function renderGroups(bar){
+  const G4=FIGHT?['Attack','Spells','Skills','Items']:['Rest','Spells','Skills','Items'];
+  bar.innerHTML=G4.map(g=>{
+    const L=SLOTS.filter(s=>s.group===g);if(!L.length)return '';
+    const on=L.find(s=>s.on),one=g==='Attack'||g==='Rest',s=one?L[0]:on||null;
+    return `<button class="slot2 grp${on?' on':''}${TRAY===g?' open':''}${L.every(q=>q.off)?' off':''}" data-g="${g}" aria-expanded="${TRAY===g}"><span class="si">${s?s.icon:GROUP_ICON[g]}</span>${g==='Rest'?`<span class="sn2">${L[0].n}</span>`:''}<span class="gl">${g}</span></button>`;}).join('');
+  if(TRAY&&!SLOTS.some(s=>s.group===TRAY))TRAY=null;
+  const t=document.getElementById('hud-tray');t.style.display=TRAY?'grid':'none';
+  if(TRAY)t.innerHTML=SLOTS.map((s,i)=>s.group!==TRAY?'':`<button class="tr${s.on?' on':''}${s.off?' off':''}" data-i="${i}"><span class="si">${s.icon}</span><span class="tn">${s.name}</span>${s.n!==undefined&&s.n!==''?`<span class="tc">${s.group==='Spells'?`${s.n} slot${s.n>1?'s':''}`:'×'+s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}</button>`).join('');
+}
+function closeTray(){if(!TRAY)return false;TRAY=null;const t=document.getElementById('hud-tray');t.style.display='none';if(MOBILE&&G.cls)renderGroups(document.getElementById('hud-acts'));return true;}
+function pressGroup(g){
+  if(g==='Attack'||g==='Rest'){TRAY=null;pressSlot(SLOTS.findIndex(s=>s.group===g));renderActions();return;}
+  TRAY=TRAY===g?null:g;sfx('click');renderActions();
+}
+// on a desktop, names appear the moment you point
+function showTip(b){
+  const t=document.getElementById('tip'),s=b&&SLOTS[+b.dataset.i];if(!s){t.style.display='none';return;}
+  t.innerHTML=`<b>${s.name}</b>${s.cost?` <span>${s.cost==='action'?'action':'bonus action'}</span>`:''}<br>${s.tip||''}`;t.style.display='block';
+  const r=b.getBoundingClientRect();t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,r.left+r.width/2-t.offsetWidth/2))+'px';t.style.top=r.top-t.offsetHeight-10+'px';
 }
 function pressSlot(i){const s=SLOTS[i];if(!s||busy||DLG||gameOver||overlayOpen())return;if(s.off&&FIGHT&&s.cost&&!FIGHT[s.cost]){spend(s.cost);return;}if(s.off){msg(`${s.name} is not ready.`,'sys');return;}s.run();}
 function updateSidebar(){ // the bar at the foot of the screen
@@ -180,7 +207,7 @@ function updateSidebar(){ // the bar at the foot of the screen
   const $=id=>document.getElementById(id);
   {const k=heroKey(heroNow()),f=$('sb-face');if(f.dataset.k!==k){f.dataset.k=k;f.innerHTML='<span class="fig" data-fig="me" data-px="70" data-crop="face"></span>';}}
   const need=lvlXP(G.level),prev=lvlXP(G.level-1)||0,hp=Math.max(0,G.hp/G.maxHp*100);
-  $('hud-name').innerHTML=`<b>${G.name.replace(/[<&]/g,'')}</b> <span>level ${G.level}, ${G.gold}g</span>`;
+  $('hud-name').innerHTML=`<b>${G.name.replace(/[<&]/g,'')}</b> <span>${MOBILE?`Lv ${G.level}`:`level ${G.level}`}${MOBILE&&FIGHT?'':`, ${G.gold}g`}</span>`;
   $('hud-hp').innerHTML=`<div class="fill" style="width:${hp}%"></div>${G.tempHP?`<div class="tmp" style="left:${hp}%;width:${Math.min(100-hp,G.tempHP/G.maxHp*100)}%"></div>`:''}<span>${G.hp}/${G.maxHp}${G.tempHP?` +${G.tempHP}`:''}</span>`;
   $('hud-xp').firstElementChild.style.width=Math.max(0,Math.min(100,(G.xp-prev)/(need-prev)*100))+'%';
   const C=[];(G.conds||[]).forEach(c=>C.push([c.name,c.col]));if(G.blessTurns>0)C.push([`Blessed ${G.blessTurns}`,'#f0d472']);if(G.raging)C.push([`Raging ${G.rageTurns}`,'#e8705a']);if(G.giantTurns>0&&!(G.conds||[]).some(c=>c.name==='Giant'))C.push(['Giant','#e67e22']);if(G.hidden)C.push(['Hidden','#8fe3b0']);if(G.shieldAC)C.push(['Shielded','#7fb3d6']);if(G.inv['Small Key']>0)C.push(['Small key','#f0d472']);if((G.inv['Vial of Revive']||0)>0)C.push(['Revive ready','#ff9bbd']);

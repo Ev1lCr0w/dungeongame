@@ -441,7 +441,7 @@ const ITEMS={
   'Leather Boots':{sym:'🥾',col:'#a1887f',type:'Boots',slot:'boots',ac:1,desc:'+1 AC.'},
   'Elven Boots':{sym:'🥾',col:'#2ecc71',type:'Boots',slot:'boots',dodge:0.1,desc:'+10% dodge.'},
   'Ring of Protection':{sym:'💍',col:'#f0d472',type:'Ring',slot:'ring',ac:1,save:1,desc:'+1 AC, +1 all saves.'},
-  'Ring of Regeneration':{sym:'💍',col:'#2ecc71',type:'Ring',slot:'ring',regen:1,desc:'Regenerate 1 HP per turn.'},
+  'Ring of Regeneration':{sym:'💍',col:'#2ecc71',type:'Ring',slot:'ring',regen:1,desc:'Regenerate 1 HP a turn in fights and on new ground.'},
   'Amulet of Health':{sym:'📿',col:'#e74c3c',type:'Amulet',slot:'amulet',maxhp:10,desc:'+10 max HP.'},
   'Small Key':{sym:'🔑',col:'#f0d472',type:'Key',use:'key',desc:'Opens a locked treasure room on this floor. It will not fit anything below.'},
   'Vial of Revive':{sym:'💖',col:'#ff6b9d',type:'Relic',use:'revive',desc:'Shatters when you fall — revive at half HP. Works automatically.'},
@@ -455,6 +455,16 @@ const BASE_ITEM_KEYS=new Set(Object.keys(ITEMS));
 
 // ── RARITY: gear drops roll common / rare / legendary, scaling with depth ──
 const RARITY={rare:{col:'#5dade2',pre:'Rare '},legendary:{col:'#f0d472',pre:'Legendary '}};
+// what a piece of gear really gives, in words
+function gearDesc(it,name){
+  const L=[];
+  if(it.slot==='weapon'){L.push(it.dmg+(it.ranged?' ranged':''));if(it.bonus)L.push(`+${it.bonus} ${/Flametongue/.test(name)?'fire':/Frost Brand/.test(name)?'frost':'damage'}`);if(it.atk)L.push(`+${it.atk} to hit and damage`);}
+  else{
+    if(it.ac)L.push(`+${it.ac} AC`);if(it.maxhp)L.push(`+${it.maxhp} max HP`);if(it.save)L.push(`+${it.save} to all saves`);if(it.dodge)L.push(`+${Math.round(it.dodge*100)}% dodge`);
+    if(it.regen)L.push(`regenerate ${it.regen} HP a turn in fights and on new ground`);if(it.fireResist)L.push('half damage from fire');
+  }
+  const s=L.join(', ');return s?s[0].toUpperCase()+s.slice(1)+'.':it.desc;
+}
 function makeVariant(base,rarity){
   if(rarity==='common'||!RARITY[rarity])return base;
   const name=RARITY[rarity].pre+base;
@@ -468,6 +478,7 @@ function makeVariant(base,rarity){
     if(b.regen&&rarity==='legendary')v.regen=b.regen+1;
     if(b.save&&rarity==='legendary')v.save=b.save+1;
     if(b.slot==='weapon'&&rarity==='legendary'&&!b.bonus)v.bonus='1d4';
+    v.desc=gearDesc(v,name);
     ITEMS[name]=v;
   }
   return name;
@@ -501,6 +512,7 @@ function upgradedName(name){
       if(b.regen)v.regen=b.regen+1;
       if(!b.ac&&!b.maxhp&&!b.dodge&&!b.regen)v.ac=1;
     }
+    v.desc=gearDesc(v,next);
     ITEMS[next]=v;
   }
   return next;
@@ -1327,7 +1339,9 @@ function startPlayerTurn(){
     }
     if(G.poisonT<=0)removeCond('Poisoned');
   }
-  if(G.regenItem&&G.hp<G.maxHp){G.hp=Math.min(G.maxHp,G.hp+G.regenItem);spawnText(G.x,G.y,'+'+G.regenItem,'#2ecc71',12);}
+  let ground=0;for(const r of EXPLORED)for(const t of r)if(t)ground++;
+  const fresh=ground>(G.ground||0);G.ground=ground; // no mending by standing about: it takes a fight, or new ground
+  if(G.regenItem&&(FIGHT||fresh)&&G.hp<G.maxHp){G.hp=Math.min(G.maxHp,G.hp+G.regenItem);spawnText(G.x,G.y,'+'+G.regenItem,'#2ecc71',12);}
   fightRound();
   if(hasFeat('divine_smite'))G.smiteArmed=true;
   G.actedBonus=false;
@@ -1434,7 +1448,8 @@ function tryMove(dx,dy,paid){
   const it=ITEMS_ON.find(i=>i.x===nx&&i.y===ny);
   if(it)pickup(it);
   // stairs
-  if(MAP[ny][nx]===T.STAIR){VIS=computeFOV(G.x,G.y);updateCamera();stairPrompt();return;}
+  if(MAP[ny][nx]===T.STAIR&&!FIGHT){VIS=computeFOV(G.x,G.y);updateCamera();stairPrompt();return;}
+  if(MAP[ny][nx]===T.STAIR)msg('Not with foes at your heels. Finish this, or lose them first.','warn');
   VIS=computeFOV(G.x,G.y);
   updateCamera();
   // hidden traps: step on one and it fires; survive and keep moving
@@ -1536,7 +1551,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 //  FLOOR / LEVEL
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
-  G.floor=floor;G.rests=2;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
+  G.floor=floor;G.rests=2;G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
   EXPLORED=Array.from({length:MH},()=>Array(MW).fill(false));
@@ -2035,6 +2050,8 @@ function interactDecor(d){
 // standing on the stairs asks before descending — clear the floor at your leisure
 function stairPrompt(){
   if(busy||gameOver||DLG)return;
+  if(FIGHT){msg('Not with foes at your heels. Finish this, or lose them first.','warn');return;}
+  const warden=ENEMIES.find(e=>e.guardian&&!e.dead);
   busy=true;
   const monsters=ENEMIES.filter(e=>!e.dead).length;
   const loot=ITEMS_ON.length;
@@ -2046,11 +2063,12 @@ function stairPrompt(){
       ?'<b style="color:#7ee2a8">✦ Floor cleared!</b> Nothing of value remains.'
       :`Still here: <b style="color:#ff9b8d">${monsters}</b> monsters · <b style="color:#f0d472">${loot}</b> items on the ground · <b style="color:#e6a35c">${chests}</b> unopened containers`}${rooms?` · <b style="color:#8fe3b0">${rooms}</b> unfinished room${rooms>1?'s':''}`:''}</div>
     <div class="choice-list">
-      <div class="choice" data-st="go"><h4>⬇ Descend</h4><p>Visit the merchant, then brave floor ${G.floor+1}. There is no coming back up.</p></div>
+      <div class="choice" data-st="go" ${warden?'style="opacity:.45;pointer-events:none" aria-disabled="true"':''}><h4>⬇ Descend</h4><p>${warden?`The ${warden.name} holds these stairs. Slay it to go down.`:`Visit the merchant, then brave floor ${G.floor+1}. There is no coming back up.`}</p></div>
       <div class="choice" data-st="stay"><h4>🗺 Keep exploring</h4><p>Finish this floor first. Return to the stairs (or press ⏎ on them) when ready.</p></div>
     </div>`;
   ov.classList.add('open');
   p.querySelectorAll('[data-st]').forEach(el=>el.onclick=()=>{
+    if(el.dataset.st==='go'&&warden)return;
     closeGeneric();
     if(el.dataset.st==='go'){busy=false;nextFloor();}
     else{busy=false;msg('You turn back to scour the floor. The stairs will wait.','sys');endPlayerTurn();}
@@ -2600,6 +2618,7 @@ function loadGame(){
     const data=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
     if(!data||!data.g)return false;
     Object.assign(ITEMS,data.extraItems||{});
+    for(const k in data.extraItems||{})if(ITEMS[k].slot)ITEMS[k].desc=gearDesc(ITEMS[k],k); // older saves carried stale text
     G=data.g;
     G.race=RACES.find(r=>r.id===G.race);
     G.cls=CLASS_BY_ID[G.cls];
@@ -2640,6 +2659,7 @@ function openSettings(){
         <input id="opt-sfx" type="range" min="0" max="100" value="${Math.round(OPTS.sfx/0.9*100)}" style="flex:1"><span id="opt-sfx-v" style="width:38px;text-align:right">${Math.round(OPTS.sfx/0.9*100)}%</span></label>
     </div>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-dice" type="checkbox" ${OPTS.fullDice?'checked':''}> <span><b>Big dice for every attack</b><br>Slower, but you see each roll. Off, they appear only for skill checks.</span></label>
+    <label class="opt-low" style="margin-bottom:14px"><input id="opt-shake" type="checkbox" ${calm()?'':'checked'}> <span><b>Screen shake and flashes</b><br>Turn off if they bother you.</span></label>
     <label class="opt-low"><input id="opt-low" type="checkbox" ${OPTS.low?'checked':''}> <span><b>Low effects</b><br>Simpler light and fewer particles, for older phones.</span></label>
     <div class="panel-actions"><button class="btn btn-sm" id="opt-close">Done</button></div>`;
   ov.classList.add('open');
@@ -2647,6 +2667,7 @@ function openSettings(){
   mu.oninput=()=>{OPTS.music=mu.value/100*0.4;document.getElementById('opt-music-v').textContent=mu.value+'%';optsSave();applyVolumes();};
   sf.oninput=()=>{OPTS.sfx=sf.value/100*0.9;document.getElementById('opt-sfx-v').textContent=sf.value+'%';optsSave();applyVolumes();sfx('click');};
   document.getElementById('opt-dice').onchange=e=>{OPTS.fullDice=e.target.checked;optsSave();};
+  document.getElementById('opt-shake').onchange=e=>{OPTS.shake=e.target.checked;optsSave();};
   document.getElementById('opt-low').onchange=e=>{OPTS.low=e.target.checked;optsSave();if(canvas)resizeCanvas();};
   document.getElementById('opt-close').onclick=closeGeneric;
 }
@@ -2800,7 +2821,7 @@ function openCharSheet(){
   if(G.fireResist)defs.push('fire resistance');
   if(G.dodge)defs.push(Math.round(G.dodge*100)+'% dodge');
   if(G.race.id==='elf')defs.push('18% Fey Step dodge');
-  if(G.regenItem)defs.push('regen '+G.regenItem+'/turn');
+  if(G.regenItem)defs.push(`regenerate ${G.regenItem} a turn in fights and on new ground`);
   if((G.saveBonus||0)+sb.save>0)defs.push('+'+((G.saveBonus||0)+sb.save)+' saves');
   if(G.raging)defs.push('rage: half damage');
   if(G.race.id==='dwarf')defs.push('poison resist, +2 CON saves');
@@ -3058,15 +3079,17 @@ window.addEventListener('resize',()=>{if(canvas){resizeCanvas();updateCamera();}
 // canvas click
 function bindCanvas(){
   document.getElementById('stage').addEventListener('click',e=>{
-    if(e.target.closest('#hud'))return; // let control buttons handle their own taps
+    if(e.composedPath().some(n=>n.id==='hud'||n.id==='hud-tray'))return; // the bar's own taps, even when the tapped button has since been redrawn
     const rect=canvas.getBoundingClientRect();
     handleClick(e.clientX-rect.left,e.clientY-rect.top);
   });
   const st=document.getElementById('stage');
-  st.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(e.target.closest('#hud')){POINT=null;return;}const b=canvas&&canvas.getBoundingClientRect();if(b){POINT=[e.clientX-b.left,e.clientY-b.top];KEYFOE=null;}});
+  st.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(e.target.closest('#hud,#hud-tray')){POINT=null;return;}const b=canvas&&canvas.getBoundingClientRect();if(b){POINT=[e.clientX-b.left,e.clientY-b.top];KEYFOE=null;}});
   st.addEventListener('pointerleave',()=>{POINT=null;});
   st.addEventListener('contextmenu',e=>{e.preventDefault();if(AIM)setAim(null);});
-  document.getElementById('hud-acts').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){initAudio();pressSlot(+b.dataset.i);b.blur();}});
+  document.getElementById('hud-acts').addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g){initAudio();pressGroup(g.dataset.g);return;}const b=e.target.closest('[data-i]');if(b){initAudio();showTip(null);pressSlot(+b.dataset.i);b.blur();}});
+  document.getElementById('hud-tray').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;initAudio();const i=+b.dataset.i;TRAY=null;pressSlot(i);renderActions();});
+  for(const [on,off] of [['pointerover','pointerout'],['focusin','focusout']]){document.getElementById('hud-acts').addEventListener(on,e=>{if(!MOBILE)showTip(e.target.closest('[data-i]'));});document.getElementById('hud-acts').addEventListener(off,()=>showTip(null));}
   document.getElementById('btn-end').addEventListener('click',e=>{initAudio();endTurn();e.currentTarget.blur();});
   document.getElementById('hud-face').addEventListener('click',()=>openCharSheet());
 }
