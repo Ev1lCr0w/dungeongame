@@ -49,7 +49,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 `E` pack, `C` character sheet, `O` options, `M` mute, `Enter` to descend on the stairs.
 
-**On a phone**, tap to walk. In a fight, tap once to see what will happen and again to do it.
+**On a phone**, put your thumb anywhere on the map and drag to walk, or tap where you want to go. In a fight, tap once to see what will happen and again to do it.
 
 ### How a fight works
 
