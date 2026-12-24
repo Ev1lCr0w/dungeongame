@@ -4,9 +4,9 @@
 // ═══════════════════════════════════════════════════════════════
 const BIOMES={
   'Stone Halls':{kind:'slab',lo:'#23222e',mid:'#5d5a68',hi:'#8d8794',tint:'#6a5b4c',wall:'#77717c',wallLo:'#2a2632',cap:'#2b2834',mortar:'#121018',
-    ambient:[40,41,64],torch:[255,206,148],fire:'#ff9a3c',banner:'#2f4a7c',emblem:'#c9b06a',decal:['crack','crack','rubble','puddle','straw','stain']},
+    ambient:[40,41,64],torch:[255,206,148],fire:'#ff9a3c',banner:'#2f4a7c',emblem:'#c9b06a',decal:['crack','crack','rubble','straw','stain']},
   'Fungal Depths':{kind:'cobble',lo:'#141c18',mid:'#48554a',hi:'#76836a',tint:'#5f7440',wall:'#56645a',wallLo:'#18231d',cap:'#1d2a22',mortar:'#0c1410',
-    ambient:[26,54,50],torch:[255,214,158],fire:'#ffab4a',banner:'#2f5a38',emblem:'#b9c96a',decal:['moss','moss','moss','sprout','sprout','puddle','root','crack']},
+    ambient:[26,54,50],torch:[255,214,158],fire:'#ffab4a',banner:'#2f5a38',emblem:'#b9c96a',decal:['moss','moss','moss','sprout','sprout','root','crack']},
   'Ember Reaches':{kind:'basalt',lo:'#150d0e',mid:'#4a3a38',hi:'#7a5f55',tint:'#6e3a28',wall:'#5a4440',wallLo:'#1d1011',cap:'#241617',mortar:'#0d0607',lava:1,
     ambient:[62,32,30],torch:[255,196,132],fire:'#ff7a2a',banner:'#7a2018',emblem:'#e0a03a',decal:['crack','ash','ash','rubble','crack','bone']},
   'Necropolis':{kind:'marble',lo:'#120f1c',mid:'#3c3650',hi:'#6e6688',tint:'#5a3f7a',wall:'#514a68',wallLo:'#181226',cap:'#1c1630',mortar:'#0a0812',
@@ -104,7 +104,6 @@ function useBiome(){B=BIOMES[THEME.name]||BIOMES['Stone Halls'];TEX=buildTexture
 const DECAL={
   crack:P=>{let a=PX.rnd()*6.28,x=-Math.cos(a)*17,y=-Math.sin(a)*14;const p=[[x,y]];for(let i=0;i<7;i++){a+=(PX.rnd()-.5)*1.5;x+=Math.cos(a)*6;y+=Math.sin(a)*5;p.push([x,y]);}const l=new Path2D();p.forEach((q,i)=>i?l.lineTo(...q):l.moveTo(...q));P.at(.7,.9,0,1,()=>P.line(l,'#ffffff',1.2,.13));P.line(l,'#050308',1.7,.75);P.line(poly([p[3],[p[3][0]+7,p[3][1]-6]]),'#050308',1,.6);},
   rubble:P=>{for(let i=0;i<6;i++){const x=PX.rnd()*30-15,y=PX.rnd()*22-9,r=1.6+PX.rnd()*3.6;P.fill(oval(x+1.4,y+r*.7,r*1.2,r*.6),'#000',.4);P.part(curve([[x-r,y],[x-r*.4,y-r],[x+r*.8,y-r*.8],[x+r,y+r*.3],[x,y+r*.8]]),mix(B.wall,B.mid,PX.rnd()),{vol:1.2});}},
-  puddle:P=>{const s=curve([[-17,1],[-10,-8],[4,-9],[16,-3],[14,7],[1,10],[-11,8]]);P.fill(s,'#1c2a38',.42);P.line(s,'#c4d8e6',.7,.3);P.within(s,()=>{P.soft(-5,-4,13,'#9dbbd0',.5);P.line(curve([[-11,0],[-2,-3],[9,-1]],false),'#e6f2fa',1,.45);P.line(curve([[-3,5],[4,3.6],[11,4.4]],false),'#e6f2fa',.8,.3);});},
   straw:P=>{for(let i=0;i<24;i++){const x=PX.rnd()*32-16,y=PX.rnd()*24-12,a=PX.rnd()*3.1;P.line(poly([[x,y],[x+Math.cos(a)*8,y+Math.sin(a)*5]]),i&1?'#a88d52':'#6d5930',1,.75);}},
   stain:P=>{for(let i=0;i<5;i++)P.soft(PX.rnd()*20-10,PX.rnd()*16-8,9+PX.rnd()*10,'#0a0508',.2);},
   moss:P=>{for(let i=0;i<70;i++){const a=PX.rnd()*6.28,r=PX.rnd()**.6*19,x=Math.cos(a)*r,y=Math.sin(a)*r*.75;P.fill(oval(x,y,1.2+PX.rnd()*2.4,1+PX.rnd()*1.6),['#3b5a26','#56763a','#2a4320','#7a9448'][PX.rnd()*4|0],.7);}},
@@ -251,10 +250,11 @@ function drawLight(X0,Y0,vw,vh,dt){
   const lamp=(l,on)=>{l.on=(l.on||0)+((on?1:0)-(l.on||0))*Math.min(1,dt*.006);if(l.on<.02)return;if(!l.poly)l.poly=traceLight(l.x,l.y,l.r,rays);put(l.x,l.y,l.r*(.97+fk(l.fl)*.03),l.c,l.k*l.on*fk(l.fl),l.poly);};
   LAMPS.forEach(l=>lamp(l,VIS[l.ty]&&VIS[l.ty][l.tx]));
   DECOR.forEach(d=>{if(!d.light)return;const l=DL.get(d)||{x:d.x+.5,y:d.y+.5,r:d.type==='brazier'?5.2:3.7,c:d.type==='brazier'?hexRGB(B.fire):d.lcol,k:.9,fl:d.x*1.7};DL.set(d,l);lamp(l,VIS[d.y]&&VIS[d.y][d.x]);});
-  ENEMIES.forEach(e=>{if(e.dead||!VIS[e.y]||!VIS[e.y][e.x])return;const a=AURA_LIGHT(e);if(a)put((e.rx??e.x)+.5,(e.ry??e.y)+.2,a[1],hexRGB(a[0]),a[2]*fk(e.x),LOW()?null:traceLight(e.x+.5,e.y+.5,a[1],72));});
+  ENEMIES.forEach(e=>{if(e.dead||!VIS[e.y]||!VIS[e.y][e.x])return;put((e.rx??e.x)+.5,(e.ry??e.y)+.2,1.7,B.torch,.34);const a=AURA_LIGHT(e);if(a)put((e.rx??e.x)+.5,(e.ry??e.y)+.2,a[1],hexRGB(a[0]),a[2]*fk(e.x),LOW()?null:traceLight(e.x+.5,e.y+.5,a[1],72));});
   ITEMS_ON.forEach(i=>{if(i.name==='__gold'||!VIS[i.y]||!VIS[i.y][i.x])return;const d=ITEMS[i.name];if(d)put(i.x+.5,i.y+.5,1.5,hexRGB(d.col),.42);});
   ANIMS.forEach(a=>{if(a.type==='proj')put(a.x+(a.tx-a.x)*a.t+.5,a.y+(a.ty-a.y)*a.t+.4,3.8,hexRGB(a.col),1);});
   FLASHES=FLASHES.filter(f=>{f.t-=dt*.0022;if(f.t<=0)return false;const k=f.t/f.m;put(f.x,f.y,f.r*(1.25-k*.25),f.c,k*1.3,f.poly||(f.poly=traceLight(f.x,f.y,f.r*1.2,rays)));return true;});
+  lightBattle(x);
   // the unknown stays black: one soft pixel per tile
   drawUnknown(x);
 }

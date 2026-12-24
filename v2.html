@@ -86,7 +86,7 @@
     <div id="dlg-box"><div class="dlg-portrait" id="dlg-portrait"></div><div class="dlg-words"><div class="dlg-name" id="dlg-name"></div><div class="dlg-text" id="dlg-text"></div><div class="dlg-hint">click or space ▸</div></div></div>
     <canvas id="minimap" width="110" height="76"></canvas>
     <div id="msg-log"></div>
-    <div class="hint" id="hint-box"><kbd>WASD</kbd>/<kbd>↑↓←→</kbd> move · bump to attack · <kbd>Space</kbd> wait · click tile to path / enemy to fire<br><kbd>Q</kbd> cast · <kbd>E</kbd> pack · <kbd>F</kbd> abilities · <kbd>R</kbd> rest · <kbd>C</kbd> sheet<br><kbd>Shift</kbd>+move shove · <kbd>X</kbd> auto-explore · <kbd>O</kbd> options · <kbd>M</kbd> mute</div>
+    <div class="hint" id="hint-box"><b>Exploring</b><br><kbd>WASD</kbd> or click to walk · <kbd>X</kbd> auto-explore<br><b>Fighting</b><br>Click a tile or a foe. You have 5 tiles, an action and a bonus action.<br><kbd>1</kbd>–<kbd>0</kbd> the bar below · <kbd>Shift</kbd>+direction shove<br><kbd>Tab</kbd> next foe · <kbd>Enter</kbd> strike · <kbd>Space</kbd> end turn<br><kbd>E</kbd> pack · <kbd>C</kbd> character · <kbd>O</kbd> options</div>
     <div id="hint-chip" title="Toggle controls legend">Controls</div>
     <!-- Touch controls (mobile only) -->
     <div id="m-dpad">
@@ -96,18 +96,15 @@
       <button class="dpb dpb-r" data-mv="1,0">▶</button>
       <button class="dpb dpb-d" data-mv="0,1">▼</button>
     </div>
-    <div id="m-actions"></div>
-  </div>
-  <aside id="sidebar">
-    <div class="sb-head">
-      <div class="sb-face" id="sb-face"></div>
-      <div><div class="sb-name" id="sb-name">Hero</div>
-      <div class="sb-meta" id="sb-meta">Level 1</div></div>
+    <div id="forecast" role="status"></div>
+    <div id="hud">
+      <button id="hud-face" aria-label="Character sheet" title="Character sheet (C)"><span class="sb-face" id="sb-face"></span></button>
+      <div id="hud-life"><div id="hud-name"></div><div class="bar hp" id="hud-hp"></div><div class="bar xp" id="hud-xp"><div class="fill"></div></div><div id="hud-conds"></div></div>
+      <div id="hud-res"></div>
+      <div id="hud-mid"><div id="hud-slots"></div><div id="hud-acts"></div></div>
+      <button class="btn" id="btn-end">End turn</button>
     </div>
-    <div class="sb-body" id="sb-body"></div>
-    <div class="act-bar" id="act-bar"></div>
-  </aside>
-  <div id="m-drawer-x">✕</div>
+  </div>
 </section>
 
 <!-- Overlays -->
@@ -121,6 +118,8 @@
 <script src="v2/things.js"></script>
 <script src="v2/world.js"></script>
 <script src="v2/render.js"></script>
+<script src="v2/combat.js"></script>
+<script src="v2/battlefield.js"></script>
 <script src="v2/game.js"></script>
 </body>
 </html>

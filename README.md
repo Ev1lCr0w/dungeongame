@@ -31,24 +31,33 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 ### Controls
 
-| Desktop | Action |
+| Exploring | |
 |---|---|
-| `WASD` / arrow keys | Move — **walk into things to interact**: attack monsters, open doors, smash barrels, talk to prisoners |
-| `Shift` + direction | **Shove** an adjacent enemy — into spike traps, through doorways, or slam them into a wall |
-| Mouse click | Walk to a tile, attack a distant enemy (ranged/spells), or open a door |
-| `Space` | Wait one turn |
-| `Q` | Cast a spell |
-| `E` | Pack & equipment (paper-doll inventory) |
-| `F` | Class abilities (Rage, Second Wind, Lay on Hands…) |
-| `R` | Short rest — heal and recover abilities and some spell slots. **Two per floor**, and only when no enemies are near |
-| `C` | Character sheet |
-| `X` | **Auto-explore** — walks the floor for you, stops the instant anything appears |
-| `B` | Breath weapon (Dragonborn only) |
-| `O` | Options (volume, big dice, low effects) |
-| `M` | Mute |
-| `Enter` | Descend, while standing on the stairs |
+| `WASD` / arrows, or click | Walk. **Walk into things to use them**: doors, chests, barrels, prisoners |
+| `X` | **Auto-explore**, until anything appears |
+| `R` | Rest: heal and recover abilities and some spell slots. **Two per floor** |
 
-**On mobile**, a touch d-pad and action buttons appear automatically. Tap 📊 for your character panel, 🤜 to arm a shove, then a direction.
+| Fighting | |
+|---|---|
+| Click a tile, or `WASD` | Move, up to 5 tiles a turn |
+| Click a foe | Walk up and strike, or shoot or cast from where you stand. Hover first to see your odds |
+| `1`–`0` | Anything on the bar: spells, abilities, shove, flasks, potions |
+| `Tab`, then `Enter` | Pick a foe and strike with the keyboard |
+| `Shift` + direction | **Shove** |
+| `Space` | End your turn |
+| `Esc` or right-click | Stop aiming |
+
+`E` pack, `C` character sheet, `O` options, `M` mute, `Enter` to descend on the stairs.
+
+**On a phone**, tap to walk. In a fight, tap once to see what will happen and again to do it.
+
+### How a fight works
+
+- Each turn you have **5 tiles of movement, one action and one bonus action**. Attacks, spells and flasks are actions; shoves and potions are bonus actions.
+- **Every foe shows what it is about to do.** Green floor is safe to stand on, red is within a foe's reach, and **hatched tiles are about to be hit**, by anyone standing there. Foes included.
+- **Walking away from a foe beside you** gives it a free hit.
+- **Foes that have not noticed you** show three dots. Strike first and they all lose their first turn.
+- **Use the floor.** Oil slows and burns, fire spreads through oil to barrels, water carries lightning, and ice trips. Shove things into it. Tip over a brazier.
 
 ### Your first run
 
@@ -64,6 +73,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 - **Barrels, crates and coffins hide loot**; chests hide more, but roughly one in seven is a **Mimic**.
 - **Watch the walls.** A hairline golden crack means a **hidden treasure vault** — smash through it (your hero will let you know how they feel about it).
 - **Traps cut both ways.** Spotted a spike trap? Shove a goblin onto it.
+- **Rogues strike from the shadows.** Sneak Attack needs an unaware, fallen or surprised foe, a wolf beside it, or Cunning Action first.
 - **Dragons have elemental weaknesses** — a White Dragon melts to fire, a Red Dragon shatters to frost. Carry the right scroll.
 - **Rests are precious.** You get two per floor, so spend them before the big fight, not after it.
 - **Burn the trolls.** Fire and acid stop them healing.
@@ -76,7 +86,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 **Character** — 7 races × 7 classes with **multiclassing** at every level-up, ability score improvements and feats every four levels, a signature class feature at level 9, and 8 equipment slots on a paper-doll inventory.
 
-**Combat** — quick d20 rolls with real 5e math: attack rolls vs. AC, critical hits, saving throws, spell slots and spell save DC, conditions (poisoned, stunned, blessed, raging, frightened), and class features from Sneak Attack to Divine Smite to Turn Undead.
+**Combat** — turns with movement, an action and a bonus action; foes that show their plans; surfaces that burn, freeze and conduct; quick d20 rolls with real 5e math: attack rolls vs. AC, critical hits, saving throws, spell slots and spell save DC, conditions (poisoned, stunned, blessed, raging, frightened), and class features from Sneak Attack to Divine Smite to Turn Undead.
 
 **Loot** — rarity tiers (Rare / Legendary) that scale with depth, set bonuses for wearing 3+ pieces of a rarity, a blacksmith who reforges gear up to +3, elemental scrolls, and treasure goblins that flee with the good stuff.
 
@@ -124,7 +134,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |

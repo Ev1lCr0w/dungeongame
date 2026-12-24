@@ -10,6 +10,7 @@ const CHANGED = new Set([
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // class features and balance
+  'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
 ]);
 // name → full source: a balanced one-liner, or everything up to the closing brace in column one
@@ -33,10 +34,27 @@ async function newHero(p, cls = 0, race = 0, start = '#btn-begin') {
 }
 const CLEAR = () => { while (DLG) endDialogue(); closeGeneric(); busy = false; };
 
+// a bare floor with nobody on it, and a few helpers for the checks that run inside the page
+async function arena(open, cls, opt) {
+  const p = await open('v2.html', opt); await newHero(p, cls);
+  await p.evaluate(() => {
+    ENEMIES = []; DECOR = []; TRAPS = []; ITEMS_ON = []; DOORS = []; SECRETS = []; SURF = {}; PET = null; FIGHT = null;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) MAP[y][x] = y > 9 && y < 24 && x > 14 && x < 36 ? T.FLOOR : T.WALL;
+    G.x = 24; G.y = 16; G.hp = G.maxHp = 900; buildWallDeco(); VIS = computeFOV(G.x, G.y); enterFloor(); updateSidebar();
+    window.kit = () => {
+      const bad = []; return {
+        ok: (n, v) => { if (!v) bad.push(n); }, done: () => { if (bad.length) throw new Error(bad.join('; ')); },
+        settled: async () => { await new Promise(r => setTimeout(r, 30)); for (let i = 0; i < 400 && (busy || TURN_PENDING); i++) await new Promise(r => setTimeout(r, 20)); },
+        foe: (id, dx, dy) => { spawnMonster(id, G.x + dx, G.y + dy); const e = ENEMIES.at(-1); e.hp = e.maxHp = 400; return e; },
+      };
+    };
+  });
+  return p;
+}
 const checks = {
   async 'v2 differs from the classic only where intended'() {
     const old = functions(fs.readFileSync(ROOT + '/Main.html', 'utf8')), now = functions(fs.readFileSync(ROOT + '/v2/game.js', 'utf8'));
-    assert(now.size > 190, 'found only ' + now.size + ' functions');
+    assert(now.size > 170, 'found only ' + now.size + ' functions');
     const changed = [...now].filter(([n, s]) => old.has(n) && old.get(n) !== s && !CHANGED.has(n)).map(([n]) => n);
     assert.deepStrictEqual(changed, []);
     return now.size + ' functions compared';
@@ -70,6 +88,7 @@ const checks = {
       for (let i = 0; i < 45; i++) await p.evaluate(([i, clear]) => {
         if (document.getElementById('generic-overlay').classList.contains('open') || DLG) eval(clear)();
         const e = ENEMIES.find(q => !q.dead); if (e && i % 9 === 0) { G.slots = 5; const s = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [G.x + a, G.y + b]).find(([a, b]) => passable(a, b) && !enemyAt(a, b)); if (s) { e.x = s[0]; e.y = s[1]; e.speech = null; VIS = computeFOV(G.x, G.y); } }
+        if (FIGHT && !FIGHT.action && !busy) { endTurn(); return; }
         if (!busy) { const near = ENEMIES.find(q => !q.dead && VIS[q.y][q.x]); if (near && i % 3 === 0) castSpell(G.spells[i % G.spells.length], near); else { const [a, b] = near ? [Math.sign(near.x - G.x), Math.sign(near.y - G.y)] : [[1, 0], [0, 1], [-1, 0], [0, -1]][i % 4]; tryMove(a, b); } }
       }, [i, '(' + CLEAR + ')']).then(() => p.waitForTimeout(60));
     }
@@ -90,12 +109,12 @@ const checks = {
     const p = await open('v2.html'); await newHero(p);
     const field = () => p.evaluate(() => {
       ENEMIES = []; DECOR = []; TRAPS = []; ITEMS_ON = []; DOORS = []; for (let y = 10; y < 20; y++) for (let x = 10; x < 30; x++) MAP[y][x] = T.FLOOR;
-      G.x = 11; G.y = 15; VIS = computeFOV(11, 15); busy = false; pendingPath = null; window.EV = '';
+      G.x = 11; G.y = 15; VIS = computeFOV(11, 15); busy = false; FIGHT = null; WALK = null; SURF = {}; window.EV = '';
       if (!window.hooked) { hooked = 1; const a = enemiesAct, m = tryMove; enemiesAct = () => { EV += 'E'; a(); }; tryMove = (x, y) => { const X = G.x; m(x, y); if (G.x !== X) EV += 'p'; }; }
     });
     const ways = {
       async 'held key'() { for (let i = 0; i < 160 && await p.evaluate(() => EV.length < 12); i++) { await p.keyboard.press('d'); await p.waitForTimeout(25); } },
-      async 'click to walk'() { await p.evaluate(() => { pendingPath = { tx: 21, ty: 15 }; }); await p.waitForFunction(() => G.x === 21, null, { timeout: 15000 }); },
+      async 'click to walk'() { await p.evaluate(() => intentAt(21, 15).go()); await p.waitForFunction(() => G.x === 21, null, { timeout: 15000 }); },
       async 'double action'() { await p.evaluate(() => { waitTurn(); waitTurn(); tryMove(1, 0); }); },
     };
     for (const k in ways) { await field(); await ways[k](); await p.waitForTimeout(400); const ev = await p.evaluate(() => EV); assert(/^(pE|E)+$/.test(ev), k + ': ' + ev); if (k !== 'double action') assert(ev.length > 8, k + ' barely moved: ' + ev); else assert.strictEqual(ev, 'E'); }
@@ -104,7 +123,7 @@ const checks = {
     const p = await open('v2.html'); await newHero(p, 3, 0);
     return p.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), settled = async () => { for (let i = 0; i < 300 && (busy || TURN_PENDING); i++) await wait(20); }, bad = [], ok = (n, v) => { if (!v) bad.push(n); };
-      const src = await (await fetch('v2/game.js')).text();
+      const src = await (await fetch('v2/game.js')).text() + await (await fetch('v2/combat.js')).text();
       const all = new Set(CLASSES.flatMap(c => c.feats)); all.delete('hunters_mark'); // a spell
       for (const f of all) ok(f + ' unused', src.includes(`hasFeat('${f}')`) || src.includes(`feat==='${f}'`) || f === 'aura');
       for (const f of all) ok(f + ' unnamed', FEAT_NAMES[f] && FEAT_REQ[f]); for (const f of ACTIVATABLE) ok(f + ' no text', ABIL_LABEL[f] && FEAT_DESC[f]);
@@ -113,9 +132,12 @@ const checks = {
       learn('evasion'); ok('evasion', saveForHalf(20, true) === 0 && saveForHalf(20, false) === 10); learn('x'); ok('plain save', saveForHalf(20, true) === 10 && saveForHalf(20, false) === 20);
       // bow and extra attack
       let shots = 0; const ah = arrowHit; arrowHit = e => { shots++; ah(e); }; const e = foe('ogre', 3); e.asleep = true; e.sleepTurns = 99;
-      learn('extra_attack'); G.weapon = { name: 'Longbow', dmg: '1d8', abil: 'dex', ranged: true, range: 8 }; busy = true; rangedAttack(e); await settled(); ok('bow extra attack ' + shots, shots === 2);
-      const e2 = foe('ogre', 2); e2.asleep = true; e2.sleepTurns = 99; shots = 0; learn('volley'); useFeature('volley'); await settled(); ok('volley ' + shots, shots === 2 && featUsed('volley'));
-      ENEMIES = []; const z = foe('zombie', 2); learn('turn_undead'); useFeature('turn_undead'); ok('turn undead', z.asleep); await settled();
+      e.aware = true; beginFight(false, e); learn('extra_attack'); G.weapon = { name: 'Longbow', dmg: '1d8', abil: 'dex', ranged: true, range: 8 }; rangedAttack(e); await settled(); ok('bow extra attack ' + shots, shots === 2);
+      const e2 = foe('ogre', 2); e2.asleep = true; e2.sleepTurns = 99; shots = 0; FIGHT.action = true; learn('volley'); useFeature('volley'); await settled(); ok('volley ' + shots, shots === 2 && featUsed('volley'));
+      ENEMIES = []; const z = foe('zombie', 2); FIGHT.action = true; learn('turn_undead'); useFeature('turn_undead'); ok('turn undead', z.asleep); await settled();
+      learn('cunning_dash'); FIGHT.bonus = true; FIGHT.move = 5; useFeature('cunning_dash'); ok('cunning action', FIGHT.move === 10 && !FIGHT.bonus && advantageOn(z, true) && G.disengaged);
+      learn('action_surge'); FIGHT.action = false; useFeature('action_surge'); ok('action surge', FIGHT.action);
+      endFight();
       learn('reckless'); useFeature('reckless'); ok('reckless on', G.reckless); useFeature('reckless'); ok('reckless off', !G.reckless);
       learn('improved_critical'); ok('crit range', critOn() === 19);
       ENEMIES = []; learn('rage'); G.ragesUsed = 0; useFeature('rage'); for (let i = 0; i < 10; i++) startPlayerTurn(); ok('rage ends', !G.raging); useFeature('rage'); ok('rage limit', featUsed('rage'));
@@ -123,7 +145,7 @@ const checks = {
       G.level = 1; const a = cantrip('2d10'); G.level = 17; ok('cantrip growth', a === '2d10' && cantrip('2d10') === '5d10');
       busy = false; TURN_PENDING = false; G.rests = 2; for (let i = 0; i < 4; i++) { G.hp = 1; shortRest(); await settled(); } ok('two rests per floor', G.rests === 0 && G.hp === 1);
       // trolls burn
-      ENEMIES = []; const t = foe('troll', 1); t.hp = 3000; damageEnemy(t, 1, 'fire'); ok('fire scorches trolls', t.scorched);
+      ENEMIES = []; SURF = {}; const t = foe('troll', 1); t.hp = 3000; damageEnemy(t, 1, 'fire'); ok('fire scorches trolls', t.scorched);
       if (bad.length) throw new Error(bad.join(', ')); return all.size + ' features';
     });
   },
@@ -131,6 +153,79 @@ const checks = {
     const p = await open('v2.html'); await newHero(p);
     const ms = await p.evaluate(() => new Promise(res => { ENEMIES = []; const s = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => passable(G.x + a, G.y + b)); spawnMonster('rat', G.x + s[0], G.y + s[1]); ENEMIES[0].hp = ENEMIES[0].maxHp = 999; ENEMIES[0].asleep = true; ENEMIES[0].sleepTurns = 99; const t = performance.now(); tryMove(...s); const iv = setInterval(() => { if (!busy) { clearInterval(iv); res(performance.now() - t); } }, 5); }));
     assert(ms < 700, ms + 'ms'); return Math.round(ms) + 'ms';
+  },
+  async 'a turn is a move, an action and a bonus action'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); const e = foe('orc', 1, 0), far = foe('orc', 5, 0);
+      beginFight(false, e); ok('both alert', far.aware); ok('full turn', FIGHT.move === 5 && FIGHT.action && FIGHT.bonus);
+      tryMove(1, 0); await settled(); ok('attack spends the action, not the turn', !FIGHT.action && FIGHT.round === 1);
+      const hp = e.hp; tryMove(1, 0); await settled(); ok('no second attack', e.hp === hp);
+      const at = e.x; tryShove(1, 0); await settled(); ok('shove is a bonus action', e.x > at && !FIGHT.bonus);
+      const x0 = G.x; tryMove(0, 1); await settled(); ok('walking costs movement', FIGHT.move === 4 && G.x === x0);
+      SURF[K(G.x, G.y + 1)] = { k: 'oil' }; tryMove(0, 1); await settled(); ok('oil costs double', FIGHT.move === 2);
+      endTurn(); await settled(); ok('a new turn refills all three', FIGHT.round === 2 && FIGHT.move === 5 && FIGHT.action && FIGHT.bonus);
+      ENEMIES.forEach(q => killEnemy(q)); settle(); ok('the fight ends with the last foe', !FIGHT); return done();
+    });
+  },
+  async 'foes punish retreat, and plans can be dodged'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); let blows = 0; const ea = enemyAttack; enemyAttack = (e, cb) => { blows++; cb(); };
+      const e = foe('orc', 1, 0); beginFight(false, e); tryMove(-1, 0); await settled(); ok('free hit on leaving', blows === 1);
+      G.x = e.x - 1; FIGHT.move = 5; tryMove(-1, 0); await settled(); ok('only one a round', blows === 1);
+      enemyAttack = ea; const o = foe('ogre', 3, 1), by = foe('goblin', 2, 1); const plan = { k: 'smash', dmg: '3d8+6', tiles: [K(by.x, by.y)] };
+      let hp = G.hp; const gh = by.hp; await new Promise(r => areaAttack(o, plan, r)); ok('missed me', G.hp === hp); ok('hit the goblin instead', by.hp < gh);
+      plan.tiles = [K(G.x, G.y)]; await new Promise(r => areaAttack(o, plan, r)); ok('standing there hurts', G.hp < hp);
+      return done();
+    });
+  },
+  async 'surfaces react'({ open }) {
+    const p = await arena(open, 4);
+    return p.evaluate(async () => {
+      const { ok, done, foe } = kit(), X = G.x, Y = G.y, lay = (k, ...c) => c.forEach(([a, b]) => { SURF[K(X + a, Y + b)] = { k }; });
+      lay('oil', [3, 0], [4, 0], [5, 0], [6, 0]); const e = foe('orc', 6, 0), h = e.hp; elementAt(X + 3, Y, 'fire'); ok('fire runs through oil', surfAt(X + 6, Y) === 'fire' && e.hp < h);
+      DECOR.push({ x: X + 3, y: Y + 3, type: 'oilbarrel', solid: true, interact: 'smash' }, { x: X + 4, y: Y + 3, type: 'oilbarrel', solid: true, interact: 'smash' }); const n = foe('ogre', 5, 3), nh = n.hp; elementAt(X + 3, Y + 3, 'fire'); ok('barrels chain', !DECOR.length && n.hp < nh);
+      SURF = {}; lay('water', [-2, 0], [-3, 0], [-4, 0]); const w = foe('orc', -4, 0), wh = w.hp; elementAt(X - 2, Y, 'lightning'); ok('water carries lightning', w.hp < wh);
+      elementAt(X - 2, Y, 'frost'); ok('water freezes', surfAt(X - 2, Y) === 'ice'); pour(X - 2, Y, 'fire'); ok('fire melts ice', surfAt(X - 2, Y) === 'water');
+      let fell = 0; for (let i = 0; i < 300; i++) { const g = foe('zombie', 0, 4); SURF[K(g.x, g.y)] = { k: 'ice' }; if (footing(g, true) && g.prone) fell++; ENEMIES.pop(); } ok('ice trips some: ' + fell, fell > 60 && fell < 290);
+      const b = foe('bat', 0, 3); SURF[K(b.x, b.y)] = { k: 'fire' }; const bh = b.hp; footing(b, true); ok('fliers do not care', b.hp === bh); return done();
+    });
+  },
+  async 'an ambush costs foes their first turn'({ open }) {
+    const p = await arena(open, 2);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); const e = foe('orc', 1, 0), hp = G.hp; e.aware = false; ok('sneak attack on the unaware', weaponSpan(e, true)[1] > span(G.weapon.dmg, mod(G.stats.dex))[1]);
+      tryMove(1, 0); await settled(); ok('surprised', FIGHT && (e.surprised || e.dead)); if (!e.dead) { endTurn(); await settled(); ok('no blow in reply', G.hp === hp); } return done();
+    });
+  },
+  async 'the odds shown are the odds rolled'({ open }) {
+    const p = await arena(open, 3);
+    return p.evaluate(() => {
+      const { ok, done, foe } = kit(); const e = foe('orc', 3, 0); e.aware = true; const out = [];
+      damageEnemy = (q, d) => { hits++; lo = Math.min(lo, d); hi = Math.max(hi, d); }; spawnText = msg = sfx = () => {}; let hits, lo, hi;
+      for (const [ac, prone] of [[12, false], [16, false], [20, false], [16, true]]) {
+        e.ac = ac; hits = 0; lo = 1e9; hi = 0; for (let i = 0; i < 4000; i++) { e.prone = prone; e.guided = false; arrowHit(e); }
+        const real = hits / 40, said = chance(weaponBonus(), foeAC(e), advantageOn(e, false), critOn()), [a, b] = weaponSpan(e, false); out.push(said + '%~' + real.toFixed(0) + '%');
+        ok(`AC ${ac}: said ${said}, rolled ${real}`, Math.abs(real - said) < 3.5); ok(`damage ${lo}-${hi} within ${a}-${b * 2}`, lo >= a && hi <= b * 2);
+      }
+      done(); return out.join(', ');
+    });
+  },
+  async 'a fight survives closing the tab'({ open }) {
+    const p = await arena(open, 0);
+    await p.evaluate(() => { const { foe } = kit(); beginFight(false, foe('ogre', 2, 0)); ENEMIES[0].plan = { k: 'smash', dmg: '3d8+6', tiles: [K(G.x, G.y)] }; FIGHT.move = 2; SURF[K(G.x + 1, G.y)] = { k: 'oil' }; saveGame(); });
+    await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => document.getElementById('btn-continue').click()); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.evaluate(() => [FIGHT.move, VIEW.tele.size, surfAt(G.x + 1, G.y)]), [2, 1, 'oil']);
+  },
+  async 'on a phone the first tap previews, the second strikes'({ open }) {
+    const p = await arena(open, 0, { ...devices['iPhone 13'], defaultBrowserType: undefined });
+    const at = await p.evaluate(() => { const { foe } = kit(); const e = foe('ogre', 3, 0); beginFight(false, e); camX = tCamX; camY = tCamY; return [((e.x + .5) * TS - camX) * ZOOM, ((e.y + .5) * TS - camY) * ZOOM]; });
+    await p.touchscreen.tap(...at); await p.waitForTimeout(400);
+    assert.deepStrictEqual(await p.evaluate(() => [FIGHT.action, FIGHT.move, /to hit/.test(document.getElementById('forecast').innerText)]), [true, 5, true]);
+    const now = await p.evaluate(() => { const e = ENEMIES[0]; return [((e.x + .5) * TS - camX) * ZOOM, ((e.y + .5) * TS - camY) * ZOOM]; });
+    await p.touchscreen.tap(...now); await p.waitForFunction(() => !FIGHT || !FIGHT.action, null, { timeout: 15000 });
+    const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert(w[0] <= w[1], 'page is wider than the screen');
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');
@@ -140,7 +235,7 @@ const checks = {
   async 'taps land on the right tile, on phone and desktop'({ open }) {
     for (const o of [{}, { ...devices['iPhone 13'], defaultBrowserType: undefined }, { viewport: { width: 2200, height: 1300 } }]) {
       const p = await open('v2.html', o); await newHero(p);
-      const t = await p.evaluate(() => { ENEMIES = []; TRAPS = []; ITEMS_ON = []; DECOR = []; DOORS = []; camX = tCamX; camY = tCamY; const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => passable(G.x + a, G.y + b)); const r = canvas.getBoundingClientRect(); return { x: G.x + a, y: G.y + b, px: r.left + ((G.x + a + .5) * TS - camX) * ZOOM, py: r.top + ((G.y + b + .5) * TS - camY) * ZOOM }; });
+      const t = await p.evaluate(() => { ENEMIES = []; TRAPS = []; ITEMS_ON = []; DECOR = []; DOORS = []; SURF = {}; camX = tCamX; camY = tCamY; const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => passable(G.x + a, G.y + b)); const r = canvas.getBoundingClientRect(); return { x: G.x + a, y: G.y + b, px: r.left + ((G.x + a + .5) * TS - camX) * ZOOM, py: r.top + ((G.y + b + .5) * TS - camY) * ZOOM }; });
       await p.mouse.click(t.px, t.py); await p.waitForTimeout(250);
       assert.deepStrictEqual(await p.evaluate(() => [G.x, G.y]), [t.x, t.y]);
     }
