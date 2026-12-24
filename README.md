@@ -71,6 +71,19 @@ Doors with a shield above them lead to rooms you can solve or ignore. The stairs
 
 Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off after your foes have moved, and the hookshot drags small foes to you and you to big ones. **Anything dragged or shoved into a pit is gone.**
 
+### Bosses have openings
+
+They show them if you watch, and the merchant sells rumors. Skip this part if you'd rather find out yourself.
+
+<details><summary>What to look for</summary>
+
+- **Dragons** swell before they breathe: a bomb thrown then goes down the throat. After breathing, the throat is bare for a turn. At half health they fly for two turns, where only arrows, spells and the hookshot reach.
+- **Fire dragons** cannot breathe while standing in water. **Lightning dragons** standing in it hurt themselves.
+- **Vampires and wraiths** stop healing while your lantern is on them.
+- **Vol'tharix** keeps his soul in three jars, in side rooms on floor 10. Each one left whole brings him back once. Break them first, or outlast him.
+
+</details>
+
 ### Your first run
 
 1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero.
@@ -104,7 +117,7 @@ Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off
 
 **The dungeon** — hidden traps you spot with Wisdom and disarm with Dexterity, heavy doors that block sight until opened, secret vaults behind cracked walls, shrines and blood altars that gamble with your fate, chained prisoners who may not be prisoners, and elite champion monsters with affixes.
 
-**Bosses** — every dragon color with its own breath weapon, resistances and taunts; Elder dragons guarding the stairs; and a three-phase final fight against Vol'tharix, who summons the dead and drains the life from anyone standing too close.
+**Bosses** — every dragon color with its own breath weapon, resistances and taunts; Elder dragons guarding the stairs; and a three-phase final fight against Vol'tharix, who summons the dead and does not stay down while his soul jars are whole.
 
 **Presentation** — painted figures, torchlight that casts shadows, drifting fog, weapon swing arcs, blood that stays on the floor, and a fully synthesized soundtrack that shifts between exploration, combat, and boss music — plus voice-synthesized screaming when your hero sees a dragon.
 
@@ -146,7 +159,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, and the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |

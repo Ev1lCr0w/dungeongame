@@ -76,19 +76,19 @@ function drawPlanTags(){
     if(!e.aware)return;
     const [icon,txt,col]=planTag(e);let [x,y]=foeTop(e);y-=14;
     ctx.font=`700 ${16*s}px Alegreya,serif`;const w=ctx.measureText(txt).width+34*s,h=24*s;
-    if(x>camX-TS&&x<camX+VW+TS)x=Math.max(camX+w/2+6,Math.min(camX+VW-w/2-6,x));y=Math.max(camY+(ENEMIES.some(q=>q.boss&&alert(q)&&inView(q))?88:44)/ZOOM,y); // stay on screen
+    if(x>camX-TS&&x<camX+VW+TS)x=Math.max(camX+w/2+6,Math.min(camX+VW-w/2-6,x));y=Math.max(camY+(ENEMIES.some(q=>q.finalBoss&&alert(q)&&inView(q))?118:ENEMIES.some(q=>q.boss&&alert(q)&&inView(q))?88:44)/ZOOM,y); // stay on screen
     for(let n=0;n<6;n++){const hit=TAGS.find(t=>Math.abs(t.x-x)<(t.w+w)/2+3&&Math.abs(t.y-y)<h+2);if(!hit)break;y=hit.y-h-4;} // never let two plans cover each other
     TAGS.push({x,y,w,h});
     ctx.fillStyle='rgba(12,7,14,.9)';ctx.strokeStyle=col;ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(x-w/2,y-h/2);ctx.lineTo(x+w/2,y-h/2);ctx.lineTo(x+w/2,y+h/2);ctx.lineTo(x+6,y+h/2);ctx.lineTo(x,y+h/2+7);ctx.lineTo(x-6,y+h/2);ctx.lineTo(x-w/2,y+h/2);ctx.closePath();ctx.fill();ctx.stroke();
     drawIconAt(icon,x-w/2+15*s,y,20*s);ctx.fillStyle='#f6ecd8';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,x-w/2+27*s,y+1);
   });
 }
-function foeTop(e){const [id,,sc]=monArt(e),big=id==='dragon';return [(e.rx??e.x)*TS+TS/2,(e.ry??e.y)*TS+TS*.86-(big?112*sc:(HEAD_H[id]||70)*sc)-16];}
+function foeTop(e){const [id,,sc]=monArt(e),big=id==='dragon';return [(e.rx??e.x)*TS+TS/2,(e.ry??e.y)*TS+TS*.86-(e.air||0)-(big?112*sc:(HEAD_H[id]||70)*sc)-16];}
 
 // ── POINTER → INTENT ──
 function pointTile(mx,my){
   const wx=mx/ZOOM+camX,wy=my/ZOOM+camY;let foe=null;
-  ENEMIES.forEach(e=>{if(e.dead||!inView(e))return;const [id,,sc]=monArt(e),x=(e.rx??e.x)*TS+TS/2,y=(e.ry??e.y)*TS+TS*.95,w=id==='dragon'?52*sc:id==='lich'?34:22,h=id==='dragon'?90*sc:(HEAD_H[id]||70)*sc;if(Math.abs(wx-x)<w&&wy<y&&wy>y-h&&(!foe||e.y>foe.y))foe=e;});
+  ENEMIES.forEach(e=>{if(e.dead||!inView(e))return;const [id,,sc]=monArt(e),x=(e.rx??e.x)*TS+TS/2,y=(e.ry??e.y)*TS+TS*.95-(e.air||0),w=id==='dragon'?52*sc:id==='lich'?34:22,h=id==='dragon'?90*sc:(HEAD_H[id]||70)*sc;if(Math.abs(wx-x)<w&&wy<y&&wy>y-h&&(!foe||e.y>foe.y))foe=e;});
   return {x:Math.floor(wx/TS),y:Math.floor(wy/TS),foe};
 }
 function lookAt(){ // once a frame; cheap unless something changed
@@ -109,7 +109,7 @@ function showForecast(){
   let h='';
   if(!I.ok)h+=`<p class="no">${I.why}.</p>`;
   if(I.pct!==undefined)h+=`<p class="odds"><b>${I.pct}%</b> ${what?`${what} on`:word} ${name}</p>`;
-  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?` ${what?'the ':''}${name}`:''}</p>`;
+  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?` on ${I.foe.finalBoss?'':'the '}${name}`:''}</p>`;
   if(I.dmg&&I.foe)h+=`<p>Deals ${I.dmg[0]}–${I.dmg[1]}. It has ${I.foe.hp} hit points.</p>`;
   if(I.notes.length)h+=`<p>${I.notes.join(' ')}</p>`;
   if(I.warn)h+=`<p class="warn">${I.warn}</p>`;

@@ -186,6 +186,7 @@ function around(t,r){const o=[];within(t.x,t.y,r,(x,y)=>o.push(K(x,y)));return o
 function planFor(e){
   const d=dist(e,G),see=inView(e)&&los(e.x,e.y,G.x,G.y),r=RAND();
   e.plan={k:'melee'};
+  if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;return;}}
   if(e.mini){const m=miniPlan(e);if(m)e.plan=m;return;}
   if(e.flees){e.plan={k:'flee'};return;}
   if(e.finalBoss){
@@ -193,7 +194,7 @@ function planFor(e){
     if(see&&e.planned%3===0)e.plan={k:'storm',el:'necrotic',dmg:ph===3?'7d8':ph===2?'6d8':'5d8',tiles:around(G,2)};
     else e.plan={k:d<=1?'melee':'bolt'};return;
   }
-  if(e.breath&&!(e.breathWait>0)&&d<=5&&see&&r<.6){e.plan={k:'breath',el:e.breathType||'fire',dmg:e.breath,tiles:cone(e,G,e.big?6:4,.5)};return;}
+  if(e.breath&&!(e.breathWait>0)&&d<=5&&see&&r<.6&&!breathless(e)){e.plan={k:'breath',el:e.breathType||'fire',dmg:e.breath,tiles:cone(e,G,e.big?6:4,.5)};return;}
   if(e.id==='ogre'&&d<=2&&r<.45){e.plan={k:'smash',dmg:'3d8+6',tiles:around(G,1)};return;}
   if(e.id==='mindflayer'&&!(e.blastWait>0)&&d<=4&&see&&r<.55){e.plan={k:'blast',el:'force',dmg:'4d8',stun:true,tiles:cone(e,G,4,.55)};return;}
   if(e.id==='goblin'&&d>1&&d<=6&&see&&r<.5){e.plan={k:'shoot'};return;}
@@ -201,16 +202,17 @@ function planFor(e){
   if(e.id==='skeleton'&&d>1&&r<.3){e.plan={k:'guard'};return;}
 }
 const span=(dice,plus=0)=>{const m=String(dice).match(/^(\d+)d(\d+)([+-]\d+)?$/);if(!m)return[plus,plus];const f=+(m[3]||0)+plus;return[+m[1]+f,m[1]*m[2]+f];};
-function planTag(e){ // → [icon, words, colour]
+function planTag(e){const t=planTag0(e);if(e.throat)t[1]+=', throat bare';else if(e.lit)t[1]+=', burning';else if(breathless(e))t[1]+=', too wet to breathe';return t;}
+function planTag0(e){ // → [icon, words, colour]
   if(!canAct(e))return e.surprised?['💤','surprised','#8dffb8']:['💤','helpless','#8dffb8'];
   const p=e.plan||{k:'melee'},hot='#e0533a',warm='#d9a24a',cool='#8fb0d0',[a,b]=span(e.dmg,e.bonusDmg||0),n=`${a}–${b}`;
-  if(p.tiles){const [x,y]=span(p.dmg);return [{breath:p.el==='frost'?'❄i':p.el==='lightning'?'⚡':p.el==='fire'?'🔥':'💨',smash:'🔨i',blast:'🌟',storm:'💀'}[p.k],`${{breath:'breath',smash:'smash',blast:'mind blast',storm:'soul storm'}[p.k]} ${x}–${y}`,hot];}
+  if(p.tiles){const [x,y]=span(p.dmg);return [{breath:p.el==='frost'?'❄i':p.el==='lightning'?'⚡':p.el==='fire'?'🔥':'💨',smash:'🔨i',dive:'🦇',blast:'🌟',storm:'💀'}[p.k],`${{breath:'breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm'}[p.k]} ${x}–${y}`,hot];}
   if(p.k==='bomb')return['💣','throws a bomb',hot];
   if(p.k==='hook')return['🪝',`drags you in, ${n}`,hot];
   if(p.k==='flee')return['🏃','flees',warm];
   if(p.k==='guard')return['🛡','guards',cool];
   if(p.k==='shoot')return['🗡',`throws ${n}`,hot];
-  if(p.k==='bolt')return['💀',`bolt ${span(e.p3?'4d8':'3d8').join('–')}`,hot];
+  if(p.k==='bolt')return['💀',`bolt ${span(boltDice(e),Math.floor((e.bonusDmg||0)/2)).join('–')}`,hot];
   if(VIEW.can.get(e))return[e.lifeSteal?'🩸':e.id==='orc'?'🪓':'⚔',`${PLAN_WORDS[e.id]||(p.k==='charge'?'charges':'hits')} ${n}`,hot];
   return['🚶','closes in',warm];
 }
@@ -224,7 +226,7 @@ function refreshView(){
     if(!alert(e)||!canAct(e))return;
     const p=e.plan||{k:'melee'};
     if(p.tiles){p.tiles.forEach(k=>VIEW.tele.set(k,e));return;}
-    if(p.k==='flee'||p.k==='guard'||p.k==='shoot'||p.k==='bolt'||p.k==='bomb'||p.k==='hook')return;
+    if(e.aloft||p.k==='flee'||p.k==='guard'||p.k==='shoot'||p.k==='bolt'||p.k==='bomb'||p.k==='hook')return;
     let hits=false;
     for(const [k] of flood(e,foeSpeed(e))){const [x,y]=XY(k);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(x+i===G.x&&y+j===G.y)hits=true;if(floorTile(x+i,y+j))VIEW.danger.add(K(x+i,y+j));}}
     VIEW.can.set(e,hits);
@@ -259,14 +261,17 @@ function foeTurn(e,cb){
   if(e.stunnedT>0){e.stunnedT--;cb();return;}
   if(e.justSummoned){e.justSummoned=false;cb();return;}
   if(e.surprised){e.surprised=false;cb();return;}
+  if(bossTick(e)){cb();return;}
   e.guard=0;
   if(e.flees&&(e.aware||inView(e))){fleeTurn(e,cb);return;}
   if(!FIGHT||!e.aware){if(RAND()<(inView(e)?.25:.4))enemyWander(e);cb();return;}
   const p=e.plan||{k:'melee'};e.plan=null;
   if(BOMBS.length&&dodgeBlast(e,cb))return;
+  if(e.aloft){drakeAct(e,p.tiles?p:drakePlan(e)||{k:'dive',dmg:'3d10+8',tiles:around(G,1)},cb);return;}
   if(p.tiles){areaAttack(e,p,cb);return;}
   if(e.mini&&miniAct(e,p,cb))return;
-  if(e.finalBoss){lichAct(e,cb);return;}
+  if(e.finalBoss){lichAct(e,()=>{ // from his second phase he strikes again before your turn
+    if(e.p2&&!e.dead&&G.hp>0&&!gameOver&&dist(e,G)<=8&&los(e.x,e.y,G.x,G.y))setTimeout(()=>lichBolt(e,cb,'2d8'),220);else cb();});return;}
   let speed=foeSpeed({...e,plan:p});if(e.prone){e.prone=false;speed=Math.floor(speed/2);if(inView(e))spawnText(e.x,e.y,'gets up','#bfe6ff',12);}
   if(p.k==='guard'){e.guard=4;if(inView(e)){msg(`The ${e.name} raises its guard (+4 AC).`,'sys');spawnText(e.x,e.y,'guard','#8fb0d0',14);}moveFoe(e,2,cb);return;}
   if(p.k==='shoot'&&dist(e,G)>1&&dist(e,G)<=7&&los(e.x,e.y,G.x,G.y)){fireProjectile(e,{x:G.x,y:G.y},'#d7d0c0',()=>enemyAttack(e,cb,true));return;}
@@ -315,7 +320,7 @@ function fleeTurn(e,cb){
 }
 // an attack on tiles, not on people: anyone standing there takes it
 function areaAttack(e,p,cb){
-  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',blast:'lashes out with its mind',storm:'calls down a storm of souls'}[p.k];
+  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',storm:'calls down a storm of souls'}[p.k];
   if(p.k==='breath')e.breathWait=3;if(p.k==='blast')e.blastWait=3;
   if(p.k==='smash'){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1};}
   msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'?'hit':p.el==='fire'?'fire':'spell');shake=Math.max(shake,9);
@@ -324,13 +329,18 @@ function areaAttack(e,p,cb){
   const base=roll(p.dmg)+(e.bonusDmg||0);
   [...ENEMIES].forEach(o=>{if(o!==e&&!o.dead&&S.has(K(o.x,o.y))){msg(`The ${o.name} is caught in it!`,'loot');damageEnemy(o,Math.floor(base*.7),p.el||'physical');}});
   if(S.has(K(G.x,G.y))&&G.hp>0){
-    LAST_HIT=`the ${e.name}'s ${{breath:p.el+' breath',smash:'smash',blast:'mind blast',storm:'soul storm'}[p.k]}`.replace("the Vol'","Vol'");
+    LAST_HIT=`the ${e.name}'s ${{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm'}[p.k]}`.replace("the Vol'","Vol'");
     const saved=rollSavePlayer(p.k==='blast'||p.k==='storm'?'con':'dex',10+(e.save.con||3));
-    let d=p.k==='smash'||p.k==='breath'?saveForHalf(base,saved):saved?Math.floor(base/2):base;
+    let d=p.k==='smash'||p.k==='breath'||p.k==='dive'?saveForHalf(base,saved):saved?Math.floor(base/2):base;
+    if(p.el)d=ward(d);
     if(p.el==='fire'&&G.fireResist)d=Math.floor(d/2);if(G.raging&&p.k==='smash')d=Math.floor(d/2);
     if(d>0)damagePlayer(d);else spawnText(G.x,G.y,'evaded','#5dade2',16);
     if(p.stun&&!saved&&G.hp>0){G.stunnedT=1;addCond('Stunned','#9b59b6');}
   }else spawnText(G.x,G.y-.4,'dodged','#8dffb8',16);
+  if(p.k==='breath'&&isDrake(e)){
+    e.throat=true;if(!e.aloft&&inView(e)){spawnText(e.x,e.y-1,'throat bare','#ffd36b',17);learn('throat');}
+    if(p.el==='lightning'&&!e.aloft&&surfAt(e.x,e.y)==='water'){msg(`The ${e.name} cooks itself in the water!`,'loot');learn('water');damageEnemy(e,roll('5d8'),'physical');}
+  }
   const el={fire:'fire',frost:'frost',lightning:'lightning'}[p.el];
   if(el){const done=new Set();S.forEach(k=>{const [x,y]=XY(k);if(el==='lightning'){if(done.size)return;if(surfAt(x,y)==='water'){done.add(1);elementAt(x,y,el);}}else elementAt(x,y,el,0,el==='frost'&&RAND()<.6);});}
   setTimeout(cb,320);
@@ -351,7 +361,7 @@ function fightRound(){
 }
 
 // ── YOUR SIDE ──
-const advantageOn=(e,melee)=>!!((melee&&G.reckless)||e.guided||e.prone||e.asleep||!e.aware||e.surprised||G.hidden);
+const advantageOn=(e,melee)=>!!((melee&&G.reckless)||e.guided||e.prone||e.asleep||!e.aware||e.surprised||e.throat||e.stunnedT>0||G.hidden);
 const wolfFlanks=e=>!!(PET&&!PET.downed&&dist(PET,e)<=1);
 // Before a strike: start the fight if need be and pay for it. Returns how many extra strikes follow, or -1.
 function readyStrike(e){
@@ -363,7 +373,7 @@ function readyStrike(e){
 }
 // stepping out of a foe's reach invites a blow. Runs `then` if you are still able to go.
 function provoke(nx,ny,then){
-  const L=G.disengaged?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
+  const L=G.disengaged?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
   if(!L.length){then();return;}
   busy=true;
   const next=()=>{const e=L.shift();if(G.hp<=0||gameOver){busy=false;return;}if(!e){busy=false;then();return;}e.reacted=true;msg(`The ${e.name} lashes out as you turn away.`,'warn');enemyAttack(e,next);};
@@ -394,7 +404,7 @@ function weaponSpan(e,melee){
   if(hasFeat('colossus_slayer')&&e.hp<e.maxHp)s=addSpan(s,[1,8]);if(melee&&hasFeat('improved_smite'))s=addSpan(s,[1,8]);
   if(melee&&hasFeat('divine_smite')&&G.slots>0)s=addSpan(s,[2,16]);
   if(melee&&hasFeat('sneak_attack')&&(advantageOn(e,true)||wolfFlanks(e))){const n=Math.ceil(classLevel('rogue')/2)||1;s=addSpan(s,[n,n*6]);}
-  return s.map(v=>Math.max(1,v));
+  return s.map(v=>opened(e,Math.max(1,v)));
 }
 const weaponBonus=()=>mod(G.stats[G.weapon.abil])+profBonus(G.level)+(G.weaponAtk||0)+setBonuses().atk;
 // → null, or {id, kind, foe?, tile, path, pct?, dmg?, notes[], ok, why?, go()}
@@ -405,7 +415,7 @@ function casterDefault(foe){
 }
 function intentAt(x,y,foe){
   foe=foe||enemyAt(x,y);
-  const was=AIM,use=AIM?(AIM.kind==='weapon'?null:AIM):foe&&inView(foe)?casterDefault(foe):null;
+  const was=AIM,use=AIM?(AIM.kind==='weapon'?null:AIM):foe&&inView(foe)?casterDefault(foe):(decorAt(x,y)||{}).jar&&dist({x,y},G)>1?casterDefault():null;
   AIM=use;const I=findIntent(x,y,foe);AIM=was;
   if(I){const go=I.go;I.using=I.using||(use&&use.name);I.id+=use?use.name:'';I.go=()=>{if(I.kind!=='attack'&&I.kind!=='move')AIM=use;go();};}
   return I;
@@ -413,7 +423,7 @@ function intentAt(x,y,foe){
 function findIntent(x,y,foe){
   if(busy||DLG||gameOver||x<0||y<0||x>=MW||y>=MH)return null;
   foe=foe||enemyAt(x,y);if(foe&&(!inView(foe)||foe.dead))foe=null;
-  const t=foe||{x,y},prop=decorAt(t.x,t.y),far=aimRange(),rad=aimRadius(),sp=aimSpell(),barrel=prop&&prop.type==='oilbarrel'&&inView(prop);
+  const t=foe||{x,y},prop=decorAt(t.x,t.y),far=aimRange(),rad=aimRadius(),sp=aimSpell(),barrel=prop&&(prop.type==='oilbarrel'||prop.jar)&&inView(prop);
   const I={id:(AIM?AIM.kind+AIM.name:'w')+K(t.x,t.y),foe,tile:t,path:[],notes:[],ok:true};
   if(AIM&&AIM.kind==='tool')return toolIntent(t,foe,I);
   // ranged things: spells, scrolls, flasks, bows
@@ -427,7 +437,8 @@ function findIntent(x,y,foe){
     if(foe&&sp)spellForecast(I,sp,foe);
     if(foe&&I.kind==='shoot'){I.pct=chance(weaponBonus(),foeAC(foe),advantageOn(foe,false),critOn());I.dmg=weaponSpan(foe,false);if(hasFeat('extra_attack'))I.notes.push('Two arrows.');}
     if(rad){const hit=ENEMIES.filter(e=>!e.dead&&inView(e)&&dist(e,t)<=rad);if(hit.length)I.notes.push(`Catches ${hit.length} foe${hit.length>1?'s':''}.`);if(sp!=='Fireball'&&dist(G,t)<=rad)I.notes.push('Catches you too!');}
-    if(barrel)I.notes.push((sp&&SPELLS[sp].vfx==='fire')||(AIM&&ITEMS[AIM.name]&&ITEMS[AIM.name].el==='fire')?'The barrel will explode.':'The barrel will spill oil.');
+    if(foe)bossNotes(I,foe,'');
+    if(barrel&&prop.jar)I.notes.push('The jar will break.');else if(barrel)I.notes.push((sp&&SPELLS[sp].vfx==='fire')||(AIM&&ITEMS[AIM.name]&&ITEMS[AIM.name].el==='fire')?'The barrel will explode.':'The barrel will spill oil.');
     surfaceNote(I,t,sp);
     I.go=()=>fireAt(t,foe,barrel?prop:null);
     return I;
@@ -445,7 +456,8 @@ function findIntent(x,y,foe){
     if(FIGHT&&!FIGHT.action&&!FIGHT.strikes){I.ok=false;I.why='No action left';}
     I.pct=chance(weaponBonus(),foeAC(foe),advantageOn(foe,true),critOn());I.dmg=weaponSpan(foe,true);
     if(hasFeat('extra_attack')&&!(FIGHT&&FIGHT.strikes))I.notes.push('Two strikes.');
-    if(!foe.aware)I.notes.push('It has not seen you.');
+    if(!foe.aware)I.notes.push('It has not seen you.');bossNotes(I,foe,'');
+    if(foe.aloft){I.ok=false;I.why='It is in the air, out of reach';}
     if(FIGHT&&I.path.length){const [a,b]=I.path[I.path.length-1],n=ENEMIES.filter(e=>e!==foe&&alert(e)&&canAct(e)&&dist(e,{x:a,y:b})<=1).length;if(n)I.warn=`Leaves you beside ${n+1} foes.`;pathWarnings(I);}
     I.go=()=>{const hit=()=>{if(!foe.dead&&dist(foe,G)<=1)tryMove(foe.x-G.x,foe.y-G.y);else if(FIGHT)settle();};if(I.path.length){WALK={path:[...I.path],then:hit};walkTick();}else hit();};
     return I;
@@ -482,7 +494,7 @@ function spellForecast(I,sp,e){
   const F={'Fire Bolt':['a',cantrip('2d10')],'Guiding Bolt':['a',grow('4d6',3)],'Frost Bolt':['a','3d8'],'Lightning Bolt':['a','3d8'],'Acid Bolt':['a','3d8'],'Sacred Flame':['dex',cantrip('2d8')],'Toll the Dead':['con',cantrip('1d12')],'Poison Spray':['con','3d8'],Fireball:['half',grow('7d6',4)]}[sp];
   if(sp==='Magic Missile'){const n=3+Math.floor(c.level/3);I.pct=100;I.dmg=[n*2+pw,n*5+pw];}
   else if(sp==='Sleep'){I.notes.push(e.undead?'The undead do not sleep.':`Works if it has 5–40 HP or less left (it has ${e.hp}).`);}
-  else if(F){I.pct=F[0]==='a'?chance(at,foeAC(e),advantageOn(e,false)):F[0]==='half'?100:save(F[0]);I.dmg=span(F[1],pw);if(F[0]==='half')I.notes.push('Half damage if it dodges.');}
+  else if(F){I.pct=F[0]==='a'?chance(at,foeAC(e),advantageOn(e,false)):F[0]==='half'?100:save(F[0]);I.dmg=span(F[1],pw).map(v=>opened(e,v));if(F[0]==='half')I.notes.push('Half damage if it dodges.');}
   else I.notes.push(S.desc);
   const type={'Fire Bolt':'fire',Fireball:'fire','Frost Bolt':'frost','Lightning Bolt':'lightning','Acid Bolt':'acid','Poison Spray':'poison','Sacred Flame':'radiant','Guiding Bolt':'radiant'}[sp];
   if(type&&e.resist===type)I.warn='It resists this.';else if(type&&e.vuln===type)I.notes.push('Weak to this!');
@@ -498,7 +510,7 @@ function shoveNote(e){
 function fireAt(t,foe,barrel){
   const a=AIM;AIM=null;TAPPED=null;KEYFOE=null;
   if(!a){if(foe){rangedAttack(foe);return;}
-    if(FIGHT&&!spend('action'))return;fireProjectile(G,t,'#d7d0c0',()=>{spillBarrel(barrel);endPlayerTurn();});return;}
+    if(FIGHT&&!spend('action'))return;fireProjectile(G,t,'#d7d0c0',()=>{barrel.jar?breakJar(barrel):spillBarrel(barrel);endPlayerTurn();});return;}
   if(a.kind==='spell')castSpell(a.name,foe||t);else throwItem(a.name,foe||t);
 }
 function throwItem(name,t){
@@ -519,7 +531,7 @@ function throwItem(name,t){
       const dmg=roll(it.dmg)+Math.floor(G.level/2);
       ENEMIES.filter(e=>!e.dead&&dist(e,t)<=1).forEach(e=>damageEnemy(e,dmg,it.el));
       if(dist(G,t)<=1){LAST_HIT='your own flask';damagePlayer(Math.ceil(dmg/2));}
-      elementAt(t.x,t.y,it.el,1,true);
+      elementAt(t.x,t.y,it.el,1,true);DECOR.filter(d=>d.jar&&dist(d,t)<=1).forEach(breakJar);
     }
     updateSidebar();endPlayerTurn();
   });
@@ -531,6 +543,7 @@ function landSpell(name,sp,t){
   const el={fire:'fire',frost:'frost',lightning:'lightning'}[sp.vfx];
   if(el)elementAt(t.x,t.y,el,sp.aoe||0,el==='frost');
   else if(barrel&&barrel.type==='oilbarrel')spillBarrel(barrel);
+  if(barrel&&barrel.jar)breakJar(barrel);
 }
 // an overturned brazier throws its coals across the floor
 function toppleBrazier(d,dx,dy){

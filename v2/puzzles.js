@@ -162,6 +162,7 @@ function layPuzzles(floor){
   PZ=[];BOMBS=[];
   if(!G.tools)G.tools={};
   delete G.inv['Small Key'];G.bombs=3;
+  if(floor===10){layJars();return;}
   if(floor<2||floor>9)return;
   const due=Object.keys(TOOLS).find(t=>!G.tools[t]&&floor>=TOOLS[t].floor);
   if(due)addRoom('tool',{tool:due});
@@ -243,6 +244,7 @@ function blowUp(b){
   if(dist(G,b)<=1&&G.hp>0){LAST_HIT='a bomb';const d=saveForHalf(dmg,rollSavePlayer('dex',13));if(d>0)damagePlayer(d);}
   const n=DECOR.length;DECOR=DECOR.filter(d=>!(d.type==='boulder'&&dist(d,b)<=1));if(DECOR.length<n)msg('Stone bursts apart.','loot');
   DECOR.filter(d=>d.interact==='smash'&&d.type!=='oilbarrel'&&dist(d,b)<=1).forEach(d=>{DECOR=DECOR.filter(q=>q!==d);if(RAND()<.5)dropNear(d.x,d.y,pick(['Health Potion','Antidote',"Alchemist's Fire",'Flask of Oil']));});
+  DECOR.filter(d=>(d.jar||d.sealed)&&dist(d,b)<=1).forEach(breakJar);
   SECRETS.forEach(s=>{if(!s.open&&dist(s,b)<=1){s.open=s.revealed=true;MAP[s.y][s.x]=T.FLOOR;msg('The blast tears open a hidden room!','loot');}});
   elementAt(b.x,b.y,'fire',1);VIS=computeFOV(G.x,G.y);
 }
@@ -265,14 +267,15 @@ function toolIntent(t,foe,I){
   else if(dist(t,G)>Q.range+(id==='hook'?1:0)){I.ok=false;I.why='Out of range';}
   else if(!los(G.x,G.y,t.x,t.y)){I.ok=false;I.why='Something is in the way';}
   if(id==='bombs'){I.radius=1;if(!(G.bombs>0)){I.ok=false;I.why='No bombs left on this floor';}else if(I.ok&&!foe&&(!floorTile(t.x,t.y)||(d&&d.solid)||pitAt(t.x,t.y))){I.ok=false;I.why='It needs open floor';}
-    const [a,b]=span('3d6',G.floor*2),n=ENEMIES.filter(e=>!e.dead&&inView(e)&&dist(e,t)<=1).length;I.notes.push(`${a}–${b} to all beside it, after your foes move.`);if(n)I.notes.push(`${n} in the blast now.`);if(dist(G,t)<=1)I.warn='You are standing in the blast.';}
+    const [a,b]=span('3d6',G.floor*2),n=ENEMIES.filter(e=>!e.dead&&inView(e)&&dist(e,t)<=1).length;I.notes.push(`${a}–${b} to all beside it, after your foes move.`);if(n)I.notes.push(`${n} in the blast now.`);if(foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){const [p,q]=span('6d6',G.floor*3);I.notes=[knows('choke')?`Down its throat: ${p}–${q}, and it loses its breath.`:'Its jaws are wide open…'];}if(dist(G,t)<=1)I.warn='You are standing in the blast.';}
   if(id==='lantern'){if(foe)I.notes.push('Burns 1–6. Your next attack on it has advantage.');else if(d&&d.type==='oilbarrel')I.notes.push('The barrel will explode.');else if(surfAt(t.x,t.y)==='oil')I.notes.push('The oil will catch fire.');else if(d&&d.type==='torch')I.notes.push('Lights the torch.');else return null;}
   if(id==='hook'){
     const it=ITEMS_ON.find(q=>q.x===t.x&&q.y===t.y);
-    if(foe){I.notes.push(foe.big||foe.boss?'Too heavy: the chain pulls you to it.':'Drags it to you, through whatever lies between.');}
+    if(foe){I.notes.push(foe.aloft?(knows('ground')?'Hauls it out of the sky, stunned.':'It is up there. The chain might just reach…'):foe.big||foe.boss?'Too heavy: the chain pulls you to it.':'Drags it to you, through whatever lies between.');}
     else if(d&&d.type==='post'){I.notes.push('Pulls you across.');if(I.ok&&!straight){I.ok=false;I.why='The chain needs a straight line to a post';}else if(I.ok&&!hookMoves(G.x,G.y,[[t.x,t.y]]).length){I.ok=false;I.why='Nowhere to land';}}
     else if(it)I.notes.push('Brings it to you.');else return null;
   }
+  if(foe)bossNotes(I,foe,id);
   I.go=()=>useTool(id,t,foe);return I;
 }
 function useTool(id,t,foe){
@@ -280,15 +283,17 @@ function useTool(id,t,foe){
   const hostile=foe||(id==='bombs'&&ENEMIES.find(e=>!e.dead&&inView(e)&&dist(e,t)<=1));
   if(!FIGHT&&hostile)beginFight(!hostile.aware,hostile);
   if(!spend(Q.cost))return;busy=true;
+  if(id==='bombs'&&foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){G.bombs--;sfx('miss');fireProjectile(G,foe,'#ffb04a',()=>{chokeOnBomb(foe);endPlayerTurn();});return;}
   if(id==='bombs'){G.bombs--;sfx('miss');fireProjectile(G,t,'#ffb04a',()=>{BOMBS.push({x:t.x,y:t.y,t:FIGHT?1:3});if(!FIGHT)msg('Hiss… three steps to get clear.','warn');endPlayerTurn();});return;}
   if(id==='lantern'){
     sfx('fire');fireProjectile(G,t,'#ffc25a',()=>{const d=decorAt(t.x,t.y);
       if(d&&d.type==='torch')lightTorch(d);
-      if(foe&&!foe.dead){damageEnemy(foe,roll('1d6'),'fire');foe.guided=true;spawnText(foe.x,foe.y-.5,'exposed','#ffd36b',15);}
+      if(foe&&!foe.dead){damageEnemy(foe,roll('1d6'),'fire');foe.guided=true;if(!foe.dead&&!lightFoe(foe))spawnText(foe.x,foe.y-.5,'exposed','#ffd36b',15);}
       elementAt(t.x,t.y,'fire');endPlayerTurn();});return;
   }
   sfx('bosshorn');chainFx(G,t);const d=decorAt(t.x,t.y);
-  if(foe){
+  if(foe&&foe.aloft)groundDrake(foe);
+  else if(foe){
     if(foe.big||foe.boss){drag(G,foe.x,foe.y,1);msg(`The chain hauls you to the ${foe.name}.`,'loot');}
     else{drag(foe,G.x,G.y,1);if(!foe.dead){msg(`You drag the ${foe.name} to you!`,'loot');}}
   }else if(d&&d.type==='post'){const L=hookMoves(G.x,G.y,[[t.x,t.y]])[0];if(L){G.x=L[0];G.y=L[1];}}
@@ -319,6 +324,7 @@ function puzzleUse(d){ // bumping a block, a switch, a torch, a prize
     if(!hasTool('lantern')){msg('A cold torch. It wants a flame that will not blow out.','sys');return;}
     if(d.t>0&&r.solved)return;if(!spend('bonus'))return;busy=true;lightTorch(d);endPlayerTurn();return;
   }
+  if(d.jar||d.sealed){useJar(d);return;}
   if(d.prize){openPrize(d,r);return;}
   if(d.type==='pedestal'){takeTool(d,r);}
 }
@@ -356,7 +362,7 @@ function takeTool(d,r){
 // called after every step the hero takes
 function enterRooms(){
   const r=roomOf(G.x,G.y);if(!r)return;
-  if(!r.entered){r.entered=true;msg({blocks:'Two heavy stones, two worn plates in the floor. A switch by the door puts things back.',torches:`Cold torches. Light them all before the first burns out: you have ${r.limit} steps.`,bridge:'A chasm. Your lantern catches the edge of something that is not quite there.',boulders:'Boulders choke the room. Something glints beyond.',pits:'Pits, and iron posts beyond them. The chain needs a straight line.',treasure:'A quiet, locked-away little room.',tool:'The door slams shut behind you!'}[r.kind],r.kind==='tool'?'warn':'magic');}
+  if(!r.entered){r.entered=true;msg({blocks:'Two heavy stones, two worn plates in the floor. A switch by the door puts things back.',torches:`Cold torches. Light them all before the first burns out: you have ${r.limit} steps.`,bridge:'A chasm. Your lantern catches the edge of something that is not quite there.',boulders:'Boulders choke the room. Something glints beyond.',pits:'Pits, and iron posts beyond them. The chain needs a straight line.',treasure:'A quiet, locked-away little room.',tool:'The door slams shut behind you!',jarfalse:hasTool('lantern')?'Five jars. In your lantern\'s light, one of them is looking back.':'Five jars, all alike. One of them hums.',jarstone:'A jar, sealed in living stone. It hums with his voice.',jarpit:'A jar on an island in the dark. An arrow, a spell or a flask would reach it.'}[r.kind],r.kind==='tool'?'warn':'magic');}
   if(r.kind==='tool'&&!r.solved){const d=doorOf(r),e=ENEMIES.find(q=>q.mini===r.tool&&!q.dead);if(e&&d.open){d.open=false;d.sealed=true;sfx('door');shake=Math.max(shake,8);if(PET&&!PET.downed&&!roomOf2(r,PET.x,PET.y)){const s=N4.map(([a,b])=>[G.x+a,G.y+b]).find(([a,b])=>passable(a,b)&&!enemyAt(a,b));if(s)[PET.x,PET.y]=s;}VIS=computeFOV(G.x,G.y);e.aware=true;if(!FIGHT)beginFight(false,e);}}
 }
 function tickPuzzles(){ // once a turn

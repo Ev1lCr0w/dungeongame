@@ -9,8 +9,8 @@ const CHANGED = new Set([
   'showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
-  // tools and puzzle rooms
-  'checkSecrets', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
+  // tools, puzzle rooms and bosses
+  'checkSecrets', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -141,6 +141,7 @@ const checks = {
       learn('action_surge'); FIGHT.action = false; useFeature('action_surge'); ok('action surge', FIGHT.action);
       endFight();
       learn('reckless'); useFeature('reckless'); ok('reckless on', G.reckless); useFeature('reckless'); ok('reckless off', !G.reckless);
+      learn('potent_spellcasting'); ok('casters turn magic aside', ward(21) === 11); learn('x'); ok('others do not', ward(21) === 21);
       learn('improved_critical'); ok('crit range', critOn() === 19);
       ENEMIES = []; learn('rage'); G.ragesUsed = 0; useFeature('rage'); for (let i = 0; i < 10; i++) startPlayerTurn(); ok('rage ends', !G.raging); useFeature('rage'); ok('rage limit', featUsed('rage'));
       // casters keep pace; resting is limited
@@ -167,6 +168,7 @@ const checks = {
       const x0 = G.x; tryMove(0, 1); await settled(); ok('walking costs movement', FIGHT.move === 4 && G.x === x0);
       SURF[K(G.x, G.y + 1)] = { k: 'oil' }; tryMove(0, 1); await settled(); ok('oil costs double', FIGHT.move === 2);
       endTurn(); await settled(); ok('a new turn refills all three', FIGHT.round === 2 && FIGHT.move === 5 && FIGHT.action && FIGHT.bonus);
+      G.regenItem = 5; G.hp = 0; startPlayerTurn(); ok('the dead stay dead', G.hp === 0 && busy); G.hp = 900; busy = false;
       ENEMIES.forEach(q => killEnemy(q)); settle(); ok('the fight ends with the last foe', !FIGHT); return done();
     });
   },
@@ -283,6 +285,45 @@ const checks = {
       r = find('tool', 2, {}); const D = doorOf(r); D.open = true; stand([D.x, D.y]); tryMove(r.inside[0][0] - G.x, r.inside[0][1] - G.y); await settled(); ok('sealed in', !D.open && D.sealed && FIGHT); saveGame(); const saved = JSON.parse(localStorage.getItem(SAVE_KEY)); ok('rooms are saved', saved.pz.length === PZ.length && saved.g.tools);
       killEnemy(ENEMIES.find(e => e.mini)); closeGeneric(); settle(); ok('door opens again', D.open); const ped = DECOR.find(q => q.type === 'pedestal'); ok('pedestal', ped); puzzleUse(ped); ok('lantern won', hasTool('lantern')); await new Promise(q => setTimeout(q, 900)); while (DLG) endDialogue(); await settled(); ok('on the bar', slots().some(q => q.id === 'tl-lantern'));
       if (bad.length) throw new Error(bad.join('; '));
+    });
+  },
+  async 'every soul jar can be reached, whatever you carry'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    return p.evaluate(() => {
+      window.requestAnimationFrame = () => 0; enterFloor = updateSidebar = saveGame = msg = sfx = flash = spawnParticle = flashBanner = startDialogue = () => {}; const bad = [], no = w => bad.length < 6 && bad.push(w); let loose = 0, n = 0; const t0 = performance.now();
+      while (performance.now() - t0 < 15000) {
+        G.tools = {}; loadFloor(10); n++; const S = souls(), home = [G.x, G.y]; if (S.length !== 3) no('jars: ' + S.length);
+        for (const d of S) {
+          const r = roomOf(d.x, d.y); [G.x, G.y] = r ? r.inside[0] : home; const all = DECOR; if (!r) { loose++; DECOR = all.filter(q => !/smash|open/.test(q.interact || '')); } const D = flood(G, 400, { doors: true }); DECOR = all; const near = (x, y) => N4.some(([a, b]) => D.has(K(x + a, y + b)));
+          if (d.type === 'jarstone' || (r && r.kind === 'jarfalse')) { if (!near(d.x, d.y)) no((r ? r.kind : 'open') + ' out of reach'); }
+          else { if (near(d.x, d.y)) no('pit jar too easy'); if (![...D.keys()].some(k => { const [x, y] = XY(k); return dist({ x, y }, d) <= 6 && los(x, y, d.x, d.y); })) no('no throw at the pit jar'); if (![...D.keys()].some(k => hookMoves(...XY(k), r.posts).some(([x, y]) => dist({ x, y }, d) === 1))) no('no hook to the pit jar'); if (!ITEMS_ON.some(i => i.name === "Alchemist's Fire" && roomOf(i.x, i.y) === r && D.has(K(i.x, i.y)))) no('no flask on the bank'); }
+        }
+      }
+      if (bad.length) throw new Error(bad.join('; ')); return `${n} floors, ${loose} jars set in the open for want of a wall`;
+    });
+  },
+  async 'the lich dies once for every jar left, then for good'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); G.floor = 10; victory = () => { won = true; }; let won = false; const L = foe('lich', 4, 0); for (let i = 0; i < 3; i++) prop([16 + i * 2, 11], 'jar', { ...JAR, jar: true, soul: true });
+      beginFight(false, L); damageEnemy(L, 9999, 'physical'); ok('rises', !L.dead && L.hp === Math.ceil(L.maxHp / 3) && souls().length === 2);
+      const before = ENEMIES.length; breakJar(souls()[0]); ok('jar broken, servants come', souls().length === 1 && ENEMIES.length > before);
+      damageEnemy(L, 9999, 'physical'); ok('rises again', !L.dead && !souls().length); damageEnemy(L, 9999, 'physical'); ok('stays down', L.dead); await new Promise(r => setTimeout(r, 1100)); ok('victory', won); return done();
+    });
+  },
+  async 'dragons and vampires leave openings'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), X = G.x, Y = G.y, fresh = () => { closeGeneric(); ENEMIES = []; SURF = {}; BOMBS = []; FIGHT = null; G.x = X; G.y = Y; G.hp = 5000; G.maxHp = 5000; G.bombs = 3; G.xp = 0; }, breath = e => ({ k: 'breath', el: e.breathType, dmg: e.breath, tiles: cone(e, G, 6, .5) });
+      G.tools = { lantern: true, bombs: true, hook: true };
+      fresh(); let e = foe('reddragon', 4, 0); beginFight(false, e); e.plan = breath(e); useTool('bombs', e, e); await settled(); ok('chokes on a bomb', e.hp < e.maxHp - 20 && e.stunnedT === 1 && !e.plan && knows('choke')); let hp = G.hp; endTurn(); await settled(); ok('and loses its turn', G.hp === hp);
+      fresh(); e = foe('greendragon', 4, 0); beginFight(false, e); e.plan = breath(e); endTurn(); await settled(); ok('throat bare after breath', e.throat && advantageOn(e, false)); hp = e.hp; damageEnemy(e, 100, 'physical'); ok('half again', hp - e.hp === 150);
+      fresh(); e = foe('blackdragon', 3, 0); e.maxHp = e.hp = 400; beginFight(false, e); damageEnemy(e, 210, 'physical'); ok('takes wing at half', e.aloft === 2); G.x = e.x - 1; const I = intentAt(e.x, e.y, e); ok('swords cannot reach', I && !I.ok);
+      endTurn(); await settled(); ok('second turn in the air', e.aloft === 1 && e.plan && e.plan.k === 'dive'); endTurn(); await settled(); ok('lands', !e.aloft); hp = e.hp; damageEnemy(e, 5, 'physical'); ok('flies only once', !e.aloft);
+      fresh(); e = foe('bluedragon', 4, 0); beginFight(false, e); damageEnemy(e, 210, 'physical'); hp = e.hp; useTool('hook', e, e); await settled(); ok('hook brings it down', !e.aloft && e.stunnedT === 1 && e.hp < hp);
+      fresh(); e = foe('bluedragon', 4, 0); SURF[K(e.x, e.y)] = { k: 'water' }; beginFight(false, e); e.plan = breath(e); hp = e.hp; endTurn(); await settled(); ok('blue dragon in water', e.hp < hp);
+      fresh(); e = foe('reddragon', 4, 0); SURF[K(e.x, e.y)] = { k: 'water' }; e.aware = true; let any = false; for (let i = 0; i < 60; i++) { planFor(e); any = any || e.plan.k === 'breath'; } ok('red dragon in water', !any);
+      fresh(); e = foe('vampire', 1, 0); beginFight(false, e); useTool('lantern', e, e); await settled(); hp = e.hp; ok('lit', e.lit === 3); endTurn(); await settled(); ok('burns, does not heal', e.hp < hp); return done();
     });
   },
   async 'a fight survives closing the tab'({ open }) {

@@ -208,3 +208,4 @@ body.mobile #m-dpad{display:grid}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 body.mobile.infight #m-dpad{display:none}
 @media (max-width:1400px){#hud{gap:14px}#hud-life{width:196px}.slot2{width:47px;height:47px;font-size:1.35rem}#btn-end{min-width:0;font-size:1.08rem}}
+#bb-jars{font-size:1.3rem;line-height:1;margin:-2px 0 4px}#bb-jars:empty{display:none}
