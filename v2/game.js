@@ -3058,12 +3058,12 @@ window.addEventListener('resize',()=>{if(canvas){resizeCanvas();updateCamera();}
 // canvas click
 function bindCanvas(){
   document.getElementById('stage').addEventListener('click',e=>{
-    if(e.target.closest('#m-dpad,#hud'))return; // let control buttons handle their own taps
+    if(e.target.closest('#hud'))return; // let control buttons handle their own taps
     const rect=canvas.getBoundingClientRect();
     handleClick(e.clientX-rect.left,e.clientY-rect.top);
   });
   const st=document.getElementById('stage');
-  st.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(e.target.closest('#hud,#m-dpad')){POINT=null;return;}const b=canvas&&canvas.getBoundingClientRect();if(b){POINT=[e.clientX-b.left,e.clientY-b.top];KEYFOE=null;}});
+  st.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(e.target.closest('#hud')){POINT=null;return;}const b=canvas&&canvas.getBoundingClientRect();if(b){POINT=[e.clientX-b.left,e.clientY-b.top];KEYFOE=null;}});
   st.addEventListener('pointerleave',()=>{POINT=null;});
   st.addEventListener('contextmenu',e=>{e.preventDefault();if(AIM)setAim(null);});
   document.getElementById('hud-acts').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){initAudio();pressSlot(+b.dataset.i);b.blur();}});
@@ -3127,18 +3127,7 @@ function setupMobile(){
   detectMobile();
   window.addEventListener('resize',detectMobile);
   window.addEventListener('orientationchange',detectMobile);
-  // D-pad: pointerdown for instant, no-lag response
-  document.getElementById('m-dpad').addEventListener('pointerdown',e=>{
-    const b=e.target.closest('[data-mv]');if(!b)return;
-    e.preventDefault();
-    initAudio();
-    const mv=b.dataset.mv;
-    if(mv==='wait')endTurn();
-    else{
-      const[dx,dy]=mv.split(',').map(Number);
-      TAPPED=null;tryMove(dx,dy);
-    }
-  });
+  bindStick();
 }
 
 // ═══════════════════════════════════════════════════════════════

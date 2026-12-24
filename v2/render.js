@@ -252,6 +252,7 @@ function render(ts){
   if(--miniT<=0){miniT=8;drawMinimap();}
   if(QUEUED&&!busy){const q=QUEUED;QUEUED=null;if(performance.now()-q.at<160)q.act(q.dx,q.dy);}
   if(WALK&&!busy&&!DLG&&!overlayOpen())walkTick();
+  stickTick(performance.now());
   if(NOW&&Math.abs(camX-tCamX)+Math.abs(camY-tCamY)>.5)placeForecast();
   if(AUTO&&!busy&&!DLG&&!gameOver&&ts>autoNextT){autoNextT=ts+90;autoStep();}
   requestAnimationFrame(render);

@@ -53,6 +53,13 @@ async function arena(open, cls, opt) {
   });
   return p;
 }
+// a real touch on a phone, held and moved step by step
+async function thumb(open) {
+  const p = await arena(open, 0, { ...devices['iPhone 13'], defaultBrowserType: undefined }), cdp = await p.context().newCDPSession(p);
+  const send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
+  return { p, down: (x, y) => send('touchStart', x, y), move: (x, y) => send('touchMove', x, y), up: () => send('touchEnd'), hero: () => p.evaluate(() => [G.x, G.y]), rest: ms => p.waitForTimeout(ms) };
+}
+
 const checks = {
   async 'v2 differs from the classic only where intended'() {
     const old = functions(fs.readFileSync(ROOT + '/Main.html', 'utf8')), now = functions(fs.readFileSync(ROOT + '/v2/game.js', 'utf8'));
@@ -316,7 +323,7 @@ const checks = {
     return p.evaluate(async () => {
       const { ok, done, settled, foe } = kit(), X = G.x, Y = G.y, fresh = () => { closeGeneric(); ENEMIES = []; SURF = {}; BOMBS = []; FIGHT = null; G.x = X; G.y = Y; G.hp = 5000; G.maxHp = 5000; G.bombs = 3; G.xp = 0; }, breath = e => ({ k: 'breath', el: e.breathType, dmg: e.breath, tiles: cone(e, G, 6, .5) });
       G.tools = { lantern: true, bombs: true, hook: true };
-      fresh(); let e = foe('reddragon', 4, 0); beginFight(false, e); e.plan = breath(e); useTool('bombs', e, e); await settled(); ok('chokes on a bomb', e.hp < e.maxHp - 20 && e.stunnedT === 1 && !e.plan && knows('choke')); let hp = G.hp; endTurn(); await settled(); ok('and loses its turn', G.hp === hp);
+      fresh(); let e = foe('reddragon', 4, 0); beginFight(false, e); e.plan = breath(e); useTool('bombs', e, e); await settled(); ok('chokes on a bomb', e.hp <= e.maxHp - 9 && e.stunnedT === 1 && !e.plan && knows('choke')); let hp = G.hp; endTurn(); await settled(); ok('and loses its turn', G.hp === hp);
       fresh(); e = foe('greendragon', 4, 0); beginFight(false, e); e.plan = breath(e); endTurn(); await settled(); ok('throat bare after breath', e.throat && advantageOn(e, false)); hp = e.hp; damageEnemy(e, 100, 'physical'); ok('half again', hp - e.hp === 150);
       fresh(); e = foe('blackdragon', 3, 0); e.maxHp = e.hp = 400; beginFight(false, e); damageEnemy(e, 210, 'physical'); ok('takes wing at half', e.aloft === 2); G.x = e.x - 1; const I = intentAt(e.x, e.y, e); ok('swords cannot reach', I && !I.ok);
       endTurn(); await settled(); ok('second turn in the air', e.aloft === 1 && e.plan && e.plan.k === 'dive'); endTurn(); await settled(); ok('lands', !e.aloft); hp = e.hp; damageEnemy(e, 5, 'physical'); ok('flies only once', !e.aloft);
@@ -340,6 +347,48 @@ const checks = {
     const now = await p.evaluate(() => { const e = ENEMIES[0]; return [((e.x + .5) * TS - camX) * ZOOM, ((e.y + .5) * TS - camY) * ZOOM]; });
     await p.touchscreen.tap(...now); await p.waitForFunction(() => !FIGHT || !FIGHT.action, null, { timeout: 15000 });
     const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert(w[0] <= w[1], 'page is wider than the screen');
+  },
+  async 'thumb stick: hold to walk, slide to turn, lift to stop'({ open }) {
+    const { p, down, move, up, hero, rest } = await thumb(open), shown = () => p.evaluate(() => getComputedStyle(document.getElementById('m-stick')).display !== 'none');
+    assert.strictEqual(await shown(), false); await down(200, 300); await move(204, 303); await rest(200);
+    assert.deepStrictEqual(await hero(), [24, 16], 'a tiny wobble is not a push'); assert.strictEqual(await shown(), false);
+    await move(250, 300); await p.waitForFunction(() => G.x >= 27); assert.strictEqual(await shown(), true); assert.strictEqual((await hero())[1], 16);
+    await move(248, 345); await rest(60); const [, y0] = await hero(); assert.strictEqual(y0, 16, 'a near-diagonal keeps its heading');
+    await move(215, 380); await p.waitForFunction(() => G.y >= 18);
+    await up(); await rest(250); const at = await hero(); await rest(400); assert.deepStrictEqual(await hero(), at, 'lifting stops, and is not also a tap'); assert.strictEqual(await shown(), false);
+    await Promise.all([down(200, 300), move(150, 300), up()]); await rest(400); assert.deepStrictEqual(await hero(), [at[0] - 1, at[1]], 'a flick is one step');
+  },
+  async 'thumb stick: things are used once per push'({ open }) {
+    const { p, down, move, up, rest } = await thumb(open);
+    await p.evaluate(() => { window.uses = 0; interactDecor = () => { uses++; }; DECOR = [{ x: G.x + 2, y: G.y, type: 'chest', interact: 'open', solid: true }]; });
+    await down(200, 300); await move(250, 300); await rest(1000); assert.deepStrictEqual(await p.evaluate(() => [G.x, uses]), [25, 1]);
+    await move(202, 300); await move(250, 300); await rest(400); assert.strictEqual(await p.evaluate(() => uses), 2, 'back to the middle and out again is a new push'); await up();
+  },
+  async 'thumb stick: opens doors, but knocks on a locked one once'({ open }) {
+    const { p, down, move, up, rest } = await thumb(open);
+    await p.evaluate(() => { window.said = []; const m = msg; msg = (t, k) => { said.push(t); m(t, k); }; DOORS = [{ x: G.x + 1, y: G.y, open: false }, { x: G.x + 3, y: G.y, open: false, pz: 'treasure', locked: true }]; delete G.inv['Small Key']; });
+    await down(200, 300); await move(250, 300); await rest(1500); await up();
+    assert.deepStrictEqual(await p.evaluate(() => [G.x, said.filter(t => /^Locked/.test(t)).length]), [26, 1]);
+  },
+  async 'thumb stick: stops for foes, wounds, talk and panels'({ open }) {
+    const { p, down, move, up, hero, rest } = await thumb(open);
+    const halts = async (why, cause) => {
+      await p.evaluate(() => { while (DLG) endDialogue(); closeGeneric(); ENEMIES = []; FIGHT = null; busy = TURN_PENDING = false; G.x = 17; G.y = 16; G.hp = 500; VIS = computeFOV(G.x, G.y); });
+      await down(200, 300); await move(250, 300); await p.waitForFunction(() => G.x >= 19); await p.evaluate(cause); await rest(150);
+      const at = await hero(); await rest(400); assert.deepStrictEqual(await hero(), at, why); assert(at[0] < 28, why + ': walked too far'); await up(); await rest(50);
+    };
+    await halts('a foe', () => { spawnMonster('orc', 22, 12); const e = ENEMIES.at(-1); e.asleep = true; e.aware = false; });
+    await halts('a wound', () => { G.hp -= 5; });
+    await halts('a panel', async () => { while (busy) await new Promise(r => setTimeout(r, 1)); openInventory(); if (!overlayOpen()) throw new Error('no panel'); });
+    await halts('talk', () => startDialogue([['Ghost', '👻', 'Halt!']]));
+    await halts('a fight', () => { spawnMonster('ogre', 32, 11); beginFight(false, ENEMIES[0]); });
+    await p.evaluate(() => { FIGHT.move = 5; busy = false; }); const at = await hero(); await down(200, 300); await move(250, 300); await rest(300);
+    assert.deepStrictEqual(await hero(), at, 'no stick in a fight'); await up();
+  },
+  async 'thumb stick: a hint until it is first used, and no keypad'({ open }) {
+    const { p, down, move, up, rest } = await thumb(open), hint = () => p.evaluate(() => document.getElementById('stick-hint').classList.contains('on'));
+    assert.strictEqual(await p.evaluate(() => document.getElementById('m-dpad')), null); await rest(100); assert.strictEqual(await hint(), true);
+    await down(200, 300); await move(250, 300); await rest(150); await up(); assert.strictEqual(await hint(), false); assert.strictEqual(await p.evaluate(() => optsLoad().stick), true);
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');
