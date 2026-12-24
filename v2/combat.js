@@ -27,11 +27,11 @@ function flood(a,max,o={}){
     for(const [dx,dy] of N4){
       const nx=x+dx,ny=y+dy,k=K(nx,ny),door=doorClosedAt(nx,ny);
       if(nx<0||ny<0||nx>=MW||ny>=MH||MAP[ny][nx]===T.WALL||solidAt(nx,ny))continue;
-      if(door&&a===G&&!o.doors)continue;
+      if(door&&(door.pz||(a===G&&!o.doors)))continue;
       if((enemyAt(nx,ny)&&enemyAt(nx,ny)!==a)||(a!==G&&nx===G.x&&ny===G.y)||(a!==G&&PET&&!PET.downed&&PET.x===nx&&PET.y===ny))continue;
       if(o.known&&!EXPLORED[ny][nx])continue;
       const s=SURF[k],trap=a===G&&TRAPS.some(t=>t.x===nx&&t.y===ny&&t.revealed&&!t.disarmed);
-      const step=(s&&s.k==='oil'&&!air?2:1)+(door?1:0),fear=(s&&s.k==='fire'&&!(a.resist==='fire')?6:0)+(s&&s.k==='ice'&&!air?1.5:0)+(trap?9:0);
+      const step=(s&&s.k==='oil'&&!air?2:1)+(door?1:0),fear=(s&&s.k==='fire'&&!(a.resist==='fire')?6:0)+(s&&s.k==='ice'&&!air?1.5:0)+(trap?9:0)+(a!==G&&BOMBS.length&&inBlast(nx,ny)?7:0);
       const real=D.get(K(x,y)).r||0,r=real+step,cost=c+step+fear;
       if(r>max)continue;
       const old=D.get(k);if(!old||cost<old.c){D.set(k,{c:cost,r,from:K(x,y)});q.push([cost,nx,ny]);}
@@ -48,7 +48,7 @@ const surfAt=(x,y)=>{const s=SURF[K(x,y)];return s&&s.k;};
 const floorTile=(x,y)=>MAP[y]&&MAP[y][x]!==undefined&&MAP[y][x]!==T.WALL;
 function within(x,y,r,f){for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(Math.abs(i)+Math.abs(j)<=r+(r>1?1:0)&&floorTile(x+i,y+j))f(x+i,y+j);}
 function pour(x,y,k,t){
-  if(!floorTile(x,y)||MAP[y][x]===T.STAIR)return;
+  if(!floorTile(x,y)||MAP[y][x]===T.STAIR||pitAt(x,y))return;
   const s=surfAt(x,y),key=K(x,y);
   if(k==='fire'){if(s==='water'){spawnParticle(x,y,'#c8d4dc',5,1);return;}if(s==='ice'){SURF[key]={k:'water',t:6};return;}SURF[key]={k:'fire',t:s==='oil'?4:(t||3)};}
   else if(k==='oil'&&s==='fire')SURF[key]={k:'fire',t:4};
@@ -186,6 +186,7 @@ function around(t,r){const o=[];within(t.x,t.y,r,(x,y)=>o.push(K(x,y)));return o
 function planFor(e){
   const d=dist(e,G),see=inView(e)&&los(e.x,e.y,G.x,G.y),r=RAND();
   e.plan={k:'melee'};
+  if(e.mini){const m=miniPlan(e);if(m)e.plan=m;return;}
   if(e.flees){e.plan={k:'flee'};return;}
   if(e.finalBoss){
     const ph=e.hp/e.maxHp>.66?1:e.hp/e.maxHp>.33?2:3;e.planned=(e.planned||0)+1;
@@ -204,6 +205,8 @@ function planTag(e){ // → [icon, words, colour]
   if(!canAct(e))return e.surprised?['💤','surprised','#8dffb8']:['💤','helpless','#8dffb8'];
   const p=e.plan||{k:'melee'},hot='#e0533a',warm='#d9a24a',cool='#8fb0d0',[a,b]=span(e.dmg,e.bonusDmg||0),n=`${a}–${b}`;
   if(p.tiles){const [x,y]=span(p.dmg);return [{breath:p.el==='frost'?'❄i':p.el==='lightning'?'⚡':p.el==='fire'?'🔥':'💨',smash:'🔨i',blast:'🌟',storm:'💀'}[p.k],`${{breath:'breath',smash:'smash',blast:'mind blast',storm:'soul storm'}[p.k]} ${x}–${y}`,hot];}
+  if(p.k==='bomb')return['💣','throws a bomb',hot];
+  if(p.k==='hook')return['🪝',`drags you in, ${n}`,hot];
   if(p.k==='flee')return['🏃','flees',warm];
   if(p.k==='guard')return['🛡','guards',cool];
   if(p.k==='shoot')return['🗡',`throws ${n}`,hot];
@@ -221,11 +224,12 @@ function refreshView(){
     if(!alert(e)||!canAct(e))return;
     const p=e.plan||{k:'melee'};
     if(p.tiles){p.tiles.forEach(k=>VIEW.tele.set(k,e));return;}
-    if(p.k==='flee'||p.k==='guard'||p.k==='shoot'||p.k==='bolt')return;
+    if(p.k==='flee'||p.k==='guard'||p.k==='shoot'||p.k==='bolt'||p.k==='bomb'||p.k==='hook')return;
     let hits=false;
     for(const [k] of flood(e,foeSpeed(e))){const [x,y]=XY(k);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(x+i===G.x&&y+j===G.y)hits=true;if(floorTile(x+i,y+j))VIEW.danger.add(K(x+i,y+j));}}
     VIEW.can.set(e,hits);
   });
+  BOMBS.forEach(b=>{if(b.t<=1)for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if(floorTile(b.x+i,b.y+j))VIEW.tele.set(K(b.x+i,b.y+j),b);});
   const L=ENEMIES.find(e=>e.finalBoss&&alert(e)&&e.p3);
   if(L)for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)if(floorTile(L.x+x,L.y+y))VIEW.danger.add(K(L.x+x,L.y+y));
 }
@@ -259,7 +263,9 @@ function foeTurn(e,cb){
   if(e.flees&&(e.aware||inView(e))){fleeTurn(e,cb);return;}
   if(!FIGHT||!e.aware){if(RAND()<(inView(e)?.25:.4))enemyWander(e);cb();return;}
   const p=e.plan||{k:'melee'};e.plan=null;
+  if(BOMBS.length&&dodgeBlast(e,cb))return;
   if(p.tiles){areaAttack(e,p,cb);return;}
+  if(e.mini&&miniAct(e,p,cb))return;
   if(e.finalBoss){lichAct(e,cb);return;}
   let speed=foeSpeed({...e,plan:p});if(e.prone){e.prone=false;speed=Math.floor(speed/2);if(inView(e))spawnText(e.x,e.y,'gets up','#bfe6ff',12);}
   if(p.k==='guard'){e.guard=4;if(inView(e)){msg(`The ${e.name} raises its guard (+4 AC).`,'sys');spawnText(e.x,e.y,'guard','#8fb0d0',14);}moveFoe(e,2,cb);return;}
@@ -331,7 +337,7 @@ function areaAttack(e,p,cb){
 }
 // what happens as a new turn of yours begins (called by startPlayerTurn)
 function fightRound(){
-  fadeSurfaces();
+  fadeSurfaces();tickPuzzles();if(G.hp<=0)return;
   if(SURF[K(G.x,G.y)]&&surfAt(G.x,G.y)==='fire'){footing(G,false);if(G.hp<=0)return;}
   if(!FIGHT){noticeCheck();return;}
   Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false});FIGHT.round++;
@@ -401,7 +407,7 @@ function intentAt(x,y,foe){
   foe=foe||enemyAt(x,y);
   const was=AIM,use=AIM?(AIM.kind==='weapon'?null:AIM):foe&&inView(foe)?casterDefault(foe):null;
   AIM=use;const I=findIntent(x,y,foe);AIM=was;
-  if(I){const go=I.go;I.using=use&&use.name;I.id+=use?use.name:'';I.go=()=>{if(I.kind!=='attack'&&I.kind!=='move')AIM=use;go();};}
+  if(I){const go=I.go;I.using=I.using||(use&&use.name);I.id+=use?use.name:'';I.go=()=>{if(I.kind!=='attack'&&I.kind!=='move')AIM=use;go();};}
   return I;
 }
 function findIntent(x,y,foe){
@@ -409,6 +415,7 @@ function findIntent(x,y,foe){
   foe=foe||enemyAt(x,y);if(foe&&(!inView(foe)||foe.dead))foe=null;
   const t=foe||{x,y},prop=decorAt(t.x,t.y),far=aimRange(),rad=aimRadius(),sp=aimSpell(),barrel=prop&&prop.type==='oilbarrel'&&inView(prop);
   const I={id:(AIM?AIM.kind+AIM.name:'w')+K(t.x,t.y),foe,tile:t,path:[],notes:[],ok:true};
+  if(AIM&&AIM.kind==='tool')return toolIntent(t,foe,I);
   // ranged things: spells, scrolls, flasks, bows
   if((AIM&&AIM.kind!=='shove')||(!AIM&&G.weapon.ranged&&foe&&(dist(foe,G)>1))||(barrel&&!AIM&&G.weapon.ranged&&dist(prop,G)>1)){
     if(!foe&&!barrel&&!rad)return AIM?null:moveIntent(t,I);
@@ -455,6 +462,7 @@ function moveIntent(t,I){
     let k=null,bc=1e9;for(const [a,b] of N4){const q=K(t.x+a,t.y+b),v=D.get(q);if(v&&v.c<bc){bc=v.c;k=q;}}
     if(!k){I.ok=false;I.why='Too far to reach this turn';return FIGHT?I:null;}
     I.path=routeTo(D,k);const use=()=>{const tr=TRAPS.find(q=>q.x===t.x&&q.y===t.y&&q.revealed&&!q.disarmed);if(tr)disarmTrap(tr);else tryMove(t.x-G.x,t.y-G.y);};
+    if((decorAt(t.x,t.y)||{}).type==='block'&&I.path.length){I.go=()=>{WALK={path:[...I.path]};walkTick();};return I;} // walk up to a block; push it deliberately
     I.go=()=>{if(I.path.length){WALK={path:[...I.path],then:use};walkTick();}else use();};return I;
   }
   if(!D.has(K(t.x,t.y))){if(!FIGHT)return null;I.ok=false;I.why='Too far to reach this turn';return I;}
@@ -483,7 +491,7 @@ function surfaceNote(I,t,sp){const v=sp?SPELLS[sp].vfx:AIM&&ITEMS[AIM.name]&&ITE
   if(v==='fire'&&s==='oil')I.notes.push('The oil will catch fire.');if(v==='lightning'&&s==='water')I.notes.push('The water will carry it.');if(v==='frost'&&s==='water')I.notes.push('The water will freeze.');}
 function shoveNote(e){
   const far=1+(mod(G.stats.str)>=3?1:0),dx=Math.sign(e.x-G.x),dy=Math.sign(e.y-G.y);let x=e.x,y=e.y;
-  for(let i=0;i<far;i++){if(!passable(x+dx,y+dy)||enemyAt(x+dx,y+dy))return 'Slams it for damage.';x+=dx;y+=dy;const s=surfAt(x,y);if(s==='fire')return 'Into the fire!';if(s==='ice')return 'Onto the ice.';if(TRAPS.some(t=>t.x===x&&t.y===y&&!t.disarmed&&t.revealed))return 'Into the trap!';}
+  for(let i=0;i<far;i++){if(!passable(x+dx,y+dy)||enemyAt(x+dx,y+dy)){if(pitAt(x+dx,y+dy))return 'Into the pit!';return 'Slams it for damage.';}x+=dx;y+=dy;const s=surfAt(x,y);if(s==='fire')return 'Into the fire!';if(s==='ice')return 'Onto the ice.';if(TRAPS.some(t=>t.x===x&&t.y===y&&!t.disarmed&&t.revealed))return 'Into the trap!';}
   return `Pushes it back ${far} tile${far>1?'s':''}.`;
 }
 // loose whatever is aimed

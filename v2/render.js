@@ -81,6 +81,7 @@ function monArt(e){ // → [id, options, scale]
   if(/dragon$/.test(e.id))return['dragon',{breath:e.breathType},e.guardian?1.16:.94];
   if(e.id==='wyrmling')return['wyrmling',{breath:'poison'},.5];
   if(e.id==='wraith'&&e.name==='Doppelganger')return['doppel',{},1];
+  if(e.mini)return[e.id,{},1.5];
   return[e.id,e.id==='lich'?{phase:e.p3?3:e.p2?2:1}:{},MON_SCALE[e.id]||1];
 }
 function poseOf(moving,atk,seed,slow){
@@ -151,6 +152,9 @@ function drawProp(d){
   const b=bakeProp(d.type);blit(b,x,y,d.flat&&tileHash(d.x,d.y)>.5?{flip:1}:undefined);
   if(!vis)return;
   queueGlows(b,x,y,{},.75+.25*Math.sin(torchPhase*1.7+d.x));
+  if(d.type==='torch'&&d.t>0){const r=roomOf(d.x,d.y),k=r&&!r.solved?.55+.75*Math.min(1,d.t/r.limit):1.2;drawFlame(x,y-43,k,'#ffa23a',d.x*3);}
+  if(d.type==='pedestal'){drawIconAt(TOOLS[d.tool].icon,x,y-48+Math.sin(torchPhase*1.6)*3,38);GLOWQ.push({beam:1,x,y:y-20,h:130,w:22,col:'#ffd66a',a:.4});}
+  if(d.prize)GLOWQ.push({beam:1,x,y:y-8,h:110,w:20,col:'#ffd66a',a:.34});
   const F=FLAMES[d.type];if(F)F.forEach(([fx2,fy,k],i)=>drawFlame(x+fx2,y+fy,k,d.type==='brazier'?B.fire:'#ffc25a',d.x*2+i));
   if(d.type==='oilbarrel'&&R0()<.02)PARTICLES.push({x:x+(R0()-.5)*20,y:y-20,vx:0,vy:.3,life:.5,col:'#c9964a',r:2,k:'mote'});
   if(d.type==='cauldron'&&R0()<.05)PARTICLES.push({x:x+(R0()-.5)*22,y:y-26,vx:0,vy:-.35,life:.8,col:'#8dffa0',r:3,k:'mote'});
@@ -231,7 +235,7 @@ function render(ts){
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   if(!LOW())drawFog(dt);
   BARS.forEach(b=>{if(b.icon)drawIconAt(b.icon,b.x,b.y,20);else bar(b.x,b.y,b.w,4.6,b.f,b.c);});
-  drawPlanTags();
+  drawPuzzleTop();drawPlanTags();
   drawFloaters(F);
   // screen-wide mood
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.drawImage(vignette(),0,0,canvas.width,canvas.height);

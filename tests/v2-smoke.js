@@ -9,6 +9,8 @@ const CHANGED = new Set([
   'showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
+  // tools and puzzle rooms
+  'checkSecrets', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -65,7 +67,7 @@ const checks = {
       const bad = [], tryIt = (n, f) => { try { if (!f()) bad.push(n); } catch (e) { bad.push(n + ': ' + e.message); } };
       for (const id in MONSTERS) for (const pose in POSES) tryIt(id, () => { const [a, o] = monArt({ ...MONSTERS[id], id }); return bakeCreature(a, pose, o); });
       for (const n of Object.keys(ITEMS)) { tryIt(n, () => bakeItem(n)); if (ITEMS[n].slot) tryIt('legendary ' + n, () => bakeItem(upgradedName(makeVariant(n, 'legendary')) || n)); }
-      for (const t of [...PROP_KEYS, 'shrine', 'altar', 'idol', 'prisoner', 'wolfcage']) tryIt(t, () => bakeProp(t));
+      for (const t of [...PROP_KEYS, 'shrine', 'altar', 'idol', 'prisoner', 'wolfcage', 'oilbarrel', 'block', 'reset', 'torch', 'boulder', 'post', 'pedestal']) tryIt(t, () => bakeProp(t));
       for (const t in TRAP_TYPES) { THEME = THEMES[0]; tryIt(t, () => bakeTrap(t)); }
       // furniture glyphs in PROPS are data, never shown: the map draws paintings instead
       const hidden = new Set([...Object.values(PROPS).map(q => q.glyph), '🟫']), src = await (await fetch('v2/game.js')).text();
@@ -210,6 +212,77 @@ const checks = {
         ok(`AC ${ac}: said ${said}, rolled ${real}`, Math.abs(real - said) < 3.5); ok(`damage ${lo}-${hi} within ${a}-${b * 2}`, lo >= a && hi <= b * 2);
       }
       done(); return out.join(', ');
+    });
+  },
+  async 'every puzzle room can be solved'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    return p.evaluate(async () => {
+      const seen = {}, bad = [], t0 = performance.now(); let floors = 0, slow = 0;
+      window.requestAnimationFrame = () => 0; enterFloor = updateSidebar = saveGame = msg = sfx = spawnText = flash = spawnParticle = flashBanner = () => {}; checkLevelUp = () => {}; endPlayerTurn = () => { busy = false; };
+      const beside = (D, x, y) => N4.map(([a, b]) => K(x + a, y + b)).find(k => D.has(k));
+      while (performance.now() - t0 < 26000) {
+        const f = 2 + floors % 8; floors++; G.tools = { lantern: f > 2 && floors % 5, bombs: f > 4 && floors % 7, hook: f > 7 }; PET = null; const t1 = performance.now(); loadFloor(f); slow = Math.max(slow, performance.now() - t1);
+        const home = flood(G, 400, { doors: true }), start = [G.x, G.y]; let st = null; MAP.forEach((r, y) => r.forEach((t, x) => { if (t === T.STAIR) st = [x, y]; }));
+        const no = (r, why) => { if (bad.length < 6) bad.push(`floor ${f} ${r.kind || ''}: ${why}`); };
+        if (!home.has(K(...st)) && !beside(home, ...st)) { // smashable things may stand in the way, nothing else
+          const S = new Set([K(...start)]), q = [start]; while (q.length) { const [x, y] = q.pop(); for (const [a, b] of N4) { const k = K(x + a, y + b), d = decorAt(x + a, y + b); if (S.has(k) || !floorTile(x + a, y + b) || pitAt(x + a, y + b) || (d && d.solid && !/smash|open/.test(d.interact || '')) || DOORS.some(o => o.pz && o.x === x + a && o.y === y + b)) continue; S.add(k); q.push([x + a, y + b]); } } if (!S.has(K(...st))) no({}, 'stairs cut off');
+        }
+        for (const r of PZ) {
+          seen[r.kind] = (seen[r.kind] || 0) + 1; [G.x, G.y] = r.inside[0]; const D = () => flood(G, 200);
+          if (solidAt(G.x, G.y) || enemyAt(G.x, G.y)) no(r, 'doorway blocked');
+          if (/bridge|boulders|pits|treasure/.test(r.kind) && !(decorAt(...r.prizeAt) || {}).prize) no(r, 'no prize to see');
+          if (r.kind === 'blocks') {
+            for (const [x, y, dx, dy] of r.way) { const b = decorAt(x, y), from = K(x - dx, y - dy); if (!b || b.type !== 'block' || (!D().has(from) && K(G.x, G.y) !== from)) { no(r, 'push out of reach'); break; } [G.x, G.y] = [x - dx, y - dy]; puzzleUse(b); }
+            if (!r.solved) no(r, 'not solved'); else if (!DECOR.some(d => d.prize && roomOf2(r, d.x, d.y))) no(r, 'no prize');
+          } else if (r.kind === 'torches') {
+            const A = DECOR.filter(d => d.type === 'torch' && roomOf2(r, d.x, d.y)); let best = 1e9;
+            const go = (left, c) => { if (c >= best) return; if (!left.length) { best = c; return; } const here = [G.x, G.y], F = D(); for (const d of left) for (const [a, b] of N4) { const v = F.get(K(d.x + a, d.y + b)); if (v) { [G.x, G.y] = [d.x + a, d.y + b]; go(left.filter(q => q !== d), c + v.r + 1 || c + 1); [G.x, G.y] = here; } } };
+            for (const d of A) { const F = D(), at = N4.map(([a, b]) => [d.x + a, d.y + b]).filter(q => F.has(K(...q))), here = [G.x, G.y]; for (const q of at) { [G.x, G.y] = q; go(A.filter(o => o !== d), 0); [G.x, G.y] = here; } }
+            if (best > r.limit) no(r, `needs ${best}, allows ${r.limit}`);
+          } else if (r.kind === 'bridge') { if (!beside(D(), ...r.prizeAt)) no(r, 'bridge does not reach'); if (![...PITS].some(k => roomOf2(r, ...XY(k)))) no(r, 'no chasm');
+          } else if (r.kind === 'boulders') {
+            if (beside(D(), ...r.prizeAt)) no(r, 'nothing in the way'); let ok = false; const keep = [...DECOR], bomb = (x, y) => { DECOR = DECOR.filter(d => !(d.type === 'boulder' && dist(d, { x, y }) <= 1)); };
+            for (const k of [...D().keys()]) { DECOR = [...keep]; bomb(...XY(k)); if (beside(D(), ...r.prizeAt)) { ok = true; break; } const mid = [...DECOR]; for (const q of [...D().keys()]) { DECOR = [...mid]; bomb(...XY(q)); if (beside(D(), ...r.prizeAt)) { ok = true; break; } } if (ok) break; } DECOR = keep; if (!ok) no(r, 'two bombs are not enough');
+          } else if (r.kind === 'pits') {
+            const S = new Set([K(G.x, G.y)]), q = [[G.x, G.y]]; if (beside(D(), ...r.prizeAt)) no(r, 'no need of the hook');
+            while (q.length) { [G.x, G.y] = q.pop(); for (const n of [...[...D().keys()].map(XY).filter(c => roomOf2(r, ...c)), ...hookMoves(G.x, G.y, r.posts)]) if (!S.has(K(...n))) { S.add(K(...n)); q.push(n); } } if (!beside(S, ...r.prizeAt)) no(r, 'prize out of reach');
+          } else if (r.kind === 'treasure') { const it = ITEMS_ON.find(i => i.name === 'Small Key'); if (!it && !ENEMIES.some(e => e.key)) no(r, 'no key'); if (!DOORS.some(d => d.locked)) no(r, 'not locked');
+          } else if (r.kind === 'tool') { const e = ENEMIES.find(q => q.mini === r.tool); if (!e || !roomOf2(r, e.x, e.y)) no(r, 'no guardian'); }
+        }
+      }
+      if (bad.length) throw new Error(bad.join('; ') + ' | ' + floors + ' floors'); return `${floors} floors, slowest ${slow | 0}ms, ` + Object.entries(seen).map(([k, n]) => n + ' ' + k).join(', ');
+    });
+  },
+  async 'tools work in a fight'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), X = G.x, Y = G.y, fresh = () => { closeGeneric(); G.xp = 0; ENEMIES = []; SURF = {}; PITS = new Set(); BOMBS = []; DECOR = []; FIGHT = null; G.x = X; G.y = Y; G.hp = 900; }, turn = () => { FIGHT.action = FIGHT.bonus = true; FIGHT.move = 5; };
+      G.tools = { lantern: true, bombs: true, hook: true }; G.bombs = 3; let e;
+      e = foe('goblin', 5, 0); SURF[K(X + 3, Y)] = { k: 'fire', t: 9 }; beginFight(false, e); useTool('hook', e, e); await settled(); ok('hook drags small foes', dist(e, G) === 1); ok('through the fire', e.hp < e.maxHp); ok('for a bonus action', FIGHT.action && !FIGHT.bonus);
+      fresh(); e = foe('ogre', 5, 0); e.boss = true; beginFight(false, e); useTool('hook', e, e); await settled(); ok('big foes pull you', G.x === X + 4 && e.x === X + 5);
+      fresh(); e = foe('orc', 5, 0); PITS.add(K(X + 3, Y)); beginFight(false, e); const xp = G.xp; useTool('hook', e, e); await settled(); ok('into a pit is the end of it', e.dead && G.xp > xp);
+      fresh(); e = foe('orc', 1, 0); PITS.add(K(X + 2, Y)); beginFight(false, e); tryShove(1, 0); await settled(); ok('shoved into a pit', e.dead); ok('pits stop your feet', !passable(X + 2, Y));
+      fresh(); e = foe('zombie', 3, 0); const q = foe('goblin', 3, 1); e.save = q.save = {}; beginFight(false, e); useTool('bombs', { x: X + 4, y: Y }); await settled(); ok('bomb waits', BOMBS.length === 1 && e.hp === e.maxHp && VIEW.tele.has(K(X + 3, Y)) && G.bombs === 2);
+      e.asleep = true; e.sleepTurns = 9; endTurn(); await settled(); ok('then goes off', !BOMBS.length && e.hp < e.maxHp); ok('goblin got clear', q.hp === q.maxHp);
+      fresh(); e = foe('orc', 3, 0); beginFight(false, e); useTool('lantern', e, e); await settled(); ok('lantern exposes', e.guided && advantageOn(e, true));
+      turn(); SURF[K(X, Y + 3)] = { k: 'oil' }; useTool('lantern', { x: X, y: Y + 3 }); await settled(); ok('lantern lights oil', surfAt(X, Y + 3) === 'fire'); return done();
+    });
+  },
+  async 'puzzle rooms play through'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    return p.evaluate(async () => {
+      const bad = [], ok = (n, v) => { if (!v) bad.push(n); }, settled = async () => { await new Promise(r => setTimeout(r, 30)); for (let i = 0; i < 400 && (busy || TURN_PENDING); i++) { while (DLG) endDialogue(); await new Promise(r => setTimeout(r, 20)); } };
+      const find = (kind, f, tools) => { for (let i = 0; i < 300; i++) { G.tools = { ...tools }; G.lastPz = null; loadFloor(f); while (DLG) endDialogue(); const r = PZ.find(r => r.kind === kind); if (r) { ENEMIES = ENEMIES.filter(e => e.mini); TRAPS = []; ITEMS_ON = ITEMS_ON.filter(i => i.name === 'Small Key'); G.hp = G.maxHp = 5000; return r; } } throw new Error('no ' + kind); };
+      const stand = c => { [G.x, G.y] = c; VIS = computeFOV(...c); busy = false; };
+      let r = find('blocks', 3, {}); stand(r.inside[0]);
+      for (const [x, y, dx, dy] of r.way.slice(0, 1)) { stand([x - dx, y - dy]); tryMove(dx, dy); await settled(); ok('block moves', decorAt(x + dx, y + dy)?.type === 'block' && G.x === x && G.y === y); }
+      puzzleUse(DECOR.find(d => d.type === 'reset')); await settled(); ok('switch resets', r.start.every(([x, y]) => decorAt(x, y)?.type === 'block'));
+      for (const [x, y, dx, dy] of r.way) { stand([x - dx, y - dy]); tryMove(dx, dy); await settled(); closeGeneric(); } const c = DECOR.find(d => d.prize); ok('solved', r.solved && c); const g = G.gold; puzzleUse(c); await settled(); ok('prize pays', G.gold > g && ITEMS_ON.some(i => ITEMS[i.name].rarity));
+      r = find('torches', 4, { lantern: true }); const T = DECOR.filter(d => d.type === 'torch' && roomOf2(r, d.x, d.y)); stand(r.inside[0]); lightTorch(T[0]); for (let i = 0; i < r.limit + 1; i++) tickPuzzles(); ok('a torch burns out', !(T[0].t > 0)); T.forEach(lightTorch); ok('all lit solves it', r.solved);
+      r = find('treasure', 5, { lantern: true, bombs: true }); const d = doorOf(r), out = N4.map(([a, b]) => [d.x + a, d.y + b]).find(q => floorTile(...q) && !roomOf2(r, ...q)); stand(out); tryMove(d.x - G.x, d.y - G.y); await settled(); ok('locked', !d.open); G.inv['Small Key'] = 1; tryMove(d.x - G.x, d.y - G.y); await settled(); ok('key opens it once', d.open && !G.inv['Small Key']);
+      r = find('tool', 2, {}); const D = doorOf(r); D.open = true; stand([D.x, D.y]); tryMove(r.inside[0][0] - G.x, r.inside[0][1] - G.y); await settled(); ok('sealed in', !D.open && D.sealed && FIGHT); saveGame(); const saved = JSON.parse(localStorage.getItem(SAVE_KEY)); ok('rooms are saved', saved.pz.length === PZ.length && saved.g.tools);
+      killEnemy(ENEMIES.find(e => e.mini)); closeGeneric(); settle(); ok('door opens again', D.open); const ped = DECOR.find(q => q.type === 'pedestal'); ok('pedestal', ped); puzzleUse(ped); ok('lantern won', hasTool('lantern')); await new Promise(q => setTimeout(q, 900)); while (DLG) endDialogue(); await settled(); ok('on the bar', slots().some(q => q.id === 'tl-lantern'));
+      if (bad.length) throw new Error(bad.join('; '));
     });
   },
   async 'a fight survives closing the tab'({ open }) {

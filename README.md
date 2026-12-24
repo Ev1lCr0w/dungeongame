@@ -59,6 +59,18 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 - **Foes that have not noticed you** show three dots. Strike first and they all lose their first turn.
 - **Use the floor.** Oil slows and burns, fire spreads through oil to barrels, water carries lightning, and ice trips. Shove things into it. Tip over a brazier.
 
+### Tools and puzzle rooms
+
+Doors with a shield above them lead to rooms you can solve or ignore. The stairs never depend on one, but the best loot on a floor usually does.
+
+- **Skull:** a mini-boss guards a tool, and the door seals behind you. The **Lantern** waits from floor 2, **Bombs** from 4 and the **Hookshot** from 7. Miss one and its room turns up again further down.
+- **Stone:** push both blocks onto the plates. The switch by the door resets them.
+- **Flame:** light every torch before the first burns out.
+- **Lantern, bomb, hook:** rooms that need that tool.
+- **Key:** locked. The small key is lying somewhere on the floor, or some monster is carrying it.
+
+Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off after your foes have moved, and the hookshot drags small foes to you and you to big ones. **Anything dragged or shoved into a pit is gone.**
+
 ### Your first run
 
 1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero.
@@ -134,7 +146,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, and the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |

@@ -25,7 +25,7 @@ function drawSurfaces(){
 }
 function edgeOf(set,has){ctx.beginPath();for(const k of set){const [x,y]=XY(k),X=x*TS,Y=y*TS;if(!has(K(x,y-1))){ctx.moveTo(X,Y);ctx.lineTo(X+TS,Y);}if(!has(K(x,y+1))){ctx.moveTo(X,Y+TS);ctx.lineTo(X+TS,Y+TS);}if(!has(K(x-1,y))){ctx.moveTo(X,Y);ctx.lineTo(X,Y+TS);}if(!has(K(x+1,y))){ctx.moveTo(X+TS,Y);ctx.lineTo(X+TS,Y+TS);}}}
 function drawBattleFloor(){
-  drawSurfaces();
+  drawPuzzleFloor();drawSurfaces();
   if(!FIGHT)return;
   const mine=!busy&&!FIGHT.over,p=.5+.5*Math.sin(torchPhase*2.4);
   // tiles about to be struck: hatched, so colour is not the only sign
@@ -56,7 +56,7 @@ function drawBattleMarks(){ // in the shining pass
   const I=NOW;if(!I||busy)return;
   ctx.globalCompositeOperation='lighter';
   if(I.ok&&I.path.length){let px=G.x,py=G.y;I.path.forEach(([x,y],i)=>{for(let j=1;j<=3;j++){const t=j/3;glowAt((px+(x-px)*t+.5)*TS,(py+(y-py)*t+.62)*TS,j===3?9:6,GILT,.9);}px=x;py=y;});}
-  if(I.kind==='spell'||I.kind==='item'||I.kind==='shoot'){const n=8;for(let i=1;i<n;i++)glowAt((G.x+(I.tile.x-G.x)*i/n+.5)*TS,(G.y+(I.tile.y-G.y)*i/n+.4)*TS,5,I.ok?GILT:HURT,.7);}
+  if(I.kind==='spell'||I.kind==='item'||I.kind==='shoot'||I.kind==='tool'){const n=8;for(let i=1;i<n;i++)glowAt((G.x+(I.tile.x-G.x)*i/n+.5)*TS,(G.y+(I.tile.y-G.y)*i/n+.4)*TS,5,I.ok?GILT:HURT,.7);}
   ctx.globalCompositeOperation='source-over';
   if(I.radius){const S=new Set();if(I.radius===2){for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)if(floorTile(I.tile.x+x,I.tile.y+y))S.add(K(I.tile.x+x,I.tile.y+y));}else for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)if(floorTile(I.tile.x+x,I.tile.y+y))S.add(K(I.tile.x+x,I.tile.y+y));
     ctx.strokeStyle='#ffb45a';ctx.lineWidth=3;edgeOf(S,k=>S.has(k));ctx.stroke();ctx.fillStyle='rgba(255,150,60,.16)';S.forEach(k=>{const [x,y]=XY(k);ctx.fillRect(x*TS,y*TS,TS,TS);});}
@@ -76,7 +76,7 @@ function drawPlanTags(){
     if(!e.aware)return;
     const [icon,txt,col]=planTag(e);let [x,y]=foeTop(e);y-=14;
     ctx.font=`700 ${16*s}px Alegreya,serif`;const w=ctx.measureText(txt).width+34*s,h=24*s;
-    if(x>camX-TS&&x<camX+VW+TS)x=Math.max(camX+w/2+6,Math.min(camX+VW-w/2-6,x));y=Math.max(camY+44/ZOOM,y); // stay on screen
+    if(x>camX-TS&&x<camX+VW+TS)x=Math.max(camX+w/2+6,Math.min(camX+VW-w/2-6,x));y=Math.max(camY+(ENEMIES.some(q=>q.boss&&alert(q)&&inView(q))?88:44)/ZOOM,y); // stay on screen
     for(let n=0;n<6;n++){const hit=TAGS.find(t=>Math.abs(t.x-x)<(t.w+w)/2+3&&Math.abs(t.y-y)<h+2);if(!hit)break;y=hit.y-h-4;} // never let two plans cover each other
     TAGS.push({x,y,w,h});
     ctx.fillStyle='rgba(12,7,14,.9)';ctx.strokeStyle=col;ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(x-w/2,y-h/2);ctx.lineTo(x+w/2,y-h/2);ctx.lineTo(x+w/2,y+h/2);ctx.lineTo(x+6,y+h/2);ctx.lineTo(x,y+h/2+7);ctx.lineTo(x-6,y+h/2);ctx.lineTo(x-w/2,y+h/2);ctx.closePath();ctx.fill();ctx.stroke();
@@ -105,7 +105,7 @@ function showForecast(){
   const el=document.getElementById('forecast'),I=NOW;
   if(!I||(I.kind==='move'&&I.ok&&!I.warn)){el.style.display='none';return;}
   const name=I.foe?I.foe.name:'',word={attack:'to hit',shoot:'to hit',spell:'',item:'',shove:''}[I.kind];
-  const what=I.kind==='spell'||I.kind==='item'?I.using:I.kind==='shove'?'Shove':'';
+  const what=I.kind==='spell'||I.kind==='item'||I.kind==='tool'?I.using:I.kind==='shove'?'Shove':'';
   let h='';
   if(!I.ok)h+=`<p class="no">${I.why}.</p>`;
   if(I.pct!==undefined)h+=`<p class="odds"><b>${I.pct}%</b> ${what?`${what} on`:word} ${name}</p>`;
@@ -161,6 +161,7 @@ function slots(){
   add('shove','🤜','Shove','bonus',!!AIM&&AIM.kind==='shove',()=>setAim({kind:'shove',name:'shove'}),'Push a foe back, off balance or into something worse. Tip over a brazier.');
   Object.keys(G.inv).filter(n=>G.inv[n]>0&&ITEMS[n]&&(ITEMS[n].use==='throw'||ITEMS[n].use==='scroll')).forEach(n=>add('it-'+n,`⟦${n}⟧`,n,'action',!!AIM&&AIM.name===n,()=>useItem(n),ITEMS[n].desc,false,G.inv[n]));
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
+  for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
   add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)');
   if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. Two per floor.',(G.rests??2)<=0,G.rests??2);
   return L;
@@ -182,7 +183,7 @@ function updateSidebar(){ // the bar at the foot of the screen
   $('hud-name').innerHTML=`<b>${G.name.replace(/[<&]/g,'')}</b> <span>level ${G.level}, ${G.gold}g</span>`;
   $('hud-hp').innerHTML=`<div class="fill" style="width:${hp}%"></div>${G.tempHP?`<div class="tmp" style="left:${hp}%;width:${Math.min(100-hp,G.tempHP/G.maxHp*100)}%"></div>`:''}<span>${G.hp}/${G.maxHp}${G.tempHP?` +${G.tempHP}`:''}</span>`;
   $('hud-xp').firstElementChild.style.width=Math.max(0,Math.min(100,(G.xp-prev)/(need-prev)*100))+'%';
-  const C=[];(G.conds||[]).forEach(c=>C.push([c.name,c.col]));if(G.blessTurns>0)C.push([`Blessed ${G.blessTurns}`,'#f0d472']);if(G.raging)C.push([`Raging ${G.rageTurns}`,'#e8705a']);if(G.giantTurns>0&&!(G.conds||[]).some(c=>c.name==='Giant'))C.push(['Giant','#e67e22']);if(G.hidden)C.push(['Hidden','#8fe3b0']);if(G.shieldAC)C.push(['Shielded','#7fb3d6']);if((G.inv['Vial of Revive']||0)>0)C.push(['Revive ready','#ff9bbd']);
+  const C=[];(G.conds||[]).forEach(c=>C.push([c.name,c.col]));if(G.blessTurns>0)C.push([`Blessed ${G.blessTurns}`,'#f0d472']);if(G.raging)C.push([`Raging ${G.rageTurns}`,'#e8705a']);if(G.giantTurns>0&&!(G.conds||[]).some(c=>c.name==='Giant'))C.push(['Giant','#e67e22']);if(G.hidden)C.push(['Hidden','#8fe3b0']);if(G.shieldAC)C.push(['Shielded','#7fb3d6']);if(G.inv['Small Key']>0)C.push(['Small key','#f0d472']);if((G.inv['Vial of Revive']||0)>0)C.push(['Revive ready','#ff9bbd']);
   $('hud-conds').innerHTML=C.map(([n,c])=>`<span style="color:${c}">${n}</span>`).join('');
   $('hud-slots').innerHTML=G.maxSlots?Array.from({length:G.maxSlots},(_,i)=>`<i class="${i<G.slots?'full':''}"></i>`).join(''):'';$('hud-slots').title=`Spell slots: ${G.slots} of ${G.maxSlots}`;
   $('hud').classList.toggle('fighting',!!FIGHT);document.body.classList.toggle('infight',!!FIGHT);
