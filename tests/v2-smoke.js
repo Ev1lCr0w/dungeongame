@@ -98,6 +98,9 @@ const checks = {
     }, '(' + CLEAR + ')');
     assert.deepStrictEqual(left, []);
   },
+  async 'the main link opens v2'({ open }) {
+    const p = await open(''); await p.waitForURL('**/v2.html');
+  },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(500); await newHero(p);

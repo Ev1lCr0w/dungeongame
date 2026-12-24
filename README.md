@@ -4,9 +4,9 @@ A complete single-file roguelike dungeon crawler with 5e-inspired rules, pixel a
 
 ### ▶ **[Play it here → ev1lcr0w.github.io/dungeongame](https://ev1lcr0w.github.io/dungeongame/)**
 
-### ✦ **[Try v2, repainted → ev1lcr0w.github.io/dungeongame/v2.html](https://ev1lcr0w.github.io/dungeongame/v2.html)**
+Now in dark painted graphics: torchlight that casts shadows, four biomes, gear you can see on your hero, and a lich worth fearing.
 
-The same dungeon and the same rules with entirely new dark painted graphics: torchlight that casts shadows, four hand-built biomes, gear you can see on your hero, and a lich worth fearing. v2 keeps its own save slot.
+Prefer pixels? **[The original version](https://ev1lcr0w.github.io/dungeongame/Main.html)** is still here, with the same rules and its own save slot.
 
 No install, no accounts, no downloads — it runs in any modern browser, on desktop or phone. You can also **install it to your home screen** and play **completely offline**.
 
@@ -116,15 +116,15 @@ It's a static site — no build step, no dependencies.
 git clone https://github.com/Ev1lCr0w/dungeongame.git && cd dungeongame && python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000/Main.html`. (Serve it over HTTP rather than opening the file directly, so the sprite sheet and service worker load correctly.)
+Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the file directly, so the sprite sheet and service worker load correctly.)
 
 | File | |
 |---|---|
-| `Main.html` | The entire game — logic, art pipeline, audio, UI |
+| `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
 | `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
-| `index.html` | Redirect into the game |
+| `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |
 | `LICENSE` | Terms of use |
 

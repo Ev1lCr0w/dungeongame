@@ -1,5 +1,5 @@
 // Depths of the Dread Lich — offline cache
-const CACHE = 'dreadlich-v2';
+const CACHE = 'dreadlich-v3';
 const ASSETS = ['./', './index.html', './Main.html', './tiles.png', './manifest.json', './icon-192.png', './icon-512.png',
   './v2.html', './manifest-v2.json', './v2/style.css',
   ...['paint', 'figures', 'beasts', 'things', 'world', 'render', 'game'].map(f => `./v2/${f}.js`),
@@ -21,7 +21,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
-  if (/(Main|v2)\.html$|\/v2\/[^/]+\.(js|css)$/.test(url.pathname) || url.pathname.endsWith('/')) {
+  if (/(Main|v2|index)\.html$|\/v2\/[^/]+\.(js|css)$/.test(url.pathname) || url.pathname.endsWith('/')) {
     e.respondWith(
       fetch(e.request).then(r => {
         const copy = r.clone();
