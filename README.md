@@ -126,7 +126,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |
-| `LICENSE` | Terms of use |
+| `LICENSE`, `THIRD-PARTY.md` | MIT license, and terms for assets made by others |
 
 ---
 
@@ -140,8 +140,10 @@ All music and sound effects are generated at runtime with the Web Audio API — 
 
 Not affiliated with or endorsed by Wizards of the Coast. Rules are inspired by the d20 system; all names, monsters, and content here are original or generic fantasy.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. There's nothing to build: edit, reload, play. If you change v2, run `node tests/v2-smoke.js` first (needs Playwright). It also checks that v2's rules still match `Main.html`, so a rules change has to go in both.
+
 ## License
 
-© 2026 Ev1lCr0w. All rights reserved — see **[LICENSE](LICENSE)**.
-
-Free to play and to read the source for learning. Redistributing, rehosting, selling, or publishing modified versions is not permitted without written permission. The `tiles.png` artwork is CC0 (public domain) and is not restricted by this license.
+Free and open source under the **[MIT License](LICENSE)**, © 2026 Ev1lCr0w. Play it, change it, host it, share it; just keep the copyright notice. Artwork and fonts by others keep their own terms, listed in **[THIRD-PARTY.md](THIRD-PARTY.md)**.
