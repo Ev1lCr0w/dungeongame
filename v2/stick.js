@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 //  THUMB STICK: touch the map and drag to walk. Exploring only; fights are played by tapping tiles.
 // ═══════════════════════════════════════════════════════════════
-const STICK_DEAD=14,STICK_REACH=52,STICK_PACE=120; // px, px, ms between steps
+const STICK_DEAD=14,STICK_REACH=52,STICK_PACE=120,STICK_FIRST=230; // px, px, ms between steps, ms after the first step from rest (so a flick is one tile)
 let STICK=null;       // {id, x, y: centre, dir, halted, steps, seen, hp, dragged}
 let stickLift=-1e9;   // when a drag last ended, so that lifting the thumb is not also a tap
 let stickNextT=0,stickHintT=0;
@@ -25,7 +25,7 @@ function stickMove(e){
   if(d>STICK_REACH){const k=1-STICK_REACH/d;s.x+=dx*k;s.y+=dy*k;dx=px-s.x;dy=py-s.y;} // the ring trails a long drag, so turning back is quick
   if(!dir){s.dir=null;}
   else if(!s.dir||dir[0]!==s.dir[0]||dir[1]!==s.dir[1]){ // a new push
-    Object.assign(s,{dir,halted:false,steps:0,hp:G.hp,seen:new Set(ENEMIES.filter(inView))});
+    Object.assign(s,{rest:!s.dir,dir,halted:false,steps:0,hp:G.hp,seen:new Set(ENEMIES.filter(inView))});
     if(!s.dragged){s.dragged=true;AUTO=false;WALK=null;TAPPED=null;KEYFOE=null;if(!OPTS.stick){OPTS.stick=true;optsSave();}}
     stickTick(performance.now());
   }
@@ -46,8 +46,10 @@ function stickTick(now){ // called every frame
   if(busy||now<stickNextT)return;
   const [dx,dy]=s.dir,x=G.x+dx,y=G.y+dy,d=decorAt(x,y);
   if(enemyAt(x,y)||(d&&d.interact)||SECRETS.some(q=>q.x===x&&q.y===y&&q.revealed&&!q.open))s.halted=true; // use it once, not over and over
-  stickNextT=now+STICK_PACE;s.steps++;
+  stickNextT=now+(s.rest&&!s.steps?STICK_FIRST:STICK_PACE);s.steps++;
+  const door=doorClosedAt(x,y),ox=G.x,oy=G.y;
   tryMove(dx,dy);
+  if(G.x===ox&&G.y===oy&&!(door&&door.open))s.halted=true; // a wall, a pit, a locked door: say so once
 }
 function bindStick(){
   const st=document.getElementById('stage');

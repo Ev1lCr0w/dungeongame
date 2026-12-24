@@ -443,6 +443,7 @@ const ITEMS={
   'Ring of Protection':{sym:'💍',col:'#f0d472',type:'Ring',slot:'ring',ac:1,save:1,desc:'+1 AC, +1 all saves.'},
   'Ring of Regeneration':{sym:'💍',col:'#2ecc71',type:'Ring',slot:'ring',regen:1,desc:'Regenerate 1 HP per turn.'},
   'Amulet of Health':{sym:'📿',col:'#e74c3c',type:'Amulet',slot:'amulet',maxhp:10,desc:'+10 max HP.'},
+  'Small Key':{sym:'🔑',col:'#f0d472',type:'Key',use:'key',desc:'Opens a locked treasure room on this floor. It will not fit anything below.'},
   'Vial of Revive':{sym:'💖',col:'#ff6b9d',type:'Relic',use:'revive',desc:'Shatters when you fall — revive at half HP. Works automatically.'},
 };
 // register every class's starting weapon as real gear so it can be swapped & reforged
@@ -840,10 +841,10 @@ function enemyTrapCheck(e){
 function checkSecrets(){
   SECRETS.forEach(s=>{
     if(s.revealed||s.checked||s.open)return;
-    if(Math.max(Math.abs(s.x-G.x),Math.abs(s.y-G.y))>2)return;
+    if(Math.max(Math.abs(s.x-G.x),Math.abs(s.y-G.y))>(hasTool('lantern')?4:2))return;
     if(!VIS[s.y]||!VIS[s.y][s.x])return;
     s.checked=true;
-    if(rnd(20)+mod(G.stats.wis)>=11+Math.floor(G.floor/2)){
+    if(rnd(20)+mod(G.stats.wis)>=11+Math.floor(G.floor/2)||hasTool('lantern')){
       s.revealed=true;sfx('click');
       spawnText(s.x,s.y,'CRACKED WALL!','#f0d472',13);
       msg('You notice a hairline crack in the wall… something is behind it!','loot');
@@ -1102,7 +1103,9 @@ function killEnemy(e){
   }
   if(e.loot&&RAND()<.6){dropItem(e.x,e.y,lootName(e.loot,G.floor));}
   else if(RAND()<.25){dropItem(e.x,e.y,RAND()<.5?'Health Potion':'Scroll of Healing');}
+  if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
   if(e.finalBoss){setTimeout(()=>victory(),900);return;}
+  if(e.mini)miniDown(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
 }
@@ -1355,7 +1358,7 @@ function waitTurn(){
 // ═══════════════════════════════════════════════════════════════
 function decorAt(x,y){return DECOR.find(d=>d.x===x&&d.y===y);}
 function doorClosedAt(x,y){return DOORS.find(d=>!d.open&&((d.x===x&&d.y===y)||(d.x2===x&&d.y2===y)));}
-function solidAt(x,y){const d=decorAt(x,y);return d&&d.solid;}
+function solidAt(x,y){const d=decorAt(x,y);return (d&&d.solid)||pitAt(x,y);}
 function passable(x,y){return x>=0&&y>=0&&x<MW&&y<MH&&MAP[y][x]!==T.WALL&&!solidAt(x,y)&&!doorClosedAt(x,y);}
 function enemyAt(x,y){return ENEMIES.find(e=>!e.dead&&e.x===x&&e.y===y);}
 
@@ -1375,10 +1378,11 @@ function tryShove(dx,dy){
   sfx('hit');let moved=0;const far=1+(mod(G.stats.str)>=3?1:0);
   while(moved<far){
     const tx=e.x+dx,ty=e.y+dy;
+    if(pitAt(tx,ty)&&!enemyAt(tx,ty)){const bx=e.x,by=e.y;e.x=tx;e.y=ty;dropInPit(e,bx,by);moved=far;break;}
     if(!passable(tx,ty)||enemyAt(tx,ty)||(PET&&!PET.downed&&PET.x===tx&&PET.y===ty))break;
     e.x=tx;e.y=ty;moved++;enemyTrapCheck(e);if(e.dead||footing(e,true)||e.dead)break; // the fun part: spikes, flames, ice…
   }
-  if(moved){msg(`${G.name} shoves the ${e.name} back!`,'hit');if(!e.dead)spawnText(e.x,e.y,'shoved','#5dade2',14);}
+  if(moved&&!e.fell){msg(`${G.name} shoves the ${e.name} back!`,'hit');if(!e.dead)spawnText(e.x,e.y,'shoved','#5dade2',14);}
   if(moved<far&&!e.dead){
     const slam=roll('1d6')+Math.max(0,mod(G.stats.str)),o=enemyAt(e.x+dx,e.y+dy);
     msg(`${G.name} slams the ${e.name} into ${o?`the ${o.name}`:'something hard'} for ${slam}!`,'hit');shake=Math.max(shake,5);damageEnemy(e,slam,'physical');if(o&&!o.dead)damageEnemy(o,Math.ceil(slam/2),'physical');
@@ -1398,6 +1402,7 @@ function tryMove(dx,dy,paid){
   if(sec){busy=true;openSecret(sec);return;}
   // heavy doors: shoulder them open
   const dr=doorClosedAt(nx,ny);
+  if(dr&&dr.pz&&tryDoor2(dr))return;
   if(dr){
     if(FIGHT){if(FIGHT.move<1){msg('No movement left.','sys');return;}FIGHT.move--;}
     dr.open=true;sfx('door');
@@ -1407,7 +1412,7 @@ function tryMove(dx,dy,paid){
     checkSpeakers();
     busy=true;endPlayerTurn();return;
   }
-  if(!passable(nx,ny)){return;}
+  if(!passable(nx,ny)){if(pitAt(nx,ny))spawnText(nx,ny,'a long way down','#a8998a',13);return;}
   if(FIGHT&&!paid){
     const c=stepCost(nx,ny);
     if(FIGHT.move<c){msg(FIGHT.move?'The oil is too slow to cross with what movement is left.':'No movement left. Space ends your turn.','sys');spawnText(G.x,G.y-.5,'no movement','#a8998a',13);return;}
@@ -1432,6 +1437,7 @@ function tryMove(dx,dy,paid){
   checkSecrets();   // …and on suspicious walls
   checkSpeakers(); // newly-revealed bosses get their say
   footing(G,true);if(G.hp<=0)return;
+  enterRooms();
   endPlayerTurn();
 }
 
@@ -1523,7 +1529,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 //  FLOOR / LEVEL
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
-  G.floor=floor;G.rests=2;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};
+  G.floor=floor;G.rests=2;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
   EXPLORED=Array.from({length:MH},()=>Array(MW).fill(false));
@@ -1710,6 +1716,7 @@ function loadFloor(floor){
       }
     }
   }
+  layPuzzles(floor);layPits(floor);
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -1975,6 +1982,7 @@ function freePrisoner(d,extorted,angry){
 // smash or open an interactable prop (costs a turn, like an attack)
 function interactDecor(d){
   if(busy||gameOver||DLG)return;
+  if(d.interact==='pz'){puzzleUse(d);return;}
   if(FIGHT&&!/open|smash/.test(d.interact)){msg('Not while there are foes about.','sys');return;}
   if(!spend('action'))return;
   if(d.type==='oilbarrel'){busy=true;spillBarrel(d);endPlayerTurn();return;}
@@ -2022,13 +2030,13 @@ function stairPrompt(){
   busy=true;
   const monsters=ENEMIES.filter(e=>!e.dead).length;
   const loot=ITEMS_ON.length;
-  const chests=DECOR.filter(d=>d.interact).length;
+  const chests=DECOR.filter(d=>d.interact&&!d.pz).length,rooms=PZ.filter(r=>!r.solved).length;
   const cleared=monsters===0&&loot===0&&chests===0;
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.innerHTML=`<h2>🔻 The Stairs Down</h2><div class="psub">Floor ${G.floor} → Floor ${G.floor+1}</div>
     <div class="feat-line" style="text-align:center;margin-bottom:8px">${cleared
       ?'<b style="color:#7ee2a8">✦ Floor cleared!</b> Nothing of value remains.'
-      :`Still here: <b style="color:#ff9b8d">${monsters}</b> monsters · <b style="color:#f0d472">${loot}</b> items on the ground · <b style="color:#e6a35c">${chests}</b> unopened containers`}</div>
+      :`Still here: <b style="color:#ff9b8d">${monsters}</b> monsters · <b style="color:#f0d472">${loot}</b> items on the ground · <b style="color:#e6a35c">${chests}</b> unopened containers`}${rooms?` · <b style="color:#8fe3b0">${rooms}</b> unfinished room${rooms>1?'s':''}`:''}</div>
     <div class="choice-list">
       <div class="choice" data-st="go"><h4>⬇ Descend</h4><p>Visit the merchant, then brave floor ${G.floor+1}. There is no coming back up.</p></div>
       <div class="choice" data-st="stay"><h4>🗺 Keep exploring</h4><p>Finish this floor first. Return to the stairs (or press ⏎ on them) when ready.</p></div>
@@ -2496,6 +2504,7 @@ function useItem(name){
   if(it.slot){
     equipItem(name);updateSidebar();openInventory(true);return;
   }
+  if(it.use==='key'){msg('Walk into the locked door on this floor to use it.','sys');closeGeneric();return;}
   if(it.use==='revive'){
     msg('The vial hums softly — it will shatter on its own if you fall.','magic');
     closeGeneric();return; // not consumed by hand
@@ -2568,7 +2577,7 @@ function saveGame(){
       g:{...G,race:G.race.id,cls:G.cls.id,lunge:null},
       map:MAP,rooms:ROOMS,explored:EXPLORED,
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null})),
-      items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF};
+      items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
   }catch(e){}
 }
@@ -2587,7 +2596,7 @@ function loadGame(){
     SECRETS=data.secrets||[];PET=data.pet||null;DOORS=data.doors||[];
     PARTICLES=[];FLOATERS=[];ANIMS=[];GHOSTS=[];
     THEME=themeFor(G.floor);initMotes();buildWallDeco();initFog();
-    gameOver=false;busy=false;TURN_PENDING=false;QUEUED=null;AIM=null;WALK=null;FIGHT=data.fight||null;SURF=data.surf||{};if(FIGHT)FIGHT.over=false;
+    gameOver=false;busy=false;TURN_PENDING=false;QUEUED=null;AIM=null;WALK=null;FIGHT=data.fight||null;SURF=data.surf||{};PZ=data.pz||[];PITS=new Set(data.pits||[]);BOMBS=data.bombs||[];if(!G.tools)G.tools={};if(FIGHT)FIGHT.over=false;
     document.getElementById('s-title').style.display='none';
     document.getElementById('s-create').style.display='none';
     document.getElementById('s-game').style.display='flex';
@@ -3077,6 +3086,7 @@ function autoNextStepCalc(){
       const nx=x+dx,ny=y+dy,k2=key(nx,ny);
       if(nx<0||ny<0||nx>=MW||ny>=MH||par.has(k2))continue;
       if(MAP[ny][nx]===T.WALL||solidAt(nx,ny))continue;
+      if(DOORS.some(d=>d.pz&&!d.open&&d.x===nx&&d.y===ny))continue; // puzzle rooms are yours to open
       if(!EXPLORED[ny][nx])continue; // never path blind; frontier detection covers the edge
       par.set(k2,key(x,y));q.push([nx,ny]);
     }
