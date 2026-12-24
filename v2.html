@@ -89,13 +89,8 @@
     <div class="hint" id="hint-box"><b>Exploring</b><br><kbd>WASD</kbd> or click to walk · <kbd>X</kbd> auto-explore<br><b>Fighting</b><br>Click a tile or a foe. You have 5 tiles, an action and a bonus action.<br><kbd>1</kbd>–<kbd>0</kbd> the bar below · <kbd>Shift</kbd>+direction shove<br><kbd>Tab</kbd> next foe · <kbd>Enter</kbd> strike · <kbd>Space</kbd> end turn<br><kbd>E</kbd> pack · <kbd>C</kbd> character · <kbd>O</kbd> options</div>
     <div id="hint-chip" title="Toggle controls legend">Controls</div>
     <!-- Touch controls (mobile only) -->
-    <div id="m-dpad">
-      <button class="dpb dpb-u" data-mv="0,-1">▲</button>
-      <button class="dpb dpb-l" data-mv="-1,0">◀</button>
-      <button class="dpb dpb-c" data-mv="wait">◦</button>
-      <button class="dpb dpb-r" data-mv="1,0">▶</button>
-      <button class="dpb dpb-d" data-mv="0,1">▼</button>
-    </div>
+    <div id="stick-hint">Drag anywhere to move</div>
+    <div id="m-stick" aria-hidden="true"><i></i></div>
     <div id="forecast" role="status"></div>
     <div id="hud">
       <button id="hud-face" aria-label="Character sheet" title="Character sheet (C)"><span class="sb-face" id="sb-face"></span></button>
@@ -120,6 +115,7 @@
 <script src="v2/render.js"></script>
 <script src="v2/combat.js"></script>
 <script src="v2/battlefield.js"></script>
+<script src="v2/stick.js"></script>
 <script src="v2/game.js"></script>
 </body>
 </html>

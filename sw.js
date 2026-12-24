@@ -1,8 +1,8 @@
 // Depths of the Dread Lich — offline cache
-const CACHE = 'dreadlich-v4';
+const CACHE = 'dreadlich-v5';
 const ASSETS = ['./', './index.html', './Main.html', './tiles.png', './manifest.json', './icon-192.png', './icon-512.png',
   './v2.html', './manifest-v2.json', './v2/style.css',
-  ...['paint', 'figures', 'beasts', 'things', 'world', 'render', 'combat', 'battlefield', 'game'].map(f => `./v2/${f}.js`),
+  ...['paint', 'figures', 'beasts', 'things', 'world', 'render', 'combat', 'battlefield', 'stick', 'game'].map(f => `./v2/${f}.js`),
   ...['alegreya-latin-400-normal', 'alegreya-latin-400-italic', 'alegreya-latin-700-normal', 'alegreya-sc-latin-500-normal',
     'alegreya-sc-latin-700-normal', 'grenze-gotisch-latin-500-normal', 'grenze-gotisch-latin-700-normal'].map(f => `./v2/fonts/${f}.woff2`)];
 
