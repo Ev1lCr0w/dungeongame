@@ -4,6 +4,10 @@ A complete single-file roguelike dungeon crawler with 5e-inspired rules, pixel a
 
 ### ▶ **[Play it here → ev1lcr0w.github.io/dungeongame](https://ev1lcr0w.github.io/dungeongame/)**
 
+### ✦ **[Try v2, repainted → ev1lcr0w.github.io/dungeongame/v2.html](https://ev1lcr0w.github.io/dungeongame/v2.html)**
+
+The same dungeon and the same rules with entirely new dark painted graphics: torchlight that casts shadows, four hand-built biomes, gear you can see on your hero, and a lich worth fearing. v2 keeps its own save slot.
+
 No install, no accounts, no downloads — it runs in any modern browser, on desktop or phone. You can also **install it to your home screen** and play **completely offline**.
 
 ---
@@ -118,6 +122,8 @@ Then open `http://localhost:8000/Main.html`. (Serve it over HTTP rather than ope
 |---|---|
 | `Main.html` | The entire game — logic, art pipeline, audio, UI |
 | `tiles.png` | Sprite sheet |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, the other scripts paint: there are no image files |
+| `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into the game |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |
 | `LICENSE` | Terms of use |
@@ -127,6 +133,8 @@ Then open `http://localhost:8000/Main.html`. (Serve it over HTTP rather than ope
 ## Credits
 
 Pixel art: **[Dungeon Tileset II](https://0x72.itch.io/dungeontileset-ii)** by **0x72** — released under CC0 (public domain).
+
+v2's art is drawn entirely in code. Its fonts, **Alegreya** and **Grenze Gotisch**, are under the SIL Open Font License (see `v2/fonts/`).
 
 All music and sound effects are generated at runtime with the Web Audio API — there are no audio files.
 

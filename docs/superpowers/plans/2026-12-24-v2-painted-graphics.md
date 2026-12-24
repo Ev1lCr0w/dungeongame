@@ -16,11 +16,11 @@
 | `v2/style.css`, `v2/fonts/` | interface |
 | `tests/v2-smoke.js` | Playwright checks |
 
-- [ ] Extract rules into `v2/game.js`; test that rule functions are byte-identical to `Main.html`
-- [ ] Brush toolkit and figures; review in a contact sheet
-- [ ] Items, props, icons
-- [ ] World textures, lighting, renderer
-- [ ] Interface, title, settings, offline cache, README
+- [x] Extract rules into `v2/game.js`; test that rule functions are byte-identical to `Main.html`
+- [x] Brush toolkit and figures; review in a contact sheet
+- [x] Items, props, icons
+- [x] World textures, lighting, renderer
+- [x] Interface, title, settings, offline cache, README
 
 **Review focus (each has a check in `tests/v2-smoke.js`):** every floor 1-10 renders without errors;
 save and continue; phone-sized screen; every monster, item and prop has a painting; clicks hit the right tile when zoomed;

@@ -1,0 +1,119 @@
+// Checks for v2. Run: node tests/v2-smoke.js   (needs Playwright with Chromium)
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const ROOT = path.join(__dirname, '..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
+
+module.exports = { functions };
+// drawing or interface functions that v2 is allowed to change; everything else must match Main.html exactly
+const REPAINTED = new Set(['showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'loadFloor', 'handleClick', 'tryMove', 'killEnemy']);
+// name → full source: a balanced one-liner, or everything up to the closing brace in column one
+function functions(src) {
+  const L = src.split('\n'), out = new Map();
+  for (let i = 0; i < L.length; i++) {
+    const m = L[i].match(/^function (\w+)\(/); if (!m) continue;
+    let j = i; if (L[i].split('{').length !== L[i].split('}').length) while (L[++j][0] !== '}');
+    out.set(m[1], L.slice(i, j + 1).join('\n')); i = j;
+  }
+  return out;
+}
+
+async function newHero(p, cls = 0, race = 0, start = '#btn-begin') {
+  await p.evaluate(([c, r, s]) => {
+    document.querySelector(s).click();
+    const pick = (g, i) => document.querySelectorAll(`#${g}-grid .pcard`)[i].click();
+    pick('gender', 0); pick('race', r); pick('class', c); document.getElementById('btn-start').click();
+  }, [cls, race, start]);
+  await p.waitForTimeout(300);
+}
+const CLEAR = () => { while (DLG) endDialogue(); closeGeneric(); busy = false; };
+
+const checks = {
+  async 'rules are identical to v1'() {
+    const old = functions(fs.readFileSync(ROOT + '/Main.html', 'utf8')), now = functions(fs.readFileSync(ROOT + '/v2/game.js', 'utf8'));
+    assert(now.size > 190, 'found only ' + now.size + ' functions');
+    const changed = [...now].filter(([n, s]) => old.has(n) && old.get(n) !== s && !REPAINTED.has(n)).map(([n]) => n);
+    assert.deepStrictEqual(changed, []);
+    return now.size + ' functions compared';
+  },
+  async 'everything has a painting'({ open }) {
+    const p = await open('v2.html');
+    return p.evaluate(async () => {
+      const bad = [], tryIt = (n, f) => { try { if (!f()) bad.push(n); } catch (e) { bad.push(n + ': ' + e.message); } };
+      for (const id in MONSTERS) for (const pose in POSES) tryIt(id, () => { const [a, o] = monArt({ ...MONSTERS[id], id }); return bakeCreature(a, pose, o); });
+      for (const n of Object.keys(ITEMS)) { tryIt(n, () => bakeItem(n)); if (ITEMS[n].slot) tryIt('legendary ' + n, () => bakeItem(upgradedName(makeVariant(n, 'legendary')) || n)); }
+      for (const t of [...PROP_KEYS, 'shrine', 'altar', 'idol', 'prisoner', 'wolfcage']) tryIt(t, () => bakeProp(t));
+      for (const t in TRAP_TYPES) { THEME = THEMES[0]; tryIt(t, () => bakeTrap(t)); }
+      // furniture glyphs in PROPS are data, never shown: the map draws paintings instead
+      const hidden = new Set([...Object.values(PROPS).map(q => q.glyph), '🟫']), src = await (await fetch('v2/game.js')).text();
+      for (const t of new Set(src.match(EMOJI_RE))) if (t[0] !== '⟦' && !hidden.has(t)) tryIt('icon ' + t, () => iconCanvas(t));
+      if (bad.length) throw new Error(bad.join(', '));
+      return 'monsters, items, props, traps, icons';
+    });
+  },
+  async 'all ten floors render'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    for (let f = 1; f <= 10; f++) { await p.evaluate(f => { G.hp = G.maxHp = 9999; loadFloor(f); EXPLORED = EXPLORED.map(r => r.map(() => true)); VIS = VIS.map(r => r.map(() => true)); }, f); await p.waitForTimeout(250); await p.evaluate(CLEAR); }
+    const px = await p.evaluate(() => { const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data; let s = 0; for (let i = 0; i < d.length; i += 400) s += d[i]; return s; });
+    assert(px > 5000, 'screen is black');
+  },
+  async 'a long random fight throws no errors'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 4, 5);
+    await p.evaluate(() => { showDice = (r, t, c, cb) => setTimeout(cb, 5); }); // skip the dice animation
+    for (const f of [3, 8, 10]) {
+      await p.evaluate(f => { G.hp = G.maxHp = 9999; loadFloor(f); ENEMIES.forEach(e => { if (e.id !== 'lich') e.hp = 6; }); }, f);
+      for (let i = 0; i < 45; i++) await p.evaluate(([i, clear]) => {
+        if (document.getElementById('generic-overlay').classList.contains('open') || DLG) eval(clear)();
+        const e = ENEMIES.find(q => !q.dead); if (e && i % 9 === 0) { G.slots = 5; const s = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [G.x + a, G.y + b]).find(([a, b]) => passable(a, b) && !enemyAt(a, b)); if (s) { e.x = s[0]; e.y = s[1]; e.speech = null; VIS = computeFOV(G.x, G.y); } }
+        if (!busy) { const near = ENEMIES.find(q => !q.dead && VIS[q.y][q.x]); if (near && i % 3 === 0) castSpell(G.spells[i % G.spells.length], near); else { const [a, b] = near ? [Math.sign(near.x - G.x), Math.sign(near.y - G.y)] : [[1, 0], [0, 1], [-1, 0], [0, -1]][i % 4]; tryMove(a, b); } }
+      }, [i, '(' + CLEAR + ')']).then(() => p.waitForTimeout(60));
+    }
+    const kills = await p.evaluate(() => G.kills); assert(kills >= 3, 'only ' + kills + ' kills'); return kills + ' kills';
+  },
+  async 'saves resume, and v1 and v2 stay apart'({ open }) {
+    const p = await open('v2.html'); await p.evaluate(() => localStorage.setItem('dnd_save', 'v1 run')); await newHero(p, 6, 2);
+    const before = await p.evaluate(() => { loadFloor(4); G.gold = 777; saveGame(); return JSON.stringify(MAP); });
+    assert.strictEqual(await p.evaluate(() => localStorage.getItem('dnd_save')), 'v1 run');
+    await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => document.getElementById('btn-continue').click()); await p.waitForTimeout(400);
+    assert.deepStrictEqual(await p.evaluate(() => [G.floor, G.gold, JSON.stringify(MAP)]), [4, 777, before]);
+  },
+  async 'the daily dungeon matches v1'({ open }) {
+    const maps = []; for (const f of ['Main.html', 'v2.html']) { const p = await open(f); await newHero(p, 0, 0, '#btn-daily'); maps.push(await p.evaluate(() => JSON.stringify([MAP, ENEMIES.map(e => [e.id, e.x, e.y, e.maxHp]), ITEMS_ON]))); }
+    assert.strictEqual(maps[0], maps[1]);
+  },
+  async 'taps land on the right tile, on phone and desktop'({ open }) {
+    for (const o of [{}, { ...devices['iPhone 13'], defaultBrowserType: undefined }, { viewport: { width: 2200, height: 1300 } }]) {
+      const p = await open('v2.html', o); await newHero(p);
+      const t = await p.evaluate(() => { ENEMIES = []; TRAPS = []; ITEMS_ON = []; DECOR = []; DOORS = []; camX = tCamX; camY = tCamY; const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => passable(G.x + a, G.y + b)); const r = canvas.getBoundingClientRect(); return { x: G.x + a, y: G.y + b, px: r.left + ((G.x + a + .5) * TS - camX) * ZOOM, py: r.top + ((G.y + b + .5) * TS - camY) * ZOOM }; });
+      await p.mouse.click(t.px, t.py); await p.waitForTimeout(250);
+      assert.deepStrictEqual(await p.evaluate(() => [G.x, G.y]), [t.x, t.y]);
+    }
+  },
+  async 'no emoji left in the interface'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 5, 4);
+    const left = await p.evaluate(async clear => {
+      const out = [], look = async n => { await new Promise(r => setTimeout(r, 30)); EMOJI_RE.lastIndex = 0; const m = document.body.innerText.match(EMOJI_RE); if (m) out.push(n + ' ' + m.join('')); };
+      await look('game'); G.gold = 999; G.metMerchant = true; Object.keys(ITEMS).forEach(k => G.inv[k] = 1); PET = { name: 'Fang', x: G.x, y: G.y, hp: 1, maxHp: 5 };
+      const panels = { openInventory, openCharSheet, openSettings, openHall, stairPrompt, openAbilities, openSpellMenu, openLevelUp, shop: () => showShop(() => {}), asi: () => openASI(() => {}), rescue: () => rescueChoice({}), shrine: () => shrinePrompt({ interact: 'shrine' }), altar: () => shrinePrompt({ interact: 'altar' }), idol: () => shrinePrompt({ interact: 'idol' }), doom };
+      for (const k in panels) { eval(clear)(); panels[k](); updateSidebar(); await look(k); }
+      return out;
+    }, '(' + CLEAR + ')');
+    assert.deepStrictEqual(left, []);
+  },
+  async 'plays offline'({ open }) {
+    const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
+    await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(500); await newHero(p);
+    assert.strictEqual(await p.evaluate(() => G.floor), 1);
+  },
+};
+
+if (require.main === module) (async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
+  const base = `http://localhost:${srv.address().port}/`, b = await chromium.launch(); let failed = 0;
+  await Promise.all(Object.entries(checks).map(async ([name, fn]) => {
+    const errs = [], ctxs = [];
+    const open = async (f, o = {}) => { const c = await b.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block', ...o }); ctxs.push(c); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.stack)); await p.goto(base + f, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400); return p; };
+    try { const note = await Promise.race([fn({ open }), new Promise((_, no) => setTimeout(no, 50000, new Error('timed out')))]); assert.deepStrictEqual(errs, []); console.log('ok   ' + name + (note ? ' (' + note + ')' : '')); }
+    catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.message + '\n' + errs.join('\n')).slice(0, 900)); }
+    await Promise.all(ctxs.map(c => c.close()));
+  }));
+  await b.close(); srv.close(); process.exit(failed ? 1 : 0);
+})();

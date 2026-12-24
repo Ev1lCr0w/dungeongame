@@ -1,6 +1,10 @@
 // Depths of the Dread Lich — offline cache
-const CACHE = 'dreadlich-v1';
-const ASSETS = ['./', './index.html', './Main.html', './tiles.png', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'dreadlich-v2';
+const ASSETS = ['./', './index.html', './Main.html', './tiles.png', './manifest.json', './icon-192.png', './icon-512.png',
+  './v2.html', './manifest-v2.json', './v2/style.css',
+  ...['paint', 'figures', 'beasts', 'things', 'world', 'render', 'game'].map(f => `./v2/${f}.js`),
+  ...['alegreya-latin-400-normal', 'alegreya-latin-400-italic', 'alegreya-latin-700-normal', 'alegreya-sc-latin-500-normal',
+    'alegreya-sc-latin-700-normal', 'grenze-gotisch-latin-500-normal', 'grenze-gotisch-latin-700-normal'].map(f => `./v2/fonts/${f}.woff2`)];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -13,11 +17,11 @@ self.addEventListener('activate', e => {
   );
 });
 
-// network-first for the game file (so updates land), cache-first for the rest
+// network-first for the game files (so updates land), cache-first for the rest
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.endsWith('Main.html') || url.pathname.endsWith('/')) {
+  if (/(Main|v2)\.html$|\/v2\/[^/]+\.(js|css)$/.test(url.pathname) || url.pathname.endsWith('/')) {
     e.respondWith(
       fetch(e.request).then(r => {
         const copy = r.clone();

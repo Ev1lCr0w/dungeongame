@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Depths of the Dread Lich v2</title>
+<link rel="manifest" href="manifest-v2.json" />
+<meta name="theme-color" content="#0a0810" />
+<link rel="icon" type="image/png" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="stylesheet" href="v2/style.css" />
+</head>
+<body>
+<!-- ════════ TITLE ════════ -->
+<section id="s-title">
+  <canvas id="title-canvas"></canvas>
+  <div class="title-front">
+    <h1><span>Depths of the</span> Dread Lich</h1>
+    <p class="tag">Descend ten floors of a cursed dungeon. Roll the dice, brave the dark, and slay the Dread Lich Vol'tharix before he drains the world of life.</p>
+    <button class="btn" id="btn-begin">Forge a hero</button>
+    <button class="btn btn-green" id="btn-continue" style="display:none">▶ Continue</button>
+    <div class="row">
+      <button class="btn btn-sm" id="btn-daily">📅 Daily challenge</button>
+      <button class="btn btn-sm" id="btn-hall">🏆 Hall of legends</button>
+      <button class="btn btn-sm" id="btn-opts" aria-label="Options">⚙</button>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ CREATE ════════ -->
+<section id="s-create">
+  <header class="c-head"><h2>Forge your hero</h2><p class="h2sub">Choose your lineage and calling, then roll the bones of fate.</p></header>
+  <div class="c-grid">
+  <aside class="c-hero" id="summary-sec">
+    <div id="summary"></div>
+    <div class="row c-go">
+      <button class="btn" id="btn-start">Enter the dungeon</button>
+      <button class="btn btn-sm btn-quiet" id="btn-back">Back</button>
+    </div>
+  </aside>
+  <div class="c-steps">
+  <div class="csec">
+    <h3>Name</h3>
+    <input class="name-in" id="hero-name" placeholder="Enter your hero's name..." maxlength="22" />
+  </div>
+
+  <div class="csec">
+    <h3>Identity</h3>
+    <div class="pick-grid" id="gender-grid" style="grid-template-columns:repeat(2,1fr)"></div>
+  </div>
+
+  <div class="csec">
+    <h3>Difficulty</h3>
+    <div class="pick-grid" id="diff-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+  </div>
+
+  <div class="csec">
+    <h3>Lineage</h3>
+    <div class="pick-grid" id="race-grid"></div>
+  </div>
+
+  <div class="csec">
+    <h3>Class</h3>
+    <div class="pick-grid" id="class-grid"></div>
+  </div>
+
+  <div class="csec">
+    <h3>Ability Scores <small>4d6, drop the lowest; lineage bonuses included</small></h3>
+    <div class="stat-row" id="stat-row"></div>
+    <button class="btn btn-sm" id="btn-roll" >🎲 Roll the bones</button>
+  </div>
+
+  </div></div>
+</section>
+
+<!-- ════════ GAME ════════ -->
+<section id="s-game">
+  <div id="stage">
+    <canvas id="game-canvas"></canvas>
+    <div id="floor-banner">Floor 1</div>
+    <div id="turn-banner"></div>
+    <div id="boss-bar"><div id="bb-name"></div><div class="bb-track"><div id="bb-fill"></div></div></div>
+    <div id="boss-splash"><div id="bs-sub">A terrible foe appears</div><div id="bs-name"></div></div>
+    <div id="dlg-box"><div class="dlg-portrait" id="dlg-portrait"></div><div class="dlg-words"><div class="dlg-name" id="dlg-name"></div><div class="dlg-text" id="dlg-text"></div><div class="dlg-hint">click or space ▸</div></div></div>
+    <canvas id="minimap" width="110" height="76"></canvas>
+    <div id="msg-log"></div>
+    <div class="hint" id="hint-box"><kbd>WASD</kbd>/<kbd>↑↓←→</kbd> move · bump to attack · <kbd>Space</kbd> wait · click tile to path / enemy to fire<br><kbd>Q</kbd> cast · <kbd>E</kbd> pack · <kbd>F</kbd> abilities · <kbd>R</kbd> rest · <kbd>C</kbd> sheet<br><kbd>Shift</kbd>+move shove · <kbd>X</kbd> auto-explore · <kbd>O</kbd> options · <kbd>M</kbd> mute</div>
+    <div id="hint-chip" title="Toggle controls legend">Controls</div>
+    <!-- Touch controls (mobile only) -->
+    <div id="m-dpad">
+      <button class="dpb dpb-u" data-mv="0,-1">▲</button>
+      <button class="dpb dpb-l" data-mv="-1,0">◀</button>
+      <button class="dpb dpb-c" data-mv="wait">◦</button>
+      <button class="dpb dpb-r" data-mv="1,0">▶</button>
+      <button class="dpb dpb-d" data-mv="0,1">▼</button>
+    </div>
+    <div id="m-actions"></div>
+  </div>
+  <aside id="sidebar">
+    <div class="sb-head">
+      <div class="sb-face" id="sb-face"></div>
+      <div><div class="sb-name" id="sb-name">Hero</div>
+      <div class="sb-meta" id="sb-meta">Level 1</div></div>
+    </div>
+    <div class="sb-body" id="sb-body"></div>
+    <div class="act-bar" id="act-bar"></div>
+  </aside>
+  <div id="m-drawer-x">✕</div>
+</section>
+
+<!-- Overlays -->
+<div class="overlay" id="generic-overlay"><div class="panel" id="generic-panel"></div></div>
+<div id="dice-overlay"><div class="dice-box" id="dice-box"></div></div>
+<div id="tip"></div>
+
+<script src="v2/paint.js"></script>
+<script src="v2/figures.js"></script>
+<script src="v2/beasts.js"></script>
+<script src="v2/things.js"></script>
+<script src="v2/world.js"></script>
+<script src="v2/render.js"></script>
+<script src="v2/game.js"></script>
+</body>
+</html>
