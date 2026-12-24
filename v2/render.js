@@ -228,6 +228,7 @@ function render(ts){
   if(bv){if(bb.style.display!=='block')bb.style.display='block';const n=document.getElementById('bb-name');if(n.textContent!==bv.name)n.textContent=bv.name;document.getElementById('bb-fill').style.width=Math.max(0,bv.hp/bv.maxHp*100)+'%';}
   else if(bb.style.display!=='none')bb.style.display='none';
   if(--miniT<=0){miniT=8;drawMinimap();}
+  if(QUEUED&&!busy){const q=QUEUED;QUEUED=null;if(performance.now()-q.at<160)q.act(q.dx,q.dy);}
   if(pendingPath&&!busy)stepPath();
   if(AUTO&&!busy&&!DLG&&!gameOver&&ts>autoNextT){autoNextT=ts+90;autoStep();}
   requestAnimationFrame(render);
@@ -284,6 +285,10 @@ function drawFloaters(F){
   FLOATERS=FLOATERS.filter(f=>{
     f.y+=f.vy*F;f.vy*=Math.pow(.965,F);f.x+=(f.vx||0)*F;f.life-=.0165*F;if(f.life<=0)return false;
     ctx.globalAlpha=Math.min(1,f.life*2);const pop=1+Math.max(0,f.life-.86)*5;
+    if(f.die){ // a small d20, landing beside the fighter
+      const k=f.size*pop;ctx.drawImage(iconCanvas(f.cls==='crit'?'💥d':f.cls==='fail'?'💥f':'💥n'),f.x-k*.72,f.y-k*.72,k*1.44,k*1.44);
+      ctx.font=`700 ${Math.round(k*.62)}px Alegreya,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='rgba(20,5,8,.85)';ctx.strokeText(f.die,f.x,f.y+1);ctx.fillStyle='#fff3da';ctx.fillText(f.die,f.x,f.y+1);ctx.globalAlpha=1;return true;
+    }
     if(f.icon){drawIconAt(f.icon,f.x,f.y,f.size*1.15*pop);ctx.globalAlpha=1;return true;}
     ctx.font=`700 ${Math.round(f.size*pop)}px "Grenze Gotisch",serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     ctx.lineWidth=5;ctx.strokeStyle='rgba(8,3,10,.9)';ctx.strokeText(f.text,f.x,f.y);ctx.fillStyle=f.col;ctx.fillText(f.text,f.x,f.y);

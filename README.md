@@ -6,7 +6,7 @@ A complete single-file roguelike dungeon crawler with 5e-inspired rules, pixel a
 
 Now in dark painted graphics: torchlight that casts shadows, four biomes, gear you can see on your hero, and a lich worth fearing.
 
-Prefer pixels? **[The original version](https://ev1lcr0w.github.io/dungeongame/Main.html)** is still here, with the same rules and its own save slot.
+Prefer pixels? **[The original version](https://ev1lcr0w.github.io/dungeongame/Main.html)** is still here as a classic, with its original rules and its own save slot.
 
 No install, no accounts, no downloads — it runs in any modern browser, on desktop or phone. You can also **install it to your home screen** and play **completely offline**.
 
@@ -40,11 +40,11 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 | `Q` | Cast a spell |
 | `E` | Pack & equipment (paper-doll inventory) |
 | `F` | Class abilities (Rage, Second Wind, Lay on Hands…) |
-| `R` | Short rest — heal by spending a hit die (only when no enemies are near) |
+| `R` | Short rest — heal and recover abilities and some spell slots. **Two per floor**, and only when no enemies are near |
 | `C` | Character sheet |
 | `X` | **Auto-explore** — walks the floor for you, stops the instant anything appears |
 | `B` | Breath weapon (Dragonborn only) |
-| `O` | Options (music & effects volume) |
+| `O` | Options (volume, big dice, low effects) |
 | `M` | Mute |
 | `Enter` | Descend, while standing on the stairs |
 
@@ -52,7 +52,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 ### Your first run
 
-1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your class decides how you look; your race tints your color and build.
+1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero.
 2. **Explore the floor.** Fight what you can, loot everything, smash the furniture. Watch for the **⬆ UPGRADE!** prompt — it means you just found something better than what you're wearing.
 3. **Find the stairs** 🔻. Standing on them asks whether to descend or keep exploring, and tells you what you'd be leaving behind.
 4. **Visit the merchant** between floors — buy gear, sell your junk, pay the blacksmith to reforge your equipment, or rest to full.
@@ -65,16 +65,18 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 - **Watch the walls.** A hairline golden crack means a **hidden treasure vault** — smash through it (your hero will let you know how they feel about it).
 - **Traps cut both ways.** Spotted a spike trap? Shove a goblin onto it.
 - **Dragons have elemental weaknesses** — a White Dragon melts to fire, a Red Dragon shatters to frost. Carry the right scroll.
-- **Rest before you descend**, not after you're in trouble.
+- **Rests are precious.** You get two per floor, so spend them before the big fight, not after it.
+- **Burn the trolls.** Fire and acid stop them healing.
+- **Save your gold.** From floor 3 the merchant carries rare gear, and legendary pieces from floor 6.
 - **The wolf is worth saving.** Free a caged wolf and it fights beside you for the whole run.
 
 ---
 
 ## Features
 
-**Character** — 7 races × 7 classes with **multiclassing** at every level-up, ability score improvements and feats at levels 4 and 8, and 8 equipment slots on a paper-doll inventory.
+**Character** — 7 races × 7 classes with **multiclassing** at every level-up, ability score improvements and feats every four levels, a signature class feature at level 9, and 8 equipment slots on a paper-doll inventory.
 
-**Combat** — animated d20 rolls with real 5e math: attack rolls vs. AC, critical hits, saving throws, spell slots and spell save DC, conditions (poisoned, stunned, blessed, raging, frightened), and class features from Sneak Attack to Divine Smite to Turn Undead.
+**Combat** — quick d20 rolls with real 5e math: attack rolls vs. AC, critical hits, saving throws, spell slots and spell save DC, conditions (poisoned, stunned, blessed, raging, frightened), and class features from Sneak Attack to Divine Smite to Turn Undead.
 
 **Loot** — rarity tiers (Rare / Legendary) that scale with depth, set bonuses for wearing 3+ pieces of a rarity, a blacksmith who reforges gear up to +3, elemental scrolls, and treasure goblins that flee with the good stuff.
 
@@ -82,7 +84,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 **Bosses** — every dragon color with its own breath weapon, resistances and taunts; Elder dragons guarding the stairs; and a three-phase final fight against Vol'tharix, who summons the dead and drains the life from anyone standing too close.
 
-**Presentation** — pixel-art sprites, dynamic torchlight, ambient occlusion, drifting fog, weapon swing arcs, blood that stays on the floor, and a fully synthesized soundtrack that shifts between exploration, combat, and boss music — plus voice-synthesized screaming when your hero sees a dragon.
+**Presentation** — painted figures, torchlight that casts shadows, drifting fog, weapon swing arcs, blood that stays on the floor, and a fully synthesized soundtrack that shifts between exploration, combat, and boss music — plus voice-synthesized screaming when your hero sees a dragon.
 
 **Persistence** — mid-run saves (close the tab and continue later), a Hall of Legends recording your last 20 runs and how each one ended, 12 lifetime achievements, and a Daily Challenge that gives every player the same dungeon so you can compare runs.
 
@@ -92,7 +94,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 - **Easy** — enemies hit 25% softer, extra potions.
 - **Normal** — the dungeon as intended.
-- **Hardcore** 💀 — enemies get +20% HP and damage, and Vials of Revive do not exist. One life.
+- **Hardcore** 💀 — for people who like losing. Enemies get +20% HP and damage, and Vials of Revive do not exist. One life.
 - **📅 Daily Challenge** — the dungeon is seeded from today's date, identical for everyone. Share your result from the death or victory screen.
 - **🔁 New Game+** — after winning, keep your hero and descend again; enemies gain +45% HP, +1 attack and +2 damage per NG+ level. Stacks forever.
 
@@ -142,7 +144,7 @@ Not affiliated with or endorsed by Wizards of the Coast. Rules are inspired by t
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. There's nothing to build: edit, reload, play. If you change v2, run `node tests/v2-smoke.js` first (needs Playwright). It also checks that v2's rules still match `Main.html`, so a rules change has to go in both.
+Bug reports, ideas and pull requests are welcome. There's nothing to build: edit, reload, play. If you change v2, run `node tests/v2-smoke.js` first (needs Playwright). `Main.html` is a frozen classic; new work goes into v2.
 
 ## License
 

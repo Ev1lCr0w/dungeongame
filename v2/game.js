@@ -269,38 +269,39 @@ const RACES=[
 const CLASSES=[
   {id:'fighter',name:'Fighter',emoji:'⚔️',col:'#c9a227',hd:10,prim:'str',armor:16,dexCap:2,
     weapon:{name:'Longsword',dmg:'1d8',abil:'str'},
-    feats:['second_wind','action_surge','extra_attack'],
+    feats:['second_wind','action_surge','extra_attack','improved_critical'],
     desc:'Master of arms. Heavy armor, extra attacks, self-healing Second Wind.'},
   {id:'barbarian',name:'Barbarian',emoji:'🪓',col:'#e74c3c',hd:12,prim:'str',armor:13,dexCap:3,
     weapon:{name:'Greataxe',dmg:'1d12',abil:'str'},
-    feats:['rage','reckless','extra_attack'],
+    feats:['rage','reckless','extra_attack','brutal_critical'],
     desc:'Unarmored fury. Massive HP, Rage for bonus damage & resistance.'},
   {id:'rogue',name:'Rogue',emoji:'🗡️',col:'#2ecc71',hd:8,prim:'dex',armor:13,dexCap:5,
     weapon:{name:'Rapier',dmg:'1d8',abil:'dex'},
-    feats:['sneak_attack','cunning_dash','evasion'],
+    feats:['sneak_attack','cunning_dash','evasion','uncanny_dodge'],
     desc:'Precision killer. Sneak Attack devastates the unwary; nimble and evasive.'},
   {id:'ranger',name:'Ranger',emoji:'🏹',col:'#27ae60',hd:10,prim:'dex',armor:14,dexCap:3,
     weapon:{name:'Longbow',dmg:'1d8',abil:'dex',ranged:true,range:8},
-    feats:["hunters_mark",'volley','extra_attack'],spells:["Hunter's Mark",'Cure Wounds'],sAbil:'wis',
+    feats:["hunters_mark",'volley','extra_attack','colossus_slayer'],spells:["Hunter's Mark",'Cure Wounds'],sAbil:'wis',
     desc:'Ranged hunter. Strike foes from afar and mark prey for extra damage.'},
   {id:'wizard',name:'Wizard',emoji:'🧙',col:'#5dade2',hd:6,prim:'int',armor:11,dexCap:5,
     weapon:{name:'Quarterstaff',dmg:'1d6',abil:'str'},
-    feats:['arcane_recovery'],spells:['Fire Bolt','Magic Missile','Sleep','Fireball','Shield Spell'],sAbil:'int',
+    feats:['arcane_recovery','empowered_evocation'],spells:['Fire Bolt','Magic Missile','Sleep','Fireball','Shield Spell'],sAbil:'int',
     desc:'Arcane devastation. Fragile but commands Fireball and more from range.'},
   {id:'cleric',name:'Cleric',emoji:'✨',col:'#f0d472',hd:8,prim:'wis',armor:15,dexCap:2,
     weapon:{name:'Mace',dmg:'1d6',abil:'str'},
-    feats:['turn_undead','channel_heal'],spells:['Sacred Flame','Cure Wounds','Bless','Guiding Bolt','Healing Word'],sAbil:'wis',
+    feats:['turn_undead','channel_heal','potent_spellcasting'],spells:['Sacred Flame','Toll the Dead','Cure Wounds','Bless','Guiding Bolt','Healing Word'],sAbil:'wis',
     desc:'Divine champion. Heals wounds, smites with radiant light, turns undead.'},
   {id:'paladin',name:'Paladin',emoji:'🛡️',col:'#a569bd',hd:10,prim:'str',armor:18,dexCap:0,
     weapon:{name:'Warhammer',dmg:'1d8',abil:'str'},
-    feats:['divine_smite','lay_on_hands','aura'],spells:['Bless','Cure Wounds'],sAbil:'cha',
+    feats:['divine_smite','lay_on_hands','aura','improved_smite'],spells:['Bless','Cure Wounds'],sAbil:'cha',
     desc:'Holy warrior. Heaviest armor, Divine Smite burns foes, Lay on Hands heals.'},
 ];
 const CLASS_BY_ID={};CLASSES.forEach(c=>CLASS_BY_ID[c.id]=c);
 // minimum level (within that class) required for each feature
-const FEAT_REQ={second_wind:1,action_surge:2,extra_attack:5,rage:1,reckless:2,sneak_attack:1,cunning_dash:2,evasion:5,hunters_mark:1,volley:5,arcane_recovery:1,turn_undead:1,channel_heal:2,divine_smite:2,lay_on_hands:1,aura:5};
-const ACTIVATABLE=['second_wind','action_surge','rage','cunning_dash','lay_on_hands','channel_heal'];
-const ABIL_LABEL={second_wind:'💚 Second Wind',action_surge:'⚡ Action Surge',rage:'🪓 Rage',cunning_dash:'💨 Cunning Dash',lay_on_hands:'🙏 Lay on Hands',channel_heal:'☀ Channel Divinity'};
+const FEAT_REQ={second_wind:1,action_surge:2,extra_attack:5,rage:1,reckless:2,sneak_attack:1,cunning_dash:2,evasion:5,hunters_mark:1,volley:5,arcane_recovery:1,turn_undead:1,channel_heal:2,divine_smite:2,lay_on_hands:1,aura:5,
+  improved_critical:9,brutal_critical:9,uncanny_dodge:9,colossus_slayer:9,empowered_evocation:9,potent_spellcasting:9,improved_smite:9};
+const ACTIVATABLE=['second_wind','action_surge','rage','cunning_dash','lay_on_hands','channel_heal','reckless','volley','turn_undead'];
+const ABIL_LABEL={second_wind:'💚 Second Wind',action_surge:'⚡ Action Surge',rage:'🪓 Rage',cunning_dash:'💨 Cunning Dash',lay_on_hands:'🙏 Lay on Hands',channel_heal:'☀ Channel Divinity',reckless:'⚔️ Reckless Attack',volley:'🏹 Volley',turn_undead:'💀 Turn Undead'};
 function recalcFeats(){
   const set=new Set();
   for(const id in G.classLevels){
@@ -353,7 +354,7 @@ const MONSTERS={
   orc:{name:'Orc',glyph:'🪓',col:'#558b2f',hp:'2d8+6',ac:13,atk:5,dmg:'1d12+3',xp:120,gold:[5,18],loot:'Greataxe +1',save:{dex:1,con:3},tier:1},
   ogre:{name:'Ogre',glyph:'🪨',col:'#a1887f',hp:'7d10+21',ac:11,atk:6,dmg:'2d8+4',xp:280,gold:[10,40],loot:'Greater Potion',save:{dex:-1,con:4},tier:2},
   wraith:{name:'Wraith',glyph:'👻',col:'#80cbc4',hp:'4d8+8',ac:13,atk:6,dmg:'2d6+3',xp:240,gold:[8,30],lifeSteal:true,save:{dex:3,con:2},undead:true,tier:2},
-  troll:{name:'Troll',glyph:'🧌',col:'#8e44ad',hp:'8d10+40',ac:15,atk:7,dmg:'2d6+4',xp:420,gold:[15,55],loot:'Troll Hide',regen:6,save:{dex:1,con:5},tier:2},
+  troll:{name:'Troll',glyph:'🧌',col:'#8e44ad',hp:'7d10+28',ac:14,atk:7,dmg:'2d6+3',xp:420,gold:[15,55],loot:'Troll Hide',regen:5,burnStops:true,save:{dex:1,con:5},tier:2},
   mindflayer:{name:'Deep Horror',glyph:'🦑',col:'#9b59b6',hp:'10d8+10',ac:15,atk:7,dmg:'2d8+3',xp:520,gold:[40,90],stun:true,save:{dex:3,con:2,int:6},tier:3},
   vampire:{name:'Vampire',glyph:'🧛',col:'#c0392b',hp:'12d8+24',ac:16,atk:8,dmg:'2d6+4',xp:680,gold:[60,120],lifeSteal:true,loot:'Cloak of Bats',save:{dex:5,con:4},undead:true,boss:true,tier:3},
   dragon:{name:'Young Red Dragon',glyph:'🐉',col:'#e67e22',hp:'17d10+85',ac:18,atk:10,dmg:'2d10+6',xp:1800,gold:[200,400],breath:'8d6',breathType:'fire',resist:'fire',vuln:'frost',loot:'Dragon Scale Mail',save:{dex:4,con:6},boss:true,tier:4},
@@ -365,7 +366,7 @@ const MONSTERS={
   greendragon:{name:'Green Dragon',glyph:'🐉',col:'#27ae60',hp:'13d10+52',ac:18,atk:9,dmg:'2d10+5',xp:1600,gold:[170,340],breath:'7d6',breathType:'poison',resist:'poison',vuln:'radiant',loot:'Dragon Scale Mail',save:{dex:4,con:5},boss:true,tier:4},
   whitedragon:{name:'White Dragon',glyph:'🐉',col:'#aed6f1',hp:'12d10+48',ac:17,atk:9,dmg:'2d8+5',xp:1400,gold:[150,300],breath:'7d6',breathType:'frost',resist:'frost',vuln:'fire',loot:'Dragon Scale Mail',save:{dex:3,con:5},boss:true,tier:4},
   blackdragon:{name:'Black Dragon',glyph:'🐉',col:'#5d6d7e',hp:'13d10+52',ac:18,atk:9,dmg:'2d10+5',xp:1550,gold:[160,320],breath:'7d6',breathType:'acid',resist:'acid',vuln:'lightning',loot:'Dragon Scale Mail',save:{dex:4,con:5},boss:true,tier:4},
-  golddragon:{name:'Gold Dragon',glyph:'🐉',col:'#f1c40f',hp:'18d10+72',ac:19,atk:12,dmg:'2d12+7',xp:2600,gold:[300,500],breath:'10d6',breathType:'radiant',resist:'radiant',vuln:'poison',regen:5,loot:'Dragon Scale Mail',save:{dex:5,con:7},boss:true,tier:5},
+  golddragon:{name:'Gold Dragon',glyph:'🐉',col:'#f1c40f',hp:'16d10+60',ac:19,atk:11,dmg:'2d12+7',xp:2600,gold:[300,500],breath:'8d6',breathType:'radiant',resist:'radiant',vuln:'poison',regen:3,loot:'Dragon Scale Mail',save:{dex:5,con:7},boss:true,tier:5},
   lich:{name:"Vol'tharix the Dread Lich",glyph:'☠️',col:'#9b59b6',hp:'18d8+72',ac:18,atk:9,dmg:'3d8+5',xp:5000,gold:[500,500],boss:true,finalBoss:true,lifeSteal:true,save:{dex:5,con:6,int:9},cast:true,tier:5},
 };
 
@@ -504,28 +505,30 @@ function smithLevel(name){const m=name.match(/ \+(\d+)$/);return m?+m[1]:0;}
 
 // Spells. dmg dice, range, save ability/effect
 const SPELLS={
-  'Fire Bolt':{cost:0,range:7,vfx:'fire',col:'#e67e22',desc:'Ranged spell attack, 2d10 fire.',
-    cast:(c,e)=>spellAttack(c,e,'2d10','fire')},
-  'Sacred Flame':{cost:0,range:6,vfx:'holy',col:'#f0d472',desc:'DEX save or 2d8 radiant.',
-    cast:(c,e)=>saveSpell(c,e,'dex','2d8','radiant')},
-  'Magic Missile':{cost:1,range:8,vfx:'arcane',col:'#a569bd',desc:'Three darts, 1d4+1 force each, auto-hit.',
-    cast:(c,e)=>{let d=0;for(let i=0;i<3;i++)d+=roll('1d4')+1;return dealSpell(c,e,d,'force','Magic Missile strikes');}},
-  'Guiding Bolt':{cost:1,range:7,vfx:'holy',col:'#f0d472',desc:'Ranged attack, 4d6 radiant; next hit on it has advantage.',
-    cast:(c,e)=>{let r=spellAttack(c,e,'4d6','radiant');if(r&&e.hp>0)e.guided=true;return r;}},
+  'Fire Bolt':{cost:0,range:7,vfx:'fire',col:'#e67e22',desc:'Ranged spell attack, 2d10 fire. Grows at levels 5, 11 and 17.',
+    cast:(c,e)=>spellAttack(c,e,cantrip('2d10'),'fire')},
+  'Sacred Flame':{cost:0,range:6,vfx:'holy',col:'#f0d472',desc:'DEX save or 2d8 radiant. Grows at levels 5, 11 and 17.',
+    cast:(c,e)=>saveSpell(c,e,'dex',cantrip('2d8'),'radiant')},
+  'Toll the Dead':{cost:0,range:6,vfx:'arcane',col:'#8fbf9a',desc:'CON save or 1d12 necrotic, for foes that shrug off holy light. Grows at levels 5, 11 and 17.',
+    cast:(c,e)=>saveSpell(c,e,'con',cantrip('1d12'),'necrotic')},
+  'Magic Missile':{cost:1,range:8,vfx:'arcane',col:'#a569bd',desc:'Three darts, 1d4+1 force each, never miss. One more dart every 3 levels.',
+    cast:(c,e)=>{let d=spellPower();for(let i=0;i<3+Math.floor(G.level/3);i++)d+=roll('1d4')+1;return dealSpell(c,e,d,'force','Magic Missile strikes');}},
+  'Guiding Bolt':{cost:1,range:7,vfx:'holy',col:'#f0d472',desc:'Ranged attack, 4d6 radiant and growing; next hit on it has advantage.',
+    cast:(c,e)=>{let r=spellAttack(c,e,grow('4d6',3),'radiant');if(r&&e.hp>0)e.guided=true;return r;}},
   'Hunter\'s Mark':{cost:1,range:8,vfx:'arcane',col:'#27ae60',desc:'Mark a foe; +1d6 damage to it from all your attacks.',
     cast:(c,e)=>{ENEMIES.forEach(x=>x.marked=false);e.marked=true;msg(`${c.name} marks the ${e.name} for death!`,'magic');spawnText(e.x,e.y,'MARKED','#27ae60');return true;}},
   'Shield Spell':{cost:1,range:0,vfx:'arcane',col:'#5dade2',desc:'+5 AC until your next turn.',self:true,
     cast:(c)=>{c.shieldAC=5;c.shieldTurns=2;msg(`${c.name} conjures an arcane shield (+5 AC)!`,'magic');return true;}},
   'Bless':{cost:1,range:0,vfx:'holy',col:'#f0d472',desc:'+1d4 to your attacks & saves for 10 turns.',self:true,
     cast:(c)=>{c.blessTurns=10;msg(`${c.name} is blessed (+1d4 attacks/saves)!`,'magic');return true;}},
-  'Cure Wounds':{cost:1,range:0,vfx:'heal',col:'#2ecc71',desc:'Heal 1d8 + casting mod.',self:true,
-    cast:(c)=>{let h=roll('1d8')+mod(c.stats[c.sAbil]);heal(c,h);msg(`Cure Wounds restores ${h} HP!`,'heal');return true;}},
-  'Healing Word':{cost:1,range:0,vfx:'heal',col:'#2ecc71',desc:'Heal 1d4 + casting mod (bonus action).',self:true,bonus:true,
-    cast:(c)=>{let h=roll('1d4')+mod(c.stats[c.sAbil]);heal(c,h);msg(`Healing Word restores ${h} HP!`,'heal');return true;}},
+  'Cure Wounds':{cost:1,range:0,vfx:'heal',col:'#2ecc71',desc:'Heal 1d8 + casting mod, plus 1d8 every 2 levels.',self:true,
+    cast:(c)=>{let h=roll(grow('1d8',2))+mod(c.stats[c.sAbil]);heal(c,h);msg(`Cure Wounds restores ${h} HP!`,'heal');return true;}},
+  'Healing Word':{cost:1,range:0,vfx:'heal',col:'#2ecc71',desc:'Heal 1d4 + casting mod, plus 1d4 every 2 levels.',self:true,bonus:true,
+    cast:(c)=>{let h=roll(grow('1d4',2))+mod(c.stats[c.sAbil]);heal(c,h);msg(`Healing Word restores ${h} HP!`,'heal');return true;}},
   'Sleep':{cost:1,range:7,vfx:'arcane',col:'#a569bd',desc:'5d8 HP of creatures fall asleep (lowest first).',
     cast:(c,e)=>{let pool=roll('5d8');if(e.hp<=pool&&!e.undead){e.asleep=true;e.sleepTurns=4;msg(`${e.name} falls into magical slumber!`,'magic');spawnText(e.x,e.y,'💤','#a569bd');}else msg(`${e.name} resists the Sleep!`,'magic');return true;}},
-  'Fireball':{cost:3,range:8,vfx:'fire',col:'#e67e22',aoe:2,desc:'8d6 fire in a blast (DEX save halves).',
-    cast:(c,e)=>{let dmg=roll('8d6');let hit=ENEMIES.filter(x=>x.hp>0&&dist(x,e)<=2);hit.forEach(t=>{let d=dmg;if(rollSave(t,'dex',spellDC(c)))d=Math.floor(d/2);damageEnemy(t,d,'fire');});spawnExplosion(e.x,e.y,2,'#e67e22');msg(`Fireball erupts for ${dmg}! (${hit.length} caught)`,'magic');return true;}},
+  'Fireball':{cost:3,range:8,vfx:'fire',col:'#e67e22',aoe:2,desc:'8d6 fire in a blast, growing with your level (DEX save halves).',
+    cast:(c,e)=>{let dmg=roll(grow('7d6',4))+spellPower();let hit=ENEMIES.filter(x=>x.hp>0&&dist(x,e)<=2);hit.forEach(t=>{let d=dmg;if(rollSave(t,'dex',spellDC(c)))d=Math.floor(d/2);damageEnemy(t,d,'fire');});spawnExplosion(e.x,e.y,2,'#e67e22');msg(`Fireball erupts for ${dmg}! (${hit.length} caught)`,'magic');return true;}},
   'Frost Bolt':{cost:0,range:7,vfx:'frost',col:'#aed6f1',desc:'Ranged spell attack, 3d8 cold.',
     cast:(c,e)=>spellAttack(c,e,'3d8','frost')},
   'Lightning Bolt':{cost:0,range:7,vfx:'lightning',col:'#5dade2',desc:'Ranged spell attack, 3d8 lightning.',
@@ -542,7 +545,7 @@ const SPELLS={
 const MW=58,MH=42,TS=52;
 const T={WALL:0,FLOOR:1,STAIR:2,DOOR:3};
 // shared elemental colors for damage text, particles, projectiles & breath
-const ELEM_COL={fire:'#e67e22',radiant:'#f0d472',force:'#a569bd',frost:'#aed6f1',lightning:'#5dade2',acid:'#7d8b00',poison:'#27ae60',physical:'#ff9b8d'};
+const ELEM_COL={fire:'#e67e22',radiant:'#f0d472',force:'#a569bd',frost:'#aed6f1',lightning:'#5dade2',acid:'#7d8b00',poison:'#27ae60',physical:'#ff9b8d',necrotic:'#8fbf9a'};
 // gear slots shown on the character sheet
 const GEAR_SLOTS=['weapon','shield','armor','helm','cloak','boots','ring','amulet'];
 const SLOT_ICONS={weapon:'⚔️',shield:'🛡️',armor:'🦺',helm:'🪖',cloak:'🧣',boots:'🥾',ring:'💍',amulet:'📿'};
@@ -781,17 +784,20 @@ function checkTraps(){
     }
   });
 }
+// a made save halves the blow; Evasion halves a failed one and shrugs off the rest
+function saveForHalf(d,saved){return hasFeat('evasion')?(saved?0:Math.floor(d/2)):saved?Math.floor(d/2):d;}
 function triggerTrap(t){
   const def=TRAP_TYPES[t.type];
   t.revealed=true;t.disarmed=true; // single-use
   let d=roll(def.dmg);
-  if(rollSavePlayer('dex',12+Math.floor(G.floor/2))){d=Math.floor(d/2);msg(`${def.msg} — you twist aside! ${d} damage.`,'warn');}
+  const twist=rollSavePlayer('dex',12+Math.floor(G.floor/2));d=saveForHalf(d,twist);
+  if(twist){msg(`${def.msg} — you twist aside! ${d} damage.`,'warn');}
   else msg(`${def.msg} — ${d} damage!`,'warn');
   if(def.dtype==='fire'&&G.fireResist)d=Math.floor(d/2);
   sfx('hit');shake=Math.max(shake,7);
   spawnExplosion(t.x,t.y,1,def.col);
   LAST_HIT=`a ${t.type} trap`;
-  damagePlayer(d);
+  if(d>0)damagePlayer(d);
   if(def.poison&&G.race.id!=='dwarf'&&G.hp>0){G.poisonT=3;addCond('Poisoned','#27ae60');msg('Poison seeps into your veins!','warn');}
   if(def.chill&&G.hp>0){G.stunnedT=1;msg('The cold locks your joints — you lose a turn!','warn');addCond('Stunned','#aed6f1');}
 }
@@ -898,6 +904,14 @@ function checkDragonFright(){
 // ═══════════════════════════════════════════════════════════════
 //  DICE ANIMATION OVERLAY
 // ═══════════════════════════════════════════════════════════════
+// ordinary blows roll beside the fighters and keep the fight moving; the big dice are for big moments
+function attackDice(rolls,text,cls,cb){
+  if(OPTS.fullDice){showDice(rolls,text,cls,cb);return;}
+  const d=rolls[0];sfx('dice');
+  FLOATERS.push({die:d.val,cls,x:G.x*TS+TS/2,y:G.y*TS-TS*.62,vy:-.35,vx:0,life:.95,size:30,col:'#fff'});
+  msg(text,'roll');
+  setTimeout(cb,cls==='crit'?300:120);
+}
 function showDice(rolls,resultText,cls,cb){
   const box=document.getElementById('dice-box');
   const ov=document.getElementById('dice-overlay');
@@ -967,24 +981,27 @@ function playerMeleeAttack(e,extra){
   // halfling lucky
   if(d20===1&&G.race.id==='halfling'){d20=rnd(20);}
   let adv=false;
-  if(G.raging&&G.cls.id==='barbarian'&&G.reckless)adv=true;
+  if(G.reckless||e.guided){adv=true;e.guided=false;}
   if(adv){const d2=rnd(20);d20=Math.max(d20,d2);}
-  const crit=d20===20, fail=d20===1;
+  const crit=d20>=critOn(), fail=d20===1;
   const total=d20+atkBonus;
   const hit=crit||(!fail&&total>=e.ac);
 
-  showDice([{sides:20,val:d20,label:w.abil.toUpperCase(),crit,fail}],
-    crit?`NAT 20 — CRITICAL HIT!`:fail?`NAT 1 — Miss!`:`${d20} + ${atkBonus} = ${total} vs AC ${e.ac} — ${hit?'HIT':'Miss'}`,
+  attackDice([{sides:20,val:d20,label:w.abil.toUpperCase(),crit,fail}],
+    crit?`Natural ${d20}: critical hit!`:fail?`NAT 1 — Miss!`:`${d20} + ${atkBonus} = ${total} vs AC ${e.ac} — ${hit?'HIT':'Miss'}`,
     crit?'crit':fail?'fail':'',()=>{
+    if(e.dead){endPlayerTurn();return;}
     G.swing={t:0,dx:Math.sign(e.x-G.x)||1,dy:Math.sign(e.y-G.y)};
     if(!hit){sfx('miss');msg(`${G.name} swings at the ${e.name} and misses.`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);finishPlayerAttack(e,extra);return;}
     resolvePlayerDamage(e,crit,w,extra);
   });
 }
 
+const critOn=()=>hasFeat('improved_critical')?19:20;
 function resolvePlayerDamage(e,crit,w,extra){
   let dmg=roll(w.dmg);
   if(crit)dmg+=roll(w.dmg); // crit = roll dice twice
+  if(crit&&hasFeat('brutal_critical'))dmg+=roll('2d'+w.dmg.split('d')[1]);
   if(crit&&G.race.id==='halforc')dmg+=rnd(parseInt(w.dmg.split('d')[1])); // savage crit extra die
   dmg+=mod(G.stats[w.abil]);
   if(w.bonus){dmg+=roll(w.bonus);} // flametongue etc
@@ -994,6 +1011,8 @@ function resolvePlayerDamage(e,crit,w,extra){
   if(G.blessTurns>0&&false){} // bless is to-hit
   // hunter's mark
   if(e.marked)dmg+=roll('1d6');
+  if(hasFeat('colossus_slayer')&&e.hp<e.maxHp)dmg+=roll('1d8');
+  if(hasFeat('improved_smite'))dmg+=roll('1d8');
   if(G.featBrute)dmg+=2;
   // sneak attack: scales with rogue level, doubled vs sleeping foes
   if(hasFeat('sneak_attack')){
@@ -1035,6 +1054,7 @@ function damageEnemy(e,dmg,type){
   if(e.resist&&e.resist===type){dmg=Math.floor(dmg/2);spawnText(e.x,e.y-0.6,'RESIST','#9b8870',12);}
   else if(e.vuln&&e.vuln===type){dmg=Math.ceil(dmg*1.5);spawnText(e.x,e.y-0.6,'WEAK!','#ffd34d',15);}
   if(type==='fire'&&e.fireResist)dmg=Math.floor(dmg/2);
+  if(e.burnStops&&(type==='fire'||type==='acid'))e.scorched=true;
   e.hp-=dmg;
   e.flash=1;e.hitShake=6;
   const tc=ELEM_COL[type]||'#ff9b8d';
@@ -1086,18 +1106,22 @@ function killEnemy(e){
 // ═══════════════════════════════════════════════════════════════
 //  SPELLS
 // ═══════════════════════════════════════════════════════════════
+// cantrips gain a die at levels 5, 11 and 17; bigger spells grow steadily
+const grow=(dice,every)=>{const [n,d]=dice.split('d').map(Number);return (n+Math.floor(G.level/every))+'d'+d;};
+const cantrip=dice=>{const [n,d]=dice.split('d').map(Number);return (n+(G.level>=5)+(G.level>=11)+(G.level>=17))+'d'+d;};
+const spellPower=()=>(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
 function spellAttack(c,e,dmgDice,type){
   let atk=mod(c.stats[c.sAbil])+profBonus(c.level);
   let d20=rnd(20);if(e.guided){const d2=rnd(20);d20=Math.max(d20,d2);e.guided=false;}
   const crit=d20===20,total=d20+atk;
   if(!crit&&(d20===1||total<e.ac)){msg(`${c.name}'s spell misses the ${e.name}.`,'magic');spawnText(e.x,e.y,'miss','#9b8870',14);return true;}
-  let d=roll(dmgDice);if(crit)d+=roll(dmgDice);
+  let d=roll(dmgDice)+spellPower();if(crit)d+=roll(dmgDice);
   if(e.marked)d+=roll('1d6');
   msg(`${c.name}'s spell ${crit?'CRITS':'hits'} the ${e.name} for ${d} ${type}!`,crit?'crit':'magic');
   damageEnemy(e,d,type);return true;
 }
 function saveSpell(c,e,abil,dmgDice,type){
-  let d=roll(dmgDice);
+  let d=roll(dmgDice)+spellPower();
   if(rollSave(e,abil,spellDC(c))){d=0;msg(`${e.name} dodges the ${type} flame!`,'magic');spawnText(e.x,e.y,'save','#9b8870',14);}
   else{msg(`${type[0].toUpperCase()+type.slice(1)} engulfs the ${e.name} for ${d}!`,'magic');damageEnemy(e,d,type);}
   return true;
@@ -1111,15 +1135,18 @@ function dealSpell(c,e,d,type,label){
 //  ENEMY AI
 // ═══════════════════════════════════════════════════════════════
 function enemiesAct(){
-  if(DLG){setTimeout(enemiesAct,300);return;} // the dungeon waits for drama
+  if(gameOver)return;
+  if(DLG||overlayOpen()){setTimeout(enemiesAct,150);return;} // the dungeon waits for drama, and for level-up choices
   petAct(); // your companion strikes first
   let i=0;
   function step(){
+    if(!gameOver&&(DLG||overlayOpen())){setTimeout(step,150);return;}
     if(i>=ENEMIES.length||gameOver){busy=false;startPlayerTurn();return;}
     const e=ENEMIES[i++];
     if(e.dead||e.hp<=0){step();return;}
     // regen
-    if(e.regen&&e.hp<e.maxHp){e.hp=Math.min(e.maxHp,e.hp+e.regen);spawnText(e.x,e.y,`+${e.regen}`,'#2ecc71',13);}
+    if(e.scorched){e.scorched=false;if(e.regen)spawnText(e.x,e.y,'cannot heal','#e67e22',13);}
+    else if(e.regen&&e.hp<e.maxHp){e.hp=Math.min(e.maxHp,e.hp+e.regen);spawnText(e.x,e.y,`+${e.regen}`,'#2ecc71',13);}
     // status
     if(e.asleep){e.sleepTurns--;if(e.sleepTurns<=0)e.asleep=false;step();return;}
     if(e.stunnedT>0){e.stunnedT--;step();return;}
@@ -1148,14 +1175,16 @@ function enemiesAct(){
       step();return;
     }
     // breath weapon (dragon) sometimes
-    if(e.breath&&mdist(e,G)<=4&&RAND()<.4){
+    if(e.breathWait>0)e.breathWait--;
+    else if(e.breath&&mdist(e,G)<=4&&RAND()<.45){
+      e.breathWait=2; // it must draw breath again
       const bt=e.breathType||'fire';
-      let d=roll(e.breath);if(rollSavePlayer('dex',8+mod(e.save.con||3)+2))d=Math.floor(d/2);
+      let d=saveForHalf(roll(e.breath),rollSavePlayer('dex',9+(e.save.con||3)));
       if(bt==='fire'&&G.fireResist)d=Math.floor(d/2);
       const bcol=ELEM_COL[bt]||'#e67e22';
       msg(`The ${e.name} breathes ${bt} for ${d}!`,'warn');spawnExplosion(G.x,G.y,2,bcol);
       LAST_HIT=`the ${e.name}'s ${bt} breath`;
-      damagePlayer(d);setTimeout(step,260);return;
+      if(d>0)damagePlayer(d);else spawnText(G.x,G.y,'evaded','#5dade2',16);setTimeout(step,260);return;
     }
     const d=dist(e,G);
     // a standing wolf in reach draws some attacks away from you
@@ -1245,14 +1274,14 @@ function lichSummon(e,n){
     if(!s)break;
     spawnMonster(pool[rnd(pool.length)-1],s[0],s[1]);
     const m=ENEMIES[ENEMIES.length-1];
-    m.summoned=true;m.justSummoned=true;
+    m.summoned=true;m.justSummoned=true;m.xp=0;m.gold=[0,0]; // no farming the lich's servants
     spawnParticle(s[0],s[1],'#a569bd',14,1.8);
   }
 }
 function lichBlink(e){
   for(let t=0;t<40;t++){
     const nx=e.x+rnd(9)-5,ny=e.y+rnd(9)-5;
-    if(passable(nx,ny)&&!enemyAt(nx,ny)&&!(nx===G.x&&ny===G.y)&&dist({x:nx,y:ny},G)>=3){
+    if(passable(nx,ny)&&los(e.x,e.y,nx,ny)&&!enemyAt(nx,ny)&&!(nx===G.x&&ny===G.y)&&dist({x:nx,y:ny},G)>=3){ // line of sight: never into a sealed vault
       spawnParticle(e.x,e.y,'#a569bd',12,1.6);
       e.x=nx;e.y=ny;e.rx=nx;e.ry=ny; // blink = instant, no glide
       spawnParticle(nx,ny,'#a569bd',12,1.6);
@@ -1287,7 +1316,7 @@ function enemyChase(e){
   }
 }
 function enemyAttack(e,cb){
-  let atk=rnd(20)+e.atk;
+  let atk=(G.reckless?Math.max(rnd(20),rnd(20)):rnd(20))+e.atk;
   const ac=playerAC();
   // dodge chances
   const crit=atk-e.atk===20;
@@ -1300,6 +1329,7 @@ function enemyAttack(e,cb){
   dmg+=e.bonusDmg||0; // New Game+ ferocity
   // barbarian rage resistance
   if(G.raging)dmg=Math.floor(dmg/2);
+  if(hasFeat('uncanny_dodge')&&!G.dodgedHit){G.dodgedHit=true;dmg=Math.floor(dmg/2);}
   dmg=Math.max(1,dmg);
   lungeEnemy(e);
   msg(`The ${e.name} ${crit?'CRITS ':'hits '}${G.name} for ${dmg}!`,crit?'crit':'hit');
@@ -1357,7 +1387,10 @@ function heal(c,amt){
 //  TURN FLOW
 // ═══════════════════════════════════════════════════════════════
 function startPlayerTurn(){
+  TURN_PENDING=false;
   if(gameOver)return;
+  G.dodgedHit=false;
+  if(G.raging&&--G.rageTurns<=0){G.raging=false;msg(`${G.name}'s rage burns out.`,'sys');}
   // tick player statuses
   if(G.shieldTurns>0){G.shieldTurns--;if(G.shieldTurns<=0)G.shieldAC=0;}
   if(G.blessTurns>0)G.blessTurns--;
@@ -1371,7 +1404,6 @@ function startPlayerTurn(){
     }
     if(G.poisonT<=0)removeCond('Poisoned');
   }
-  if(G.stunnedT>0){/* handled: skip */}
   if(G.regenItem&&G.hp<G.maxHp){G.hp=Math.min(G.maxHp,G.hp+G.regenItem);spawnText(G.x,G.y,'+'+G.regenItem,'#2ecc71',12);}
   if(hasFeat('divine_smite'))G.smiteArmed=true;
   G.actedBonus=false;
@@ -1379,11 +1411,19 @@ function startPlayerTurn(){
   updateSidebar();
   if(G.hp<=0)return;
   saveGame(); // checkpoint once per full round
+  if(G.stunnedT>0){ // the lost turn passes by itself
+    G.stunnedT--;msg(`${G.name} is stunned and loses a turn!`,'warn');spawnText(G.x,G.y-0.4,'stunned','#aed6f1',15);
+    removeCondIf('Stunned',G.stunnedT<=0);endPlayerTurn();
+  }
 }
+// One action, one answer: input stays locked from here until startPlayerTurn.
+let TURN_PENDING=false,QUEUED=null;
+const overlayOpen=()=>document.getElementById('generic-overlay').classList.contains('open');
+const foesInSight=()=>ENEMIES.some(e=>!e.dead&&VIS[e.y]&&VIS[e.y][e.x]);
 function endPlayerTurn(){
-  updateSidebar();
-  if(G.stunnedT>0){G.stunnedT--;msg(`${G.name} is stunned and cannot act!`,'warn');removeCondIf('Stunned',G.stunnedT<=0);}
-  setTimeout(()=>enemiesAct(),120);
+  if(TURN_PENDING)return;
+  TURN_PENDING=true;busy=true;updateSidebar();
+  setTimeout(enemiesAct,foesInSight()?90:25); // brisk when nobody is around
 }
 function waitTurn(){
   if(busy||gameOver)return;
@@ -1431,11 +1471,10 @@ function tryShove(dx,dy){
 }
 function tryMove(dx,dy){
   if(busy||gameOver||DLG)return;
-  if(G.stunnedT>0){G.stunnedT--;msg(`${G.name} is stunned!`,'warn');if(G.stunnedT<=0)removeCond('Stunned');endPlayerTurn();return;}
   const nx=G.x+dx,ny=G.y+dy;
   const e=enemyAt(nx,ny);
   if(e){busy=true;
-    let extra=(hasFeat('extra_attack')?1:0)+(G.surgeReady?1:0);G.surgeReady=false;
+    let extra=(hasFeat('extra_attack')?1:0)+(G.surgeReady?1:0);if(G.surgeReady){G.surgeReady=false;removeCond('Surge');}
     playerMeleeAttack(e,extra);return;}
   const dprop=decorAt(nx,ny);
   if(dprop&&dprop.interact){interactDecor(dprop);return;}
@@ -1540,20 +1579,35 @@ function handleClick(mx,my){
   pendingPath={tx:wx,ty:wy};
   stepPath();
 }
+// one arrow already in flight lands (or doesn't)
+function arrowHit(e){
+  const w=G.weapon;
+  let atk=mod(G.stats[w.abil])+profBonus(G.level)+(G.weaponAtk||0)+setBonuses().atk;
+  if(G.blessTurns>0)atk+=roll('1d4');
+  let d20=rnd(20);if(d20===1&&G.race.id==='halfling')d20=rnd(20);
+  if(e.guided){d20=Math.max(d20,rnd(20));e.guided=false;}
+  const crit=d20>=critOn(),total=d20+atk;
+  if(!crit&&(d20===1||total<e.ac)){msg(`${G.name}'s arrow misses the ${e.name} (${total} vs AC ${e.ac}).`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);return;}
+  let dmg=roll(w.dmg);if(crit)dmg+=roll(w.dmg);dmg+=mod(G.stats[w.abil]);
+  if(crit&&hasFeat('brutal_critical'))dmg+=roll('2d'+w.dmg.split('d')[1]);
+  if(w.bonus)dmg+=roll(w.bonus);
+  if(G.giantTurns>0)dmg+=4;
+  if(e.marked)dmg+=roll('1d6');
+  if(hasFeat('colossus_slayer')&&e.hp<e.maxHp)dmg+=roll('1d8');
+  if(G.featBrute)dmg+=2;
+  if(crit){hitStop=5;critFlash=0.3;}
+  sfx(crit?'crit':'hit');e.asleep=false;
+  msg(`${G.name}'s arrow ${crit?'CRITS ':'strikes '}the ${e.name} for ${dmg}!`,crit?'crit':'hit');
+  damageEnemy(e,dmg,'physical');
+}
 function rangedAttack(e){
-  // fire arrow with animation along line
-  fireProjectile(G,e,'#d7d0c0',()=>{
-    const w=G.weapon;
-    let atk=mod(G.stats[w.abil])+profBonus(G.level)+(G.weaponAtk||0)+setBonuses().atk;
-    let d20=rnd(20);const crit=d20===20,total=d20+atk;
-    if(!crit&&(d20===1||total<e.ac)){msg(`${G.name}'s arrow misses the ${e.name}.`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);endPlayerTurn();return;}
-    let dmg=roll(w.dmg);if(crit)dmg+=roll(w.dmg);dmg+=mod(G.stats[w.abil]);
-    if(e.marked)dmg+=roll('1d6');
-    if(G.featBrute)dmg+=2;
-    msg(`${G.name}'s arrow ${crit?'CRITS ':'strikes '}the ${e.name} for ${dmg}!`,crit?'crit':'hit');
-    damageEnemy(e,dmg,'physical');
-    endPlayerTurn();
+  let shots=1+(hasFeat('extra_attack')?1:0)+(G.surgeReady?1:0);
+  if(G.surgeReady){G.surgeReady=false;removeCond('Surge');}
+  const loose=()=>fireProjectile(G,e,'#d7d0c0',()=>{
+    if(!e.dead)arrowHit(e);
+    if(--shots>0&&!e.dead&&!gameOver)loose();else endPlayerTurn();
   });
+  loose();
 }
 function stepPath(){
   if(!pendingPath||busy)return;
@@ -1595,7 +1649,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 //  FLOOR / LEVEL
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
-  G.floor=floor;
+  G.floor=floor;G.rests=2;TURN_PENDING=false;QUEUED=null;
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
   EXPLORED=Array.from({length:MH},()=>Array(MW).fill(false));
@@ -1799,12 +1853,16 @@ function spawnMonster(id,x,y){
   const def=MONSTERS[id];
   let hp=roll(def.hp);
   if(G.diff==='hard')hp=Math.floor(hp*1.2);
+  // the deeper you go, the hardier they breed
+  const deep=Math.max(0,G.floor-2);
+  hp=Math.floor(hp*(1+0.1*deep));
   const ng=G.ng||0;
   if(ng)hp=Math.floor(hp*(1+0.45*ng)); // New Game+ scaling
   ENEMIES.push({...def,id,x,y,rx:x,ry:y,hp,maxHp:hp,flash:0,hitShake:0,gold:def.gold});
+  if(deep){const m=ENEMIES[ENEMIES.length-1];m.atk+=Math.floor(deep/2.5);m.bonusDmg=deep;}
   if(ng){
     const m=ENEMIES[ENEMIES.length-1];
-    m.atk+=ng;m.bonusDmg=2*ng;
+    m.atk+=ng;m.bonusDmg=(m.bonusDmg||0)+2*ng;
     m.xp=Math.floor(m.xp*(1+0.3*ng));
   }
 }
@@ -2144,6 +2202,7 @@ function nextFloor(){
   const next=G.floor+1;
   showShop(()=>{flashBanner('Descending…','#c9a227');setTimeout(()=>loadFloor(next),350);});
 }
+const restCost=()=>20+10*G.floor,smithCost=lvl=>(lvl+1)*(50+10*G.floor);
 function showShop(cb){
   if(!G.metMerchant){
     G.metMerchant=true;
@@ -2156,13 +2215,15 @@ function showShop(cb){
   sfx('shop');
   // the merchant always carries a Vial of Revive plus 6 rotating wares (no vials in Hardcore)
   const stock=[...(G.diff==='hard'?[]:[{name:'Vial of Revive',price:90}]),...shuffle(SHOP_STOCK.map(s=>({...s}))).slice(0,6).sort((a,b)=>a.price-b.price)];
+  // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
+  if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.style.borderColor='#c9a227';
   function render(){
     let html=`<h2>🪙 The Wandering Merchant</h2><div class="psub">"Wares for the brave, traveler. Your purse: <b style="color:#f0d472">${G.gold} gold</b>"</div><div class="choice-list">`;
-    const restAfford=G.gold>=30;
+    const restAfford=G.gold>=restCost();
     html+=`<div class="choice ${restAfford?'':'disabled'}" data-buy="__rest" style="border-color:#2980b9;${restAfford?'':'opacity:.45;pointer-events:none'}">
-      <h4 style="color:#9fd6f5">🏕 Full Rest <span style="margin-left:auto;color:#f0d472">30g</span></h4>
+      <h4 style="color:#9fd6f5">🏕 Full Rest <span style="margin-left:auto;color:#f0d472">${restCost()}g</span></h4>
       <p>Restore all HP, spell slots, and once-per-rest abilities.</p></div>`;
     // blacksmith: reforge equipped gear up to +3
     GEAR_SLOTS.forEach(slot=>{
@@ -2173,7 +2234,7 @@ function showShop(cb){
         html+=`<div class="choice disabled" style="opacity:.45;pointer-events:none"><h4 style="color:#e67e22">⚒ ${cur} <span style="margin-left:auto;font-size:.75rem;color:var(--muted)">fully reforged</span></h4></div>`;
         return;
       }
-      const cost=(lvl+1)*60,afford=G.gold>=cost;
+      const cost=smithCost(lvl),afford=G.gold>=cost;
       html+=`<div class="choice ${afford?'':'disabled'}" data-smith="${slot}" style="border-color:#8a5a2a;${afford?'':'opacity:.45;pointer-events:none'}">
         <h4 style="color:#e6a35c">⚒ Reforge ${cur} → +${lvl+1} <span style="margin-left:auto;color:#f0d472">${cost}g</span></h4>
         <p>The blacksmith hones your ${SLOT_ICONS[slot]} ${slot}: ${slot==='weapon'?'+1 to hit'+(lvl+1>=3?', adds 1d4 bonus damage':''):'improved bonuses'}.</p></div>`;
@@ -2200,8 +2261,8 @@ function showShop(cb){
     p.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
       const key=el.dataset.buy;
       if(key==='__rest'){
-        if(G.gold<30)return;
-        G.gold-=30;G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;resetClassUses();G.conds=[];
+        if(G.gold<restCost())return;
+        G.gold-=restCost();G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;resetClassUses();G.conds=[];
         if(PET){PET.hp=PET.maxHp;PET.downed=false;}
         sfx('heal');msg("You rest at the merchant's camp — fully restored"+(PET?` (${PET.name} too)`:'')+".",'heal');
       }else{
@@ -2224,7 +2285,7 @@ function showShop(cb){
     p.querySelectorAll('[data-smith]').forEach(el=>el.onclick=()=>{
       const slot=el.dataset.smith;
       const cur=slot==='weapon'?G.weapon.name:G.equip[slot];
-      const lvl=smithLevel(cur),cost=(lvl+1)*60;
+      const lvl=smithLevel(cur),cost=smithCost(lvl);
       if(G.gold<cost)return;
       const next=upgradedName(cur);if(!next)return;
       G.gold-=cost;
@@ -2249,7 +2310,7 @@ function checkLevelUp(){
 function nextFeatHint(id){
   const cl=CLASS_BY_ID[id],nl=classLevel(id)+1;
   const f=(cl.feats||[]).find(ft=>FEAT_REQ[ft]===nl);
-  if(f)return ' · unlocks '+(FEAT_NAMES[f]||f);
+  if(f)return ` Unlocks <b>${FEAT_NAMES[f]||f}</b>${FEAT_NOTE[f]?': '+FEAT_NOTE[f]:''}.`;
   return '';
 }
 function openLevelUp(){
@@ -2289,11 +2350,11 @@ function applyClassLevel(id){
   if(isNew&&cl.spells)msg(`Learned: ${cl.spells.join(', ')}.`,'magic');
   const next=()=>{
     if(G.xp>=lvlXP(G.level))setTimeout(openLevelUp,250);
-    else busy=false;
+    else busy=TURN_PENDING; // the monsters may still owe a turn
     updateSidebar();
   };
-  // levels 4 & 8: Ability Score Improvement or a feat (5e style)
-  if(G.level===4||G.level===8)setTimeout(()=>openASI(next),300);
+  // every fourth level: Ability Score Improvement or a feat (5e style)
+  if(G.level%4===0)setTimeout(()=>openASI(next),300);
   else next();
 }
 
@@ -2340,8 +2401,9 @@ function openASI(cb){
     cb();
   });
 }
-function resetClassUses(){G.secondWindUsed=false;G.actionSurgeUsed=false;G.layUsed=false;G.channelUsed=false;G.breathUsed=false;}
-function lvlXP(l){return Math.floor(l*l*55+l*45);}
+function resetClassUses(){G.secondWindUsed=false;G.actionSurgeUsed=false;G.layUsed=false;G.channelUsed=false;G.breathUsed=false;G.volleyUsed=false;G.turnUsed=false;G.ragesUsed=0;}
+// steepens after level 3, so a full run ends in the high teens instead of the thirties
+function lvlXP(l){return Math.floor(l*l*55+l*45+(l>3?15*(l-3)**3:0));}
 function spellSlotsFor(c){
   let casterLevels=0;
   for(const id in c.classLevels){if(CLASS_BY_ID[id].spells)casterLevels+=c.classLevels[id];}
@@ -2398,12 +2460,12 @@ function updateSidebar(){
     html+='<div class="cond-row">';
     G.conds.forEach(c=>html+=`<span class="cond" style="color:${c.col};border-color:${c.col}">${c.name}</span>`);
     if(G.blessTurns>0)html+=`<span class="cond" style="color:#f0d472;border-color:#f0d472">✨ Blessed ${G.blessTurns}</span>`;
-    if(G.raging)html+=`<span class="cond" style="color:#e74c3c;border-color:#e74c3c">🔥 Raging</span>`;
+    if(G.raging)html+=`<span class="cond" style="color:#e74c3c;border-color:#e74c3c">🔥 Raging ${G.rageTurns}</span>`;
     html+='</div>';
   }else{
     let extra='';
     if(G.blessTurns>0)extra+=`<span class="cond" style="color:#f0d472;border-color:#f0d472">✨ Blessed ${G.blessTurns}</span>`;
-    if(G.raging)extra+=`<span class="cond" style="color:#e74c3c;border-color:#e74c3c">🔥 Raging</span>`;
+    if(G.raging)extra+=`<span class="cond" style="color:#e74c3c;border-color:#e74c3c">🔥 Raging ${G.rageTurns}</span>`;
     if(G.giantTurns>0)extra+=`<span class="cond" style="color:#e67e22;border-color:#e67e22">💪 Giant ${G.giantTurns}</span>`;
     if(extra)html+=`<div class="cond-row">${extra}</div>`;
   }
@@ -2454,7 +2516,7 @@ function renderActions(){
   if(abil.length)html+=abBtn('ab-feat','✨','Abilities','btn-red');
   // breath weapon (dragonborn)
   if(G.race.id==='dragonborn')html+=abBtn('ab-breath','🔥','Breath','','border-color:#e67e22;color:#e67e22');
-  html+=abBtn('ab-rest','🏕','Rest','btn-blue');
+  html+=abBtn('ab-rest','🏕',`Rest ${G.rests??2}`,'btn-blue',(G.rests??2)?'':'opacity:.5');
   html+=abBtn('ab-wait','⏳','Wait');
   bar.innerHTML=html;
   const q=id=>document.getElementById(id);
@@ -2475,10 +2537,12 @@ function featUsed(f){
   if(f==='action_surge')return G.actionSurgeUsed;
   if(f==='lay_on_hands')return G.layUsed;
   if(f==='channel_heal')return G.channelUsed;
-  if(f==='rage')return G.raging;
+  if(f==='rage')return G.raging||(G.ragesUsed||0)>=2;
+  if(f==='volley')return G.volleyUsed||!(G.weapon&&G.weapon.ranged);
+  if(f==='turn_undead')return G.turnUsed;
   return false;
 }
-const FEAT_DESC={second_wind:'Recover 1d10 + level HP (once per rest).',action_surge:'Your next strike attacks an extra time (once per rest).',rage:'+damage, halved incoming damage, +5 temp HP.',cunning_dash:'Move an extra step this turn (free action).',lay_on_hands:'Heal a large pool of HP (once per rest).',channel_heal:'Heal 2d8 + WIS and turn nearby undead (once per rest).'};
+const FEAT_DESC={second_wind:'Recover 1d10 + level HP (once per rest).',action_surge:'Your next strike attacks an extra time (once per rest).',rage:'+damage, halved incoming damage, +5 temp HP for 10 turns (twice per rest).',cunning_dash:'Move an extra step this turn (free action).',lay_on_hands:'Heal a large pool of HP (once per rest).',channel_heal:'Heal 2d8 + WIS and turn nearby undead (once per rest).',reckless:'Roll twice to hit in melee and keep the best, but foes do the same to you. Lasts until you turn it off.',volley:'Loose an arrow at every foe in sight and in range (once per rest). Needs a bow.',turn_undead:'Undead within 4 tiles cower for 3 turns (once per rest).'};
 function openAbilities(){
   if(busy||gameOver)return;
   const abil=(G.activeFeats||[]).filter(f=>ACTIVATABLE.includes(f));
@@ -2506,13 +2570,32 @@ function useFeature(feat){
     G.actionSurgeUsed=true;G.surgeReady=true;msg('Action Surge! Your next strike attacks an extra time.','warn');addCond('Surge','#f0d472');updateSidebar();
   }else if(feat==='rage'){
     if(G.raging){msg(`${G.name} is already raging.`,'sys');return;}
-    G.raging=true;G.rageTurns=10;G.tempHP=Math.max(G.tempHP,5);sfx('crit');
+    if((G.ragesUsed||0)>=2)return;
+    G.ragesUsed=(G.ragesUsed||0)+1;G.raging=true;G.rageTurns=10;G.tempHP=Math.max(G.tempHP,5);sfx('crit');
     msg(`${G.name} flies into a RAGE! +damage, halved hits, +5 temp HP.`,'warn');spawnExplosion(G.x,G.y,1,'#e74c3c');updateSidebar();
   }else if(feat==='cunning_dash'){
     G.dashReady=true;msg('Cunning Action: dash! You may move again this turn.','sys');addCond('Dash','#2ecc71');updateSidebar();
   }else if(feat==='lay_on_hands'){
     if(G.layUsed)return;
     let pool=G.level*5,h=Math.min(pool,G.maxHp-G.hp);if(h<=0)h=Math.min(pool,10);heal(G,h);G.layUsed=true;msg(`Lay on Hands restores ${h} HP.`,'heal');endPlayerTurn();
+  }else if(feat==='reckless'){
+    G.reckless=!G.reckless;
+    if(G.reckless){addCond('Reckless','#e67e22');msg(`${G.name} fights recklessly: better aim, but foes hit more easily.`,'warn');}
+    else{removeCond('Reckless');msg(`${G.name} fights with care again.`,'sys');}
+    updateSidebar();
+  }else if(feat==='volley'){
+    if(G.volleyUsed||!G.weapon.ranged)return;
+    const foes=ENEMIES.filter(e=>!e.dead&&VIS[e.y]&&VIS[e.y][e.x]&&dist(e,G)<=(G.weapon.range||8));
+    if(!foes.length){msg('No foes in range for a volley.','sys');return;}
+    G.volleyUsed=true;let left=foes.length;
+    msg(`${G.name} looses a volley at ${foes.length} foe${foes.length>1?'s':''}!`,'magic');
+    foes.forEach(e=>fireProjectile(G,e,'#d7d0c0',()=>{if(!e.dead)arrowHit(e);if(--left===0)endPlayerTurn();}));
+  }else if(feat==='turn_undead'){
+    if(G.turnUsed)return;
+    const dead=ENEMIES.filter(e=>!e.dead&&e.undead&&!e.finalBoss&&dist(e,G)<=4&&VIS[e.y]&&VIS[e.y][e.x]);
+    if(!dead.length){msg('No undead close enough to turn.','sys');return;}
+    G.turnUsed=true;sfx('heal');dead.forEach(e=>{e.asleep=true;e.sleepTurns=3;spawnText(e.x,e.y,'TURNED','#f0d472');});
+    msg(`${G.name} raises a holy symbol. ${dead.length} undead cower!`,'magic');spawnExplosion(G.x,G.y,2,'#f0d472');endPlayerTurn();
   }else if(feat==='channel_heal'){
     if(G.channelUsed)return;
     G.channelUsed=true;let healed=roll('2d8')+mod(G.stats.wis);heal(G,healed);
@@ -2535,13 +2618,14 @@ function breathWeapon(){
 
 function shortRest(){
   if(busy||gameOver)return;
+  if((G.rests??2)<=0){msg('You have rested all you can on this floor. The merchant camps by the stairs.','warn');return;}
   if(ENEMIES.some(e=>!e.dead&&VIS[e.y]&&VIS[e.y][e.x]&&dist(e,G)<=5)){msg('Too dangerous to rest — enemies near!','warn');return;}
-  // spend a hit die
-  let h=roll('1d'+G.hd)+mod(G.stats.con);h=Math.max(1,h);
-  heal(G,h);
-  G.secondWindUsed=false;G.breathUsed=false;
-  if(G.slots<G.maxSlots&&G.cls.feats&&G.cls.feats.includes('arcane_recovery')){G.slots=Math.min(G.maxSlots,G.slots+1);}
-  msg(`${G.name} takes a short rest, recovering ${h} HP.`,'heal');spawnParticle(G.x,G.y,'#2ecc71',14);
+  if(G.hp>=G.maxHp&&G.slots>=G.maxSlots&&!(G.activeFeats||[]).some(f=>f==='rage'?G.ragesUsed:f==='volley'?G.volleyUsed:featUsed(f))){msg('You are already rested.','sys');return;}
+  G.rests=(G.rests??2)-1;
+  let h=Math.max(1,roll('1d'+G.hd)+mod(G.stats.con)+Math.floor(G.maxHp*0.4));
+  resetClassUses();heal(G,h);
+  if(G.maxSlots)G.slots=Math.min(G.maxSlots,G.slots+Math.ceil(G.maxSlots*(hasFeat('arcane_recovery')?0.6:0.4)));
+  msg(`${G.name} rests, recovering ${h} HP${G.maxSlots?' and some spell slots':''}. ${G.rests?'One rest left':'No rests left'} on this floor.`,'heal');spawnParticle(G.x,G.y,'#2ecc71',14);
   endPlayerTurn();
 }
 
@@ -2766,7 +2850,7 @@ function loadGame(){
     SECRETS=data.secrets||[];PET=data.pet||null;DOORS=data.doors||[];
     PARTICLES=[];FLOATERS=[];ANIMS=[];GHOSTS=[];
     THEME=themeFor(G.floor);initMotes();buildWallDeco();initFog();
-    gameOver=false;busy=false;pendingPath=null;
+    gameOver=false;busy=false;TURN_PENDING=false;QUEUED=null;pendingPath=null;
     document.getElementById('s-title').style.display='none';
     document.getElementById('s-create').style.display='none';
     document.getElementById('s-game').style.display='flex';
@@ -2795,12 +2879,14 @@ function openSettings(){
       <label style="display:flex;align-items:center;gap:12px">🔊 <span style="width:64px">Effects</span>
         <input id="opt-sfx" type="range" min="0" max="100" value="${Math.round(OPTS.sfx/0.9*100)}" style="flex:1"><span id="opt-sfx-v" style="width:38px;text-align:right">${Math.round(OPTS.sfx/0.9*100)}%</span></label>
     </div>
+    <label class="opt-low" style="margin-bottom:14px"><input id="opt-dice" type="checkbox" ${OPTS.fullDice?'checked':''}> <span><b>Big dice for every attack</b><br>Slower, but you see each roll. Off, they appear only for skill checks.</span></label>
     <label class="opt-low"><input id="opt-low" type="checkbox" ${OPTS.low?'checked':''}> <span><b>Low effects</b><br>Simpler light and fewer particles, for older phones.</span></label>
     <div class="panel-actions"><button class="btn btn-sm" id="opt-close">Done</button></div>`;
   ov.classList.add('open');
   const mu=document.getElementById('opt-music'),sf=document.getElementById('opt-sfx');
   mu.oninput=()=>{OPTS.music=mu.value/100*0.4;document.getElementById('opt-music-v').textContent=mu.value+'%';optsSave();applyVolumes();};
   sf.oninput=()=>{OPTS.sfx=sf.value/100*0.9;document.getElementById('opt-sfx-v').textContent=sf.value+'%';optsSave();applyVolumes();sfx('click');};
+  document.getElementById('opt-dice').onchange=e=>{OPTS.fullDice=e.target.checked;optsSave();};
   document.getElementById('opt-low').onchange=e=>{OPTS.low=e.target.checked;optsSave();if(canvas)resizeCanvas();};
   document.getElementById('opt-close').onclick=closeGeneric;
 }
@@ -3111,7 +3197,9 @@ function updateSummary(){
     sum.innerHTML='<div class="feat-line" style="color:var(--muted)">Pick a lineage and class to preview your hero — their portrait appears here.</div>';
   }
 }
-const FEAT_NAMES={second_wind:'Second Wind',action_surge:'Action Surge',extra_attack:'Extra Attack',rage:'Rage',reckless:'Reckless Attack',sneak_attack:'Sneak Attack',cunning_dash:'Cunning Action',evasion:'Evasion',hunters_mark:"Hunter's Mark",volley:'Volley',arcane_recovery:'Arcane Recovery',turn_undead:'Turn Undead',channel_heal:'Channel Divinity',divine_smite:'Divine Smite',lay_on_hands:'Lay on Hands',aura:'Aura of Protection'};
+const FEAT_NAMES={second_wind:'Second Wind',action_surge:'Action Surge',extra_attack:'Extra Attack',rage:'Rage',reckless:'Reckless Attack',sneak_attack:'Sneak Attack',cunning_dash:'Cunning Action',evasion:'Evasion',hunters_mark:"Hunter's Mark",volley:'Volley',arcane_recovery:'Arcane Recovery',turn_undead:'Turn Undead',channel_heal:'Channel Divinity',divine_smite:'Divine Smite',lay_on_hands:'Lay on Hands',aura:'Aura of Protection',improved_critical:'Improved Critical',brutal_critical:'Brutal Critical',uncanny_dodge:'Uncanny Dodge',colossus_slayer:'Colossus Slayer',empowered_evocation:'Empowered Evocation',potent_spellcasting:'Potent Spellcasting',improved_smite:'Improved Smite'};
+// shown when a level unlocks something
+const FEAT_NOTE={extra_attack:'attack twice, with blade or bow',evasion:'dodging a trap or dragon breath now avoids it all',volley:'once per rest, shoot every foe in range',reckless:'trade safety for accuracy, at will',aura:'+2 to all saves',improved_critical:'critical hits on 19 and 20',brutal_critical:'two extra weapon dice on critical hits',uncanny_dodge:'halve the first hit you take each round',colossus_slayer:'+1d8 damage to wounded foes',empowered_evocation:'add INT to spell damage',potent_spellcasting:'add WIS to spell damage',improved_smite:'+1d8 radiant on every melee hit',action_surge:'an extra strike, once per rest',cunning_dash:'move again as a free action',divine_smite:'spend a spell slot to burn a foe on hit',channel_heal:'heal and turn undead, once per rest'};
 
 function startGame(){
   if(!sel.gender){alert('Choose male or female!');return;}
@@ -3170,10 +3258,15 @@ document.addEventListener('keydown',e=>{
     if(kk===' '||kk==='enter'){advanceDialogue();}
     e.preventDefault();return;
   }
+  if(overlayOpen()){ // an open panel owns the keyboard; Escape closes it if it can be closed
+    if(e.key==='Escape'||e.key.toLowerCase()==='e'){const c=document.querySelector('#generic-panel [id$="-close"]');if(c)c.click();}
+    return;
+  }
   const k=e.key.toLowerCase();
   if(k!=='x')AUTO=false; // any manual input stops auto-explore
   let handled=true;
-  const mv=e.shiftKey?tryShove:tryMove; // Shift+direction = shove
+  // Shift+direction = shove. A press that lands mid-turn waits for the turn to finish
+  const act=e.shiftKey?tryShove:tryMove,mv=(dx,dy)=>{pendingPath=null;if(busy&&!DLG)QUEUED={act,dx,dy,at:performance.now()};else act(dx,dy);};
   if(k==='w'||k==='arrowup')mv(0,-1);
   else if(k==='s'||k==='arrowdown')mv(0,1);
   else if(k==='a'||k==='arrowleft')mv(-1,0);

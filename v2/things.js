@@ -120,6 +120,7 @@ const I={
   flame:P=>{P.part(curve([[0,-15],[4,-7],[10,-2],[10,8],[4,14],[-5,14],[-10,7],[-9,-1],[-4,-4]]),'#e0601f',{vol:2.6});P.part(curve([[1,-5],[5,2],[5,9],[0,12],[-5,9],[-4,2]]),'#ffcf5a',{vol:1.4,line:0});},
   shield:P=>P.at(0,0,0,.94,()=>drawShield(P,'Tower Shield')),
   die:P=>{P.part(poly([[0,-14],[12,-7],[12,7],[0,14],[-12,7],[-12,-7]]),'#a83a34',{vol:2.6});P.line(poly([[0,-8],[8,6],[-8,6]]),'#f0d9b0',1.2);for(const [a,b] of[[[0,-14],[0,-8]],[[12,-7],[8,6]],[[-12,-7],[-8,6]],[[0,14],[8,6]],[[0,14],[-8,6]],[[12,-7],[0,-8]],[[-12,-7],[0,-8]]])P.line(poly([a,b]),'#f0d9b0',1,.7);},
+  d20:c=>P=>{P.part(poly([[0,-14],[12,-7],[12,7],[0,14],[-12,7],[-12,-7]]),c,{vol:2.6});P.line(poly([[0,-9],[9,7],[-9,7]]),light(c,.6),1,.6);for(const [a,b] of[[[0,-14],[0,-9]],[[12,-7],[9,7]],[[-12,-7],[-9,7]],[[12,-7],[0,-9]],[[-12,-7],[0,-9]]])P.line(poly([a,b]),light(c,.6),.9,.5);},
   trophy:P=>{for(const s of[-1,1])P.line(curve([[s*8,-9],[s*14,-7],[s*11,0],[s*6,2]],false),GOLD,2.4);P.part(curve([[-9,-13],[9,-13],[8,-1],[2.4,5],[-2.4,5],[-8,-1]]),'#dca93a',{vol:2.6});P.part(box(-2,4,4,6,1),GOLD,{vol:.8});P.part(box(-7,9,14,5,1.4),'#6b452b',{vol:1.2});},
   calendar:P=>{P.part(box(-12,-10,24,23,2),'#d8caa6',{vol:2});P.part(box(-12,-11,24,8,2),'#9c2f35',{vol:1.6});for(const x of[-6,6])P.part(box(x-1.4,-14.6,2.8,7,1),IRON,{vol:.7});for(let y=0;y<3;y++)for(let x=0;x<4;x++)P.fill(box(-9+x*5,0+y*4,3,2.6,.5),'#7a6444',.85);},
   gear:P=>{for(let i=0;i<8;i++)P.at(0,0,i*Math.PI/4,1,()=>P.part(box(-2.8,-14.4,5.6,8,1),'#8b9099',{vol:1}));P.part(oval(0,0,9.6),'#9aa0aa',{vol:2.4});P.part(oval(0,0,4),'#201a22',{vol:1});},
@@ -162,7 +163,7 @@ const I={
   mortar:P=>P.part(oval(0,0,9),'#4fae57',{vol:2.4}),
   copy:P=>{P.part(box(-9,-10,16,22,1.4),'#a99467',{vol:1.6});P.part(box(-5,-13,16,22,1.4),'#d8caa6',{vol:1.8});for(let i=0;i<4;i++)P.line(poly([[-2,-8+i*4],[8,-8+i*4]]),'#6b5236',1.1,.8);},
 };
-const ICON_OF={'⚔':I.swords,'💀':I.skull,'☠':I.skull,'📜':I.scroll,'📖':I.book,'📚':I.book,'🪙':I.coin,'💰':I.coin,'🤑':I.greed,'❤':I.heart,'💖':I.revive,'💚':I.leaf,'🩸':I.blood,'🔥':I.flame,'🛡':I.shield,'🎲':I.die,'🏆':I.trophy,'📅':I.calendar,'⚙':I.gear,'🎒':I.pack,'🏕':I.camp,'⏳':I.hourglass,
+const ICON_OF={'💥n':I.d20('#8c2f2c'),'💥d':I.d20('#c08a24'),'💥f':I.d20('#4a4650'),'⚔':I.swords,'💀':I.skull,'☠':I.skull,'📜':I.scroll,'📖':I.book,'📚':I.book,'🪙':I.coin,'💰':I.coin,'🤑':I.greed,'❤':I.heart,'💖':I.revive,'💚':I.leaf,'🩸':I.blood,'🔥':I.flame,'🛡':I.shield,'🎲':I.die,'🏆':I.trophy,'📅':I.calendar,'⚙':I.gear,'🎒':I.pack,'🏕':I.camp,'⏳':I.hourglass,
   '✨':I.spark,'🌟':I.star,'💠':I.gem,'⚡':I.bolt,'💨':I.wind,'☀':I.sun,'💪':I.arm,'🤜':I.fist,'🔁':I.loop,'🎵':I.note,'🔊':I.horn,'🔇':I.mutehorn,'🔒':I.lock,'📊':I.chart,'⚒':I.anvil,'🧪':I.potion,'⚗':I.brew,'🌿':I.leaf,'🪓':I.axe,'🗡':I.dagger,'🏹':I.bow,'🪖':I.helm,'🥾':I.boots,'💍':I.ring,'📿':I.amulet,'🦺':I.mail,'🧣':I.cloak,
   '⛩':I.shrine,'⚱':I.altar,'🛕':I.idol,'🧰':I.chest,'⚰':I.coffin,'🙏':I.pray,'🔻':I.steps,'⬇':I.down,'⬆':I.up,'🗺':I.map,'🚶':I.walk,'🏃':I.walk,'⛓':I.chain,'🎯':I.target,'💤':I.sleep,'😢':I.tear,'😱':I.shock,'🎭':I.mask,'🧎':I.person,'📋':I.copy,'🟢':I.mortar};
 // creature emoji show the creature itself, cropped to its head: [id, x, y, size] in art units
