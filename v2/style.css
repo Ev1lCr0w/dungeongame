@@ -238,3 +238,7 @@ body.mobile.infight .msg:nth-child(n+3){display:none}body.mobile #boss-bar{top:1
 .pin{appearance:none;width:34px;flex-shrink:0;background:var(--surface2);border:1px solid var(--border);border-left:0;cursor:pointer;display:grid;place-items:center}
 .pin::before{content:'';width:11px;height:11px;border:2px solid var(--muted);border-radius:50%}.pin:hover::before{border-color:#ffe3a0}.pin.in::before{background:var(--gold2);border-color:var(--gold2)}
 .slot2.more{flex-direction:column;gap:0}.slot2.more .ml{font-family:var(--label);font-size:.86rem;color:var(--gold2)}.slot2.more .si{font-size:1rem}.slot2.more.open{border-image-source:var(--plate-hot)}
+.deeds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px;margin-top:8px}
+.deed{display:flex;gap:10px;align-items:flex-start;padding:8px 11px;border:1px solid var(--border);background:var(--surface2);text-align:left}
+.deed .de{font-size:1.3rem;opacity:.6}.deed b{color:#cdbfab;font-size:1.05rem}.deed p{color:#a89a8a;font-size:.98rem;line-height:1.25}.deed i{color:var(--gold2);font-style:normal;white-space:nowrap}
+.deed.has{border-color:var(--gold);background:rgba(201,162,39,.1)}.deed.has .de{opacity:1}.deed.has b{color:var(--gold2)}.deed.has p{color:#cdbfab}

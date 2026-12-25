@@ -243,15 +243,34 @@ function refreshView(){
 }
 
 // ── FOES' TURN ──
+// ── PACE ── The rules take foes strictly in turn. On screen their walks overlap, and only the blows wait for one another.
+const TILE_MS=58;let RUSH=1; // RUSH: the larger the crowd, the brisker each of them is
+const lag=e=>Math.max(0,(e.trailEnd||0)-performance.now()); // how far the picture is behind the rules
+function trailTo(e,x,y){ // e has just stepped to x,y: let the eye follow, tile by tile
+  const now=performance.now(),t0=Math.max(now,e.trailEnd||0);if(!e.trail||!e.trail.length)e.trail=[];
+  e.trail.push({x,y,t0,t1:t0+TILE_MS*(.5+RUSH/2)});e.trailEnd=t0+TILE_MS*(.5+RUSH/2);
+}
+function caughtUp(e,then){ // run `then` once the picture has caught up
+  const w=lag(e);if(w<=0){then();return;}setTimeout(()=>{e.trailEnd=0;then();},w);
+}
+function followTrail(e,now){ // called every frame. True while it is still walking on screen
+  if(!e.trail)return false;
+  while(e.trail.length&&now>=e.trail[0].t1){const p=e.trail.shift();e.rx=p.x;e.ry=p.y;}
+  if(!e.trail.length){e.trail=null;return false;}
+  const p=e.trail[0];if(now>=p.t0){if(p.fx===undefined){p.fx=e.rx;p.fy=e.ry;}const k=(now-p.t0)/(p.t1-p.t0);e.rx=p.fx+(p.x-p.fx)*k;e.ry=p.fy+(p.y-p.fy)*k;}
+  return true;
+}
 function enemiesAct(){
   if(gameOver)return;
   if(DLG||overlayOpen()){setTimeout(enemiesAct,150);return;} // the dungeon waits for drama, and for level-up choices
   busy=true;petAct();
-  const line=[...ENEMIES];let i=0;
+  const line=[...ENEMIES],crowd=line.filter(e=>alert(e)&&inView(e)).length;let i=0;RUSH=Math.max(.5,Math.min(1,1.25-crowd*.125));
   const step=()=>{
     if(gameOver)return;
     if(DLG||overlayOpen()){setTimeout(step,150);return;}
-    if(i>=line.length||G.hp<=0){busy=false;startPlayerTurn();return;}
+    if(i>=line.length||G.hp<=0){ // the last of them reach their places, then it is your turn
+      const last=line.reduce((a,e)=>e.dead||lag(e)<=lag(a)?a:e,{});if(lag(last)>0){caughtUp(last,()=>{line.forEach(e=>{e.trailEnd=0;});step();});return;}
+      line.forEach(e=>{e.trailEnd=0;});busy=false;startPlayerTurn();return;}
     const e=line[i++];
     if(e.dead||e.hp<=0||!ENEMIES.includes(e)){step();return;}
     foeTurn(e,step);
@@ -313,14 +332,17 @@ function moveFoe(e,speed,cb,goal=G){
   }
   let left=speed;
   const go=()=>{
+   for(;;){
     if(!path.length||e.dead||gameOver){cb();return;}
     const [x,y]=path[0],door=doorClosedAt(x,y),c=(surfAt(x,y)==='oil'&&!floats(e)?2:1)+(door?1:0);
     if(c>left||enemyAt(x,y)||(x===G.x&&y===G.y)){cb();return;}
+    // something will happen on that tile: be seen to get there first
+    if((door||trapAt(x,y)||(surfAt(x,y)&&surfAt(x,y)!=='water'&&!floats(e)))&&lag(e)>0){caughtUp(e,go);return;}
     left-=c;path.shift();
     if(door){door.open=true;if(VIS[y]&&VIS[y][x]||dist(e,G)<=8){sfx('door');msg('A door bursts open!','warn');VIS=computeFOV(G.x,G.y);}}
-    e.x=x;e.y=y;enemyTrapCheck(e);
+    const was=inView(e);e.x=x;e.y=y;if(was||inView(e))trailTo(e,x,y);enemyTrapCheck(e);
     if(!e.dead&&footing(e,true))left=0;
-    if(inView(e))setTimeout(go,58);else go();
+   }
   };
   go();
 }
@@ -355,7 +377,7 @@ function areaAttack(e,p,cb){
   }
   const el={fire:'fire',frost:'frost',lightning:'lightning'}[p.el];
   if(el){const done=new Set();S.forEach(k=>{const [x,y]=XY(k);if(el==='lightning'){if(done.size)return;if(surfAt(x,y)==='water'){done.add(1);elementAt(x,y,el);}}else elementAt(x,y,el,0,el==='frost'&&RAND()<.6);});}
-  setTimeout(cb,320);
+  setTimeout(cb,320*RUSH);
 }
 // what happens as a new turn of yours begins (called by startPlayerTurn)
 function fightRound(){

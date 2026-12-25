@@ -204,7 +204,7 @@ function render(ts){
   ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(S,0,0,S,Math.round(-X0*S),Math.round(-Y0*S));
   // glide toward logical tiles
-  const glide=(o,k)=>{if(o.rx===undefined||o.rx===null){o.rx=o.x;o.ry=o.y;}const e=ease(k,dt);o.rx+=(o.x-o.rx)*e;o.ry+=(o.y-o.ry)*e;};
+  const glide=(o,k)=>{if(o.trail&&followTrail(o,performance.now()))return;if(o.rx===undefined||o.rx===null){o.rx=o.x;o.ry=o.y;}const e=ease(k,dt);o.rx+=(o.x-o.rx)*e;o.ry+=(o.y-o.ry)*e;};
   glide(G,.28);if(Math.abs(G.x-G.rx)>3||Math.abs(G.y-G.ry)>3){G.rx=G.x;G.ry=G.y;}
   ENEMIES.forEach(e=>{glide(e,.24);if(e.lunge){e.lunge.t-=.11*F;if(e.lunge.t<=0)e.lunge=null;}if(e.hitShake>0){e.hitShake*=Math.pow(.8,F);if(e.hitShake<.5)e.hitShake=0;}if(e.flash>0)e.flash-=.12*F;});
   if(PET)glide(PET,.25);

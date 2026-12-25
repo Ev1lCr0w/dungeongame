@@ -1261,7 +1261,9 @@ function lichBlink(e){
   }
 }
 function enemyAttack(e,cb){
-  if(turnedAway(e)){lungeEnemy(e);setTimeout(cb,180);return;}
+  if(lag(e)>0){caughtUp(e,()=>enemyAttack(e,cb));return;} // walk up first, then strike
+  if(G.hp<=0||e.dead){cb();return;}
+  if(turnedAway(e)){lungeEnemy(e);setTimeout(cb,180*RUSH);return;}
   let atk=(G.reckless?Math.max(rnd(20),rnd(20)):rnd(20))+e.atk;
   const ac=playerAC();
   // dodge chances
@@ -1269,8 +1271,8 @@ function enemyAttack(e,cb){
   let dodged=false;
   if(G.race.id==='elf'&&RAND()<.18)dodged=true;
   if(G.dodge&&RAND()<G.dodge)dodged=true;
-  if(dodged){msg(`${G.name} deftly dodges the ${e.name}!`,'sys');spawnText(G.x,G.y,'dodge','#5dade2',14);setTimeout(cb,180);return;}
-  if(!crit&&atk<ac){msg(`The ${e.name} attacks but misses (${atk} vs AC ${ac}).`,'sys');spawnText(G.x,G.y,'miss','#9b8870',14);lungeEnemy(e);parry(e);setTimeout(cb,180);return;}
+  if(dodged){msg(`${G.name} deftly dodges the ${e.name}!`,'sys');spawnText(G.x,G.y,'dodge','#5dade2',14);setTimeout(cb,180*RUSH);return;}
+  if(!crit&&atk<ac){msg(`The ${e.name} attacks but misses (${atk} vs AC ${ac}).`,'sys');spawnText(G.x,G.y,'miss','#9b8870',14);lungeEnemy(e);parry(e);setTimeout(cb,180*RUSH);return;}
   let dmg=roll(e.dmg);if(crit)dmg+=roll(e.dmg);
   dmg+=e.bonusDmg||0; // New Game+ ferocity
   // barbarian rage resistance
@@ -1291,7 +1293,7 @@ function enemyAttack(e,cb){
   if(e.stun&&RAND()<.3&&!rollSavePlayer('con',13)){G.stunnedT=1;msg(`${G.name} is STUNNED by psychic power!`,'warn');addCond('Stunned','#9b59b6');}
   // hellish rebuke
   if(G.race.id==='tiefling'&&G.hp>0&&e.hp>0){let r=roll('1d6');msg(`Hellish Rebuke burns the ${e.name} for ${r}!`,'magic');damageEnemy(e,r,'fire');}
-  setTimeout(cb,200);
+  setTimeout(cb,200*RUSH);
 }
 
 function rollSavePlayer(abil,dc){
@@ -1882,6 +1884,7 @@ function freeWolf(d){
 }
 // the wolf takes its turn before the monsters move
 function enemyAttackPet(e,cb){
+  if(lag(e)>0){caughtUp(e,()=>enemyAttackPet(e,cb));return;}
   const ar=rnd(20)+e.atk;
   if(ar<PET.ac){
     if(VIS[e.y]&&VIS[e.y][e.x])msg(`The ${e.name} snaps at ${PET.name} and misses.`,'sys');
@@ -2646,7 +2649,7 @@ function saveGame(key=SAVE_KEY){
     const data={v:1,
       g:{...G,race:G.race.id,cls:G.cls.id,lunge:null},
       map:MAP,rooms:ROOMS,explored:EXPLORED,
-      enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null})),
+      enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null,trail:null,trailEnd:0})),
       items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
     localStorage.setItem(key,JSON.stringify(data));
   }catch(e){}
@@ -2745,6 +2748,7 @@ function award(id){
   }catch(e){}
 }
 // lifetime counters that feed achievements
+function statsLoad(){try{return JSON.parse(localStorage.getItem('dnd_stats')||'{}');}catch(e){return {};}}
 function statBump(k,n){
   try{
     const s=JSON.parse(localStorage.getItem('dnd_stats')||'{}');
@@ -2838,12 +2842,11 @@ function openHall(){
   const earned=achvLoad();
   const got=ACHV.filter(a=>earned[a.id]).length;
   html+=`<div class="sb-sec-title" style="margin-top:14px">🏆 Achievements <span style="font-weight:400;color:var(--muted)">${got}/${ACHV.length}</span></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:8px">`;
-  ACHV.forEach(a=>{
-    const has=!!earned[a.id];
-    html+=`<div title="${a.desc.replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid ${has?'var(--gold)':'var(--border)'};border-radius:7px;background:${has?'rgba(201,162,39,.10)':'var(--surface2)'};opacity:${has?1:.45}">
-      <span style="font-size:1.15rem">${has?a.emoji:'🔒'}</span>
-      <span style="font-size:.74rem;line-height:1.2;color:${has?'var(--gold2)':'var(--muted)'}">${a.name}</span></div>`;
+    <div class="deeds">`;
+  const so=statsLoad(),COUNT={goblin_bane:['goblinKills',25],dragonslayer:['dragonKills',5],coward:['screams',10]};
+  [...ACHV].sort((a,b)=>!!earned[b.id]-!!earned[a.id]).forEach(a=>{
+    const has=!!earned[a.id],c=!has&&COUNT[a.id];
+    html+=`<div class="deed${has?' has':''}"><span class="de">${has?a.emoji:'🔒'}</span><div><b>${a.name}</b><p>${a.desc}${c?` <i>${Math.min(c[1],so[c[0]]||0)} of ${c[1]}</i>`:''}</p></div></div>`;
   });
   html+='</div>';
   html+='<div class="panel-actions"><button class="btn btn-sm" id="hall-close">Close</button></div>';
