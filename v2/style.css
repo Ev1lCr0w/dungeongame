@@ -200,7 +200,7 @@ body.mobile .sb-face{width:52px;height:52px}body.mobile .sb-face canvas{width:52
 body.mobile #hud-life{flex:1;width:auto;min-width:130px}
 body.mobile #hud-res{gap:11px}body.mobile #hud-res>div{font-size:.88rem}body.mobile .pips i{width:9px}
 body.mobile #hud-mid{order:5;flex:1 1 60%;align-items:stretch}body.mobile #hud-slots{position:absolute;right:14px;bottom:calc(100% - 26px)}
-body.mobile #btn-end{order:6;min-width:0;font-size:1.05rem;border-width:11px;border-image-width:11px;padding:3px 6px}
+body.mobile #btn-end{order:6;min-width:0;height:62px;font-size:1.05rem;border-width:11px;border-image-width:11px;padding:3px 6px}
 body.mobile #game-canvas{touch-action:none;-webkit-touch-callout:none}
 #m-stick{display:none;position:absolute;left:0;top:0;z-index:19;pointer-events:none}
 #m-stick::before,#m-stick i{content:'';position:absolute;border-radius:50%;transform-origin:center}
@@ -222,7 +222,7 @@ body:not(.mobile) #hud-acts{flex-wrap:wrap;justify-content:flex-end;overflow:vis
 .tr.on{border-color:#ffe3a0;background:rgba(92,52,34,.5)}.tr.off{opacity:.42}
 .slot2.grp{width:auto;flex:1 1 0;min-width:52px;max-width:74px;height:62px;flex-direction:column;gap:1px;font-size:1.5rem}
 .grp .gl{font-size:.86rem;line-height:1;color:var(--gold2)}.grp.open{border-image-source:var(--plate-hot)}.grp .sn2{bottom:auto;top:-5px}
-body.mobile #hud-acts{overflow:visible}
+body.mobile #hud-acts{overflow:visible;padding:3px 0;margin-left:-4px} /* in line with the portrait's ring */
 body.mobile.infight .msg:nth-child(n+3){display:none}
 /* paths and powers */
 .choice.power p{margin-top:3px}.choice .later{color:var(--muted);font-style:italic}.choice .ptag{margin-left:auto;font-size:.9rem;color:var(--muted);font-weight:400}

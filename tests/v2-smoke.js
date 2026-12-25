@@ -430,6 +430,7 @@ const checks = {
       const $ = id => document.getElementById(id), at = id => $(id).getBoundingClientRect(), bad = [], ok = (n, v) => { if (!v) bad.push(n); }, end = innerHeight - foot;
       for (const id of ['floor-banner', 'minimap', 'msg-log']) ok(id + ' under the clock', at(id).top >= top + 8);
       for (const id of ['hud-acts', 'btn-end']) ok(id + ' under the home bar', at(id).bottom <= end);
+      const wait = at('btn-end'), first = document.querySelector('#hud-acts .grp').getBoundingClientRect(); ok('the buttons differ in height', Math.abs(wait.top - first.top) <= 1 && Math.abs(wait.bottom - first.bottom) <= 1); ok('the buttons start off the portrait', Math.abs(first.left - (at('hud-face').left - 4)) <= 1); // its ring is 4px
       const [high, low] = clearView(); ok('notes under the clock', high >= at('floor-banner').bottom); ok('notes behind the bar', low <= at('hud-life').top);
       $('dlg-box').style.display = 'flex'; ok('talk covers the bar', at('dlg-box').bottom <= at('hud-life').top); $('dlg-box').style.display = 'none';
       openInventory(); const r = at('generic-panel'); ok('pack off screen: ' + [r.top, r.bottom], r.top >= top && r.bottom <= end); closeGeneric();
