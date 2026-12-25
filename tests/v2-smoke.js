@@ -638,6 +638,27 @@ const checks = {
     }, '(' + CLEAR + ')');
     assert.deepStrictEqual(left, []);
   },
+  async 'quick start rolls a random hero and goes straight in'({ open }) {
+    const p = await open('v2.html'), seen = new Set();
+    const quick = (start, setup = '') => p.evaluate(([s, code]) => {
+      document.querySelector(s).click(); eval(code); document.getElementById('btn-quick').click();
+      const out = { inGame: getComputedStyle(document.getElementById('s-game')).display !== 'none' && getComputedStyle(document.getElementById('s-create')).display === 'none', name: G.name, kind: [G.race.id, G.cls.id, G.gender].join(), diff: G.diff, daily: G.daily, floor: G.floor, map: JSON.stringify(MAP) };
+      return out;
+    }, [start, setup]);
+    for (let i = 0; i < 12; i++) {
+      const h = await quick('#btn-begin'); seen.add(h.kind);
+      assert(h.inGame && h.floor === 1 && h.name && h.name !== 'Adventurer', JSON.stringify({ ...h, map: 0 })); assert.strictEqual(h.diff, 'normal');
+      await p.reload(); await p.waitForTimeout(200);
+    }
+    assert(seen.size > 3, 'heroes barely vary: ' + [...seen].join(' '));
+    // a name or difficulty already chosen is kept
+    const mine = await quick('#btn-begin', "document.getElementById('hero-name').value='Bram';document.querySelectorAll('#diff-grid .pcard')[2].click()");
+    assert.deepStrictEqual([mine.name, mine.diff], ['Bram', 'hard']);
+    // the daily dungeon stays the same for everyone, whoever the dice pick
+    await p.reload(); await p.waitForTimeout(200); const a = await quick('#btn-daily'); await p.reload(); await p.waitForTimeout(200); const b = await quick('#btn-daily');
+    assert(a.daily && a.map === b.map, 'the daily dungeon changed');
+    return seen.size + ' different heroes in 12';
+  },
   async 'the main link opens v2'({ open }) {
     const p = await open(''); await p.waitForURL('**/v2.html');
   },

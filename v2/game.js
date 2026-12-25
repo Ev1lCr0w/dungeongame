@@ -3027,6 +3027,15 @@ const FEAT_NAMES={second_wind:'Second Wind',action_surge:'Action Surge',extra_at
 // shown when a level unlocks something
 const FEAT_NOTE={extra_attack:'attack twice, with blade or bow',evasion:'dodging a trap or dragon breath now avoids it all',volley:'once per rest, shoot every foe in range',reckless:'trade safety for accuracy, at will',aura:'+2 to all saves, and a third less from magic and breath',improved_critical:'critical hits on 19 and 20',brutal_critical:'two extra weapon dice on critical hits',uncanny_dodge:'halve the first hit you take each round',colossus_slayer:'+1d8 damage to wounded foes',empowered_evocation:'add INT to spell damage, and take half from magic and breath',potent_spellcasting:'add WIS to spell damage, and take half from magic and breath',improved_smite:'+1d8 radiant on every melee hit',action_surge:'a second action, once per rest',cunning_dash:'dash, slip away and hide as a bonus action',divine_smite:'spend a spell slot to burn a foe on hit',channel_heal:'heal and turn undead, once per rest'};
 
+// quick start: a random hero, straight into the dungeon. Keeps a typed name, the chosen difficulty and the scores already rolled.
+// Picks with Math.random, not RAND, so the daily dungeon stays the same for everyone.
+const QUICK_NAMES=['Alder','Ash','Briar','Corin','Darrow','Ember','Fenn','Galen','Hollis','Isen','Jory','Kestrel','Linden','Marrow','Nyx','Orrin','Perrin','Quill','Rowan','Sable','Tamsin','Vesper','Wren','Yarrow'];
+function quickStart(){
+  const any=a=>a[Math.floor(Math.random()*a.length)],name=document.getElementById('hero-name');
+  sel.gender=any(['m','f']);sel.race=any(RACES);sel.cls=any(CLASSES);
+  if(!name.value.trim())name.value=any(QUICK_NAMES);
+  startGame();
+}
 function startGame(){
   if(!sel.gender){alert('Choose male or female!');return;}
   if(!sel.race){alert('Choose a lineage!');return;}
@@ -3226,6 +3235,7 @@ document.getElementById('btn-back').onclick=()=>{
 document.getElementById('btn-roll').onclick=()=>{rollStats();
   document.querySelectorAll('#stat-row .sbox').forEach(b=>{b.style.transform='scale(1.12)';setTimeout(()=>b.style.transform='',180);});};
 document.getElementById('btn-start').onclick=startGame;
+document.getElementById('btn-quick').onclick=quickStart;
 document.getElementById('hero-name').addEventListener('input',updateSummary);
 
 document.getElementById('btn-hall').onclick=openHall;
