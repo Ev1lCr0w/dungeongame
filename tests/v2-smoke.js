@@ -547,6 +547,17 @@ const checks = {
     await p.evaluate(() => { saveGame(); }); await p.reload(); await p.waitForTimeout(400); assert.deepStrictEqual(await p.evaluate(() => { loadGame(); return [G.ng, G.curses[0], G.powers.length]; }), [1, c, 4]);
     await p.evaluate(() => { G.curses = Object.keys(CURSES); busy = false; gameOver = false; closeGeneric(); startNewGamePlus(); }); assert.deepStrictEqual(await p.evaluate(() => [G.ng, G.floor, overlayOpen()]), [2, 6, false]);
   },
+  async 'a hero who has won is never lost'({ open }) {
+    const p = await arena(open, 0), back = async () => { await p.reload(); await p.waitForTimeout(400); }, seen = id => p.evaluate(i => document.getElementById(i).offsetParent !== null, id);
+    assert.strictEqual(await seen('btn-winner'), false); await p.evaluate(() => { while (DLG) endDialogue(); G.name = 'Mira'; G.level = 17; G.classLevels = { fighter: 17 }; G.path = { fighter: 'champion' }; G.powers = ['Parry', 'Unbroken', 'Whirlwind']; G.gold = 777; victory(); });
+    await back(); assert.deepStrictEqual([await seen('btn-winner'), await seen('btn-continue')], [true, false]); assert.match(await p.textContent('#btn-winner'), /New Game\+1 with Mira/);
+    await newHero(p, 4); await p.evaluate(() => { while (DLG) endDialogue(); saveGame(); }); await back(); assert.deepStrictEqual([await seen('btn-winner'), await seen('btn-continue')], [true, true], 'another hero does not push the winner out');
+    p.once('dialog', d => d.dismiss()); await p.click('#btn-winner'); assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem(SAVE_KEY)).g.cls), 'wizard', 'and going again asks first');
+    const offer = async () => { p.once('dialog', d => d.accept()); await p.click('#btn-winner'); await p.waitForSelector('[data-curse]'); return p.evaluate(() => [...document.querySelectorAll('[data-curse]')].map(e => e.dataset.curse).join()); };
+    const first = await offer(); await back(); assert.strictEqual(await offer(), first, 'the same curses'); await p.click('[data-curse]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.evaluate(() => [G.name, G.floor, G.ng, G.gold, G.curses.length, busy, !!winner()]), ['Mira', 6, 1, 777, 1, false, false]); await back(); await p.click('#btn-continue'); assert.deepStrictEqual(await p.evaluate(() => [G.name, G.floor, G.ng]), ['Mira', 6, 1]);
+    await p.evaluate(() => { while (DLG) endDialogue(); G.floor = 10; ENEMIES = []; FIGHT = null; saveGame(); }); await back(); await p.click('#btn-continue'); await p.waitForSelector('#vic-ng'); assert(await p.evaluate(() => !!winner()), 'closed in the last second');
+  },
   async 'every curse bites, and pays'({ open }) {
     const p = await arena(open, 0);
     return p.evaluate(async () => {

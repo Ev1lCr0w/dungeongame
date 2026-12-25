@@ -2628,7 +2628,8 @@ function flashBanner(text,col){
 
 // ── MID-RUN SAVE / CONTINUE (localStorage) ──
 const SAVE_KEY='dreadlich_v2_save'; // v1 and v2 runs never touch each other
-function saveGame(){
+const WON_KEY='dreadlich_v2_won'; // the last hero to win waits here, apart from the run in progress
+function saveGame(key=SAVE_KEY){
   if(gameOver||!G.cls)return;
   try{
     const extra={};
@@ -2638,13 +2639,13 @@ function saveGame(){
       map:MAP,rooms:ROOMS,explored:EXPLORED,
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null})),
       items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
-    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+    localStorage.setItem(key,JSON.stringify(data));
   }catch(e){}
 }
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
-function loadGame(){
+function loadGame(key=SAVE_KEY){
   try{
-    const data=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+    const data=JSON.parse(localStorage.getItem(key)||'null');
     if(!data||!data.g)return false;
     Object.assign(ITEMS,data.extraItems||{});
     for(const k in data.extraItems||{})if(ITEMS[k].slot)ITEMS[k].desc=gearDesc(ITEMS[k],k); // older saves carried stale text
@@ -2670,7 +2671,8 @@ function loadGame(){
     document.getElementById('floor-banner').textContent=G.floor===10?"⚜ The Lich's Sanctum ⚜":`Floor ${G.floor} of 10 · ${THEME.name}`;
     updateSidebar();
     refreshView();
-    if(owed().length)setTimeout(askOwed,600);
+    if(key===SAVE_KEY&&G.floor===10&&!ENEMIES.some(e=>e.finalBoss)){setTimeout(victory,500);return true;} // he fell just as the page closed
+    if(key===SAVE_KEY&&owed().length)setTimeout(askOwed,600);
     msg(`Welcome back, ${G.name}. The dungeon remembers…`,'loot');
     armHintAutoHide();if(!render._started){render._started=true;requestAnimationFrame(render);}
     return true;
@@ -2756,7 +2758,7 @@ function beginAgain(){
   msg(`↻ NEW GAME+${G.ng}: the dungeon reshapes itself, deadlier than before…`,'warn');
   flashBanner(`NEW GAME+${G.ng}`,'#d7a8e8');
   sfx('descend');busy=false;
-  loadFloor(NG_START);if(owed().length)setTimeout(askOwed,900);
+  loadFloor(NG_START);clearWinner();saveGame();if(owed().length)setTimeout(askOwed,900);
 }
 
 // ── RUN HISTORY (localStorage) ──
@@ -2894,7 +2896,7 @@ function doom(){
   wireShareBtn('dm-share','died');
 }
 function victory(){
-  if(gameOver)return;gameOver=true;sfx('victory');
+  if(gameOver)return;G.offer=null;saveGame(WON_KEY);gameOver=true;sfx('victory');
   award('lichslayer');if(!G.jarsBroken)award('four_deaths');
   if(G.diff==='hard')award('hardcore_win');
   saveRun('won');clearSave();

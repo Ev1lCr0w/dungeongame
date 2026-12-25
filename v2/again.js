@@ -22,17 +22,31 @@ const trait=(e,a)=>e.elite===a||e.elite2===a;
 const firstBlow=()=>cursed('dark')&&!!FIGHT&&!FIGHT.opened;
 
 function openCurses(cb){
-  const L=shuffle(Object.keys(CURSES).filter(c=>!cursed(c))).slice(0,3);if(!L.length){cb();return;}
+  const L=G.offer||shuffle(Object.keys(CURSES).filter(c=>!cursed(c))).slice(0,3);if(!L.length){cb();return;}
+  if(!G.offer){G.offer=L;if(winner())saveGame(WON_KEY);} // the same three, however often you come back
   busy=true;const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');p.style.borderColor='';
   p.innerHTML=`<h2>Choose your curse</h2><div class="psub">Vol'tharix is not gone. The way back down has a price, and a reward.</div><div class="choice-list">${L.map(c=>{const [n,i,bad,good]=CURSES[c];return `<div class="choice power" data-curse="${c}"><h4><span class="pi" data-tok="${i}"></span>${n}</h4><p>${bad}</p><p class="boon">${good}</p></div>`;}).join('')}</div>${(G.curses||[]).length?`<div class="feat-line">You already carry: ${G.curses.map(c=>CURSES[c][0]).join(', ')}</div>`:''}`;
   p.querySelectorAll('.pi').forEach(s=>{const i=iconEl(s.dataset.tok);if(i)s.append(i);});ov.classList.add('open');
-  p.querySelectorAll('[data-curse]').forEach(el=>el.onclick=()=>{const c=el.dataset.curse;G.curses=[...(G.curses||[]),c];closeGeneric();sfx('death');msg(`You take up the curse: ${CURSES[c][0]}.`,'warn');cb();});
+  p.querySelectorAll('[data-curse]').forEach(el=>el.onclick=()=>{const c=el.dataset.curse;G.curses=[...(G.curses||[]),c];G.offer=null;closeGeneric();sfx('death');msg(`You take up the curse: ${CURSES[c][0]}.`,'warn');cb();});
 }
 
 // the second time round, every floor is fit for a hero who has already won
 function again(e){const i=G.floor-6;e.hp=e.maxHp=Math.ceil(e.maxHp*[1.5,1.35,1.2,1.1][i]);e.atk+=[6,5,4,3][i];e.bonusDmg+=[28,24,18,12][i];}
 
 function lichAgain(e){e.hp=e.maxHp=Math.ceil(e.maxHp*1.35);e.atk+=3;e.bonusDmg+=14;}
+
+// ── THE ONE WHO WON ── kept until they go again, or another wins
+function winner(){try{const d=JSON.parse(localStorage.getItem(WON_KEY)||'null');return d&&d.g?d.g:null;}catch(e){return null;}}
+function clearWinner(){try{localStorage.removeItem(WON_KEY);}catch(e){}}
+function showWinner(){ // the way back in, on the title screen
+  const w=winner(),b=document.getElementById('btn-winner');b.style.display=w?'':'none';if(!w)return;
+  b.textContent=`New Game+${(w.ng||0)+1} with ${w.name}`;
+  b.onclick=()=>{
+    if(localStorage.getItem(SAVE_KEY)&&!confirm('You have another run in progress. Starting New Game+ will replace it. Go on?'))return;
+    if(!loadGame(WON_KEY)){alert('That hero could not be loaded.');clearWinner();showWinner();return;}
+    ENEMIES=[];FIGHT=null;while(DLG)endDialogue();startNewGamePlus();
+  };
+}
 
 // ── WHO WAITS ── '@' marks one of the three who guarded your tools
 const NG_GROUPS=[['mindflayer','troll','troll'],['vampire','vampire'],['@','ogre'],['@','wraith','wraith'],['@','orc','orc'],['wyrmling','wyrmling','wyrmling'],['*','wyrmling','wyrmling']];
@@ -110,3 +124,5 @@ function dispelCopies(){
 }
 function copyPlan(e){e.hp=(ENEMIES.find(q=>q.finalBoss)||e).hp;return{k:'bolt'};}
 function copyAct(e,cb){if(dist(e,G)<=8&&los(e.x,e.y,G.x,G.y))lichBolt(e,cb,'3d8');else moveFoe(e,3,cb);}
+
+showWinner();
