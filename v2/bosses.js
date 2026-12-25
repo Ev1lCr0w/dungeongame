@@ -44,7 +44,7 @@ Object.assign(LAYOUT,{
   },
 });
 function layJars(){
-  ['jarpit','jarfalse','jarstone'].forEach(k=>{
+  ['jarpit','jarfalse','jarstone',...(cursed('fourth')?['jarstone']:[])].forEach(k=>{
     if(addRoom(k))return;
     for(let t=0;t<400;t++){ // no wall will take a room: set the jar in stone out in the open
       const r=ROOMS[rnd(ROOMS.length-1)],x=r.x+rnd(Math.max(1,r.w-2)),y=r.y+rnd(Math.max(1,r.h-2));
@@ -67,8 +67,8 @@ function breakJar(d){
   freeSoul(d);
   const n=souls().length,L=ENEMIES.find(e=>e.finalBoss&&!e.dead);
   if(!L)return;
-  G.jarsBroken=(G.jarsBroken||0)+1;learn('jars');
-  msg(n===2?'Vol\'tharix: "…What was that? What have you TOUCHED?"':n===1?'Vol\'tharix: "Thief! I will wear your skin!"':'Vol\'tharix screams. You hear, for the first time, that he is afraid.','warn');
+  G.jarsBroken=(G.jarsBroken||0)+1;learn('jars');jarStrength();
+  msg(n>=2?'Vol\'tharix: "…What was that? What have you TOUCHED?"':n===1?'Vol\'tharix: "Thief! I will wear your skin!"':'Vol\'tharix screams. You hear, for the first time, that he is afraid.','warn');
   flashBanner(n?`${n} jar${n>1?'s':''} left`:'He can die',n?'#8dffb8':'#ffd66a');
   if(!n)award('soulbreaker');
   raiseDead(2,G);
@@ -139,8 +139,8 @@ function bossNotes(I,e,how){ // what the preview may say about an opening
   if(e.throat)I.notes.push('Its throat is bare: every hit lands half again as hard.');
   if(isDrake(e)&&e.plan&&e.plan.k==='breath'&&!e.aloft&&knows('choke')&&hasTool('bombs')&&G.bombs>0&&how!=='bombs')I.notes.push('It is drawing breath. A bomb would choke it.');
   if(e.aloft&&knows('ground')&&hasTool('hook')&&how!=='hook')I.notes.push('The hookshot would bring it down.');
-  if(e.lifeSteal&&!e.finalBoss&&!e.lit&&knows('lit')&&hasTool('lantern')&&how!=='lantern')I.notes.push('Your lantern would stop it healing.');
-  if(e.finalBoss&&knows('jars')&&souls().length)I.notes.push(`${souls().length} jar${souls().length>1?'s':''} will bring him back.`);
+  if(e.lifeSteal&&e.id!=='lich'&&!e.lit&&knows('lit')&&hasTool('lantern')&&how!=='lantern')I.notes.push('Your lantern would stop it healing.');
+  if(e.id==='lich'&&knows('jars')&&souls().length)I.notes.push(`${souls().length} jar${souls().length>1?'s':''} will bring him back.`);
 }
 
 // ── PAINT ──

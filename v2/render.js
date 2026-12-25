@@ -109,7 +109,8 @@ function drawEnemy(e){
   const X=(e.rx??e.x)*TS+TS/2,Y=(e.ry??e.y)*TS+TS*.86,x=X+lx+hs,y=Y+ly;
   const moving=Math.abs(e.x-(e.rx??e.x))+Math.abs(e.y-(e.ry??e.y))>.06,seed=(e.sd??(e.sd=R0()*9));
   const flip=(G.rx??G.x)<(e.rx??e.x)-.05;
-  castShadow(X,Y+1,(id==='dragon'?60*sc:id==='lich'?34:id==='ogre'||id==='troll'?25:id==='wyrmling'?30:18));
+  if(e.finalBoss&&copies().length)trueShadow(X,Y);
+  if(!e.decoy)castShadow(X,Y+1,(id==='dragon'?60*sc:id==='lich'?34:id==='ogre'||id==='troll'?25:id==='wyrmling'?30:18));
   if(e.throat){const m=flip?-1:1;GLOWQ.push({x:X+m*30*sc,y:Y-66*sc-e.air,r:34+6*Math.sin(torchPhase*5),col:'#ffb52e',a:.85},{x:X+m*30*sc,y:Y-66*sc-e.air,r:13,col:'#fff2c0',a:.9});}
   if(e.plan&&e.plan.k==='breath'&&id==='dragon'){const m=flip?-1:1;GLOWQ.push({x:X+m*58*sc,y:Y-80*sc-(e.air||0),r:30+12*Math.sin(torchPhase*6),col:DRAKES[e.breathType].g,a:.8});if(R0()<.4)PARTICLES.push({x:X+m*(80+R0()*50)*sc,y:Y-(70+R0()*30)*sc,vx:-m*1.6,vy:.1,life:.5,col:DRAKES[e.breathType].g,r:2.6,k:'mote'});}
   if(e.lit)GLOWQ.push({x:X,y:Y-34,r:52,col:'#ffe08a',a:.5});

@@ -109,7 +109,7 @@ function showForecast(){
   let h='';
   if(!I.ok)h+=`<p class="no">${I.why}.</p>`;
   if(I.pct!==undefined)h+=`<p class="odds"><b>${I.pct}%</b> ${what?`${what} on`:word} ${name}</p>`;
-  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?`${what?' on ':''}${I.foe.finalBoss?'':what?'the ':''}${name}`:''}</p>`;
+  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?`${what?' on ':''}${I.foe.id==='lich'?'':what?'the ':''}${name}`:''}</p>`;
   if(I.dmg&&I.foe)h+=`<p>Deals ${I.dmg[0]}–${I.dmg[1]}. It has ${I.foe.hp} hit points.</p>`;
   if(I.notes.length)h+=`<p>${I.notes.join(' ')}</p>`;
   if(I.warn)h+=`<p class="warn">${I.warn}</p>`;
@@ -165,7 +165,7 @@ function slots(){
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
   for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,t==='bombs'?flaskCost():Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
   add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)');
-  if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. Two per floor.',(G.rests??2)<=0,G.rests??2);
+  if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. '+(restsPerFloor()>1?'Two':'One')+' per floor.',(G.rests??2)<=0,G.rests??2);
   return L;
 }
 let SLOTS=[];

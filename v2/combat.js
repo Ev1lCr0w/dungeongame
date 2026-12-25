@@ -14,7 +14,7 @@ const N4=[[1,0],[-1,0],[0,1],[0,-1]];
 const inView=e=>!!(VIS[e.y]&&VIS[e.y][e.x]);
 const alert=e=>!e.dead&&e.aware;
 const canAct=e=>!e.dead&&!e.asleep&&!(e.stunnedT>0)&&!(e.downT>0)&&!e.surprised;
-const foeSpeed=e=>e.pinned>0||e.held?0:(({rat:6,bat:7,zombie:3,ogre:4,wraith:6,tgoblin:7,lich:3})[e.id]||5)+(e.elite==='swift'?3:0)+(e.plan&&e.plan.k==='charge'?3:0);
+const foeSpeed=e=>e.pinned>0||e.held?0:(({rat:6,bat:7,zombie:3,ogre:4,wraith:6,tgoblin:7,lich:3})[e.id]||5)+(trait(e,'swift')?3:0)+(e.plan&&e.plan.k==='charge'?3:0);
 const floats=e=>e!==G&&(/^(bat|wraith|lich)$/.test(e.id)||/dragon$/.test(e.id));
 const foeAC=e=>e.ac+(e.guard||0);
 
@@ -116,7 +116,7 @@ function layPools(){
 const noticeRange=e=>e.boss?8:Math.max(2,5-Math.max(-1,Math.floor(mod(G.stats.dex)/2))-(G.cls.id==='rogue'?1:0)+(G.cls.id==='paladin'?1:0));
 function noticeCheck(){
   if(gameOver||G.hp<=0)return;
-  const n=ENEMIES.filter(e=>!e.dead&&!e.aware&&!e.asleep&&!e.flees&&inView(e)&&dist(e,G)<=noticeRange(e)+(FIGHT?2:0));
+  const n=ENEMIES.filter(e=>!e.dead&&!e.aware&&!e.asleep&&!e.flees&&sees(e)&&dist(e,G)<=noticeRange(e)+(FIGHT?2:0));
   if(!n.length)return;
   n.forEach(e=>{e.aware=true;spawnText(e.x,e.y-.6,'!','#ffb02e',24);});
   if(!FIGHT)beginFight(false);else{rouse();n.forEach(planFor);}
@@ -186,15 +186,16 @@ function cone(from,to,len,half){
 function around(t,r){const o=[];within(t.x,t.y,r,(x,y)=>o.push(K(x,y)));return o;}
 function planFor(e){
   e.held=false;
-  const d=dist(e,G),see=inView(e)&&los(e.x,e.y,G.x,G.y),r=RAND();
+  const d=dist(e,G),see=sees(e),r=RAND();
   e.plan={k:'melee'};
   if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;return;}}
   {const m=deepPlan(e);if(m){e.plan=m;return;}}
   if(e.mini){const m=miniPlan(e);if(m)e.plan=m;return;}
   if(e.flees){e.plan={k:'flee'};return;}
+  if(e.decoy){e.plan=copyPlan(e);return;}
   if(e.finalBoss){
     const ph=e.hp/e.maxHp>.66?1:e.hp/e.maxHp>.33?2:3;e.planned=(e.planned||0)+1;
-    if(see&&e.planned%3===0)e.plan={k:'storm',el:'necrotic',dmg:ph===3?'7d8':ph===2?'6d8':'5d8',tiles:around(G,2)};
+    if(see&&e.planned%3===0&&!copies().length)e.plan={k:'storm',el:'necrotic',dmg:ph===3?'7d8':ph===2?'6d8':'5d8',tiles:around(G,2)};
     else e.plan={k:d<=1?'melee':'bolt'};return;
   }
   if(e.breath&&!(e.breathWait>0)&&d<=5&&see&&r<.6&&!breathless(e)){e.plan={k:'breath',el:e.breathType||'fire',dmg:e.breath,tiles:cone(e,G,e.big?6:4,.5)};return;}
@@ -270,6 +271,8 @@ function foeTurn(e,cb){
   if(bossTick(e)){cb();return;}
   e.guard=0;
   if(e.flees&&(e.aware||inView(e))){fleeTurn(e,cb);return;}
+  if(e.decoy){copyAct(e,cb);return;}
+  if(!FIGHT&&e.hunter){stalk(e,cb);return;}
   if(!FIGHT||!e.aware){if(RAND()<(inView(e)?.25:.4))enemyWander(e);cb();return;}
   const p=e.plan||{k:'melee'};e.plan=null;
   if(deepAct(e,p,cb))return;
@@ -291,7 +294,7 @@ function foeTurn(e,cb){
 function petAct(){petTurn();if(capped('beastmaster')&&FIGHT)petTurn();}
 function petTurn(){
   if(!PET||PET.downed)return;
-  const near=()=>ENEMIES.filter(e=>!e.dead&&!gone(e)&&inView(e)&&(e.aware||e.flees)).sort((a,b)=>dist(a,PET)-dist(b,PET))[0];
+  const near=()=>ENEMIES.filter(e=>!e.dead&&!e.decoy&&!gone(e)&&inView(e)&&(e.aware||e.flees)).sort((a,b)=>dist(a,PET)-dist(b,PET))[0];
   const t=FIGHT&&near(),goal=t&&dist(t,PET)<=8?t:G;
   if(dist(goal,PET)>1){const D=flood(PET,60),k=besideTile(D,goal);if(k)for(const [x,y] of routeTo(D,k).slice(0,FIGHT?6:2)){if(surfAt(x,y)==='fire'||enemyAt(x,y))break;PET.x=x;PET.y=y;}}
   const e=near();if(!FIGHT||!e||dist(e,PET)>1)return;
@@ -361,7 +364,7 @@ function fightRound(){
   Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false});FIGHT.round++;powerRound();
   G.hidden=G.disengaged=false;
   noticeCheck();
-  FIGHT.lost=ENEMIES.some(e=>alert(e)&&inView(e))?0:FIGHT.lost+1;
+  FIGHT.lost=ENEMIES.some(e=>alert(e)&&sees(e))?0:FIGHT.lost+1;
   if(fightOver())return;
   if(FIGHT.lost>=3){ENEMIES.forEach(e=>e.aware=false);endFight('You have slipped away. They lose your trail.');return;}
   ENEMIES.forEach(e=>{e.reacted=false;if(alert(e))planFor(e);});
@@ -461,7 +464,7 @@ function findIntent(x,y,foe){
   if(AIM&&AIM.kind==='shove'){
     const br=prop&&prop.type==='brazier';if(!foe&&!br)return null;I.kind='shove';
     if(FIGHT&&!FIGHT.bonus){I.ok=false;I.why='No bonus action left';}else if(dist(t,G)>1||(t.x!==G.x&&t.y!==G.y)){I.ok=false;I.why='Stand beside it, not at a corner';}
-    else if(foe&&(foe.big||foe.boss)&&!(onPath('titan')&&!foe.finalBoss&&!foe.aloft)){I.ok=false;I.why='Too big to budge';}
+    else if(foe&&(foe.big||foe.boss)&&!(onPath('titan')&&foe.id!=='lich'&&!foe.aloft)){I.ok=false;I.why='Too big to budge';}
     if(foe)I.notes.push(shoveNote(foe));else I.notes.push('Spills burning coals.');
     I.go=()=>{setAim(null);tryShove(Math.sign(t.x-G.x),Math.sign(t.y-G.y));};return I;
   }

@@ -9,16 +9,16 @@ const PATHS={
     ['titan','Titan','💪','You can shove anything, even dragons, and twice as far. Slams hurt far more.','Shoved foes are knocked flat, and slams hit three times as hard.']],
   rogue:[['assassin','Assassin','🗡','Your blows on foes that have not seen you are always critical.','So are your blows from the shadows, after Cunning Action.'],
     ['trickster','Trickster','💣','Flasks and bombs cost only a bonus action.','Your flasks and bombs do double damage, and you carry three more bombs a floor.']],
-  ranger:[['hunter','Hunter','🏹','Your arrows fly on through and strike the next foe behind.','They strike every foe in line.'],
+  ranger:[['hunter','Hunter','🏹','Your arrows hit harder as you grow, and fly on through to strike the next foe behind.','They strike every foe in line, and you loose one more each turn.'],
     ['beastmaster','Beast Master','🐺','A wolf joins you. It grows as you do, and gets back up after each fight.','Your wolf attacks twice.']],
-  wizard:[['evoker','Evoker','🔥','Your blasts reach one tile further, and fire never harms you.','Blast spells cost one slot less.'],
+  wizard:[['evoker','Evoker','🔥','Your spells hit harder as you grow, your blasts reach one tile further, and fire never harms you.','That extra force triples, and blasts cost one slot less.'],
     ['abjurer','Abjurer','🛡','Casting a spell raises a shield that soaks up damage.','The shield is twice as strong.']],
   cleric:[['light','Light','☀','Your radiant spells set foes burning, and what burns cannot heal.','They burn twice as hot.'],
-    ['war','War','🔨i','After you cast a spell, you can strike as a bonus action for 4d8 more, guided by your wisdom.','That strike deals 4d8 more radiant damage.']],
+    ['war','War','🔨i','After you cast a spell, you can strike as a bonus action for 4d8 more, guided by your wisdom. Half of that mends you.','That strike deals 4d8 more radiant damage.']],
   paladin:[['vengeance','Vengeance','⚡','Once a turn you can charge a foe from across the room. Every blow deals 2d8 more.','Your charge deals 5d8 more and knocks foes flat.'],
     ['devotion','Devotion','✨','Foes beside you hit a quarter softer.','Foes within three tiles hit half as hard.']],
 };
-const POWER_AT=[6,10,13],PATH_AT=3,CAP_AT=16;
+const POWER_AT=[6,10,13,19,22],PATH_AT=3,CAP_AT=16;
 const onPath=id=>Object.values(G.path||{}).includes(id);
 const capped=id=>{for(const c in G.path||{})if(G.path[c]===id)return classLevel(c)>=CAP_AT;return false;};
 const pw=n=>!!G.powers&&G.powers.includes(n);
@@ -91,7 +91,7 @@ function owed(){ // what this hero may still choose, soonest first
   const L=[];
   for(const c in G.classLevels){
     const lv=classLevel(c);if(lv>=PATH_AT&&!(G.path||{})[c])L.push({c,path:true});
-    const have=(G.powers||[]).filter(n=>POWERS[c][n]).length,due=POWER_AT.filter(l=>lv>=l).length;for(let i=have;i<due;i++)L.push({c});
+    const have=(G.powers||[]).filter(n=>POWERS[c][n]).length,due=Math.min(5,POWER_AT.filter(l=>lv>=l).length+(c===G.cls.id?G.extraPowers||0:0));for(let i=have;i<due;i++)L.push({c});
   }
   return L;
 }
@@ -132,22 +132,23 @@ const canStrike=()=>FIGHT.action||FIGHT.strikes>0||warReady();
 function moreSwings(){ // beyond the usual, once a turn
   const t=pTurn();let n=0;
   if(G.raging&&onPath('berserker')&&!t.frenzy){t.frenzy=true;n+=capped('berserker')?2:1;}
-  if(pw('Twin Strike'))n++;
+  if(pw('Twin Strike'))n++;if(G.weapon.ranged&&capped('hunter')&&!t.third){t.third=true;n++;}
   return n;
 }
 const powerSpan=e=>{ // what a preview can promise
   let s=[0,0];const add=(a,b)=>{s=[s[0]+a,s[1]+b];},t=pTurn();
-  if(pw('Blood Fury')){const f=fury();add(f,f);}if(onPath('vengeance'))add(2,16);if(t.charge)add(...(capped('vengeance')?[5,40]:[2,16]));
+  if(G.soulPower)add(2*G.soulPower,2*G.soulPower);
+  if(pw('Blood Fury')){const f=fury();add(f,f);}if(onPath('hunter')&&G.weapon.ranged){const h=Math.ceil(G.level*.4);add(h,h);}if(onPath('vengeance'))add(2,16);if(t.charge)add(...(capped('vengeance')?[5,40]:[2,16]));
   if(FIGHT&&!FIGHT.action&&!FIGHT.strikes&&warReady())add(...(capped('war')?[8,64]:[4,32]));
   if(onPath('battlemaster')&&!t.trip){if(capped('battlemaster'))add(3,24);else if(e.big||e.boss)add(2,16);}
   return s;
 };
 const fury=()=>Math.floor((1-G.hp/G.maxHp)*(3+G.level*.6));
 function blowBonus(e,crit){ // added before the blow lands
-  let d=0;const t=pTurn();
-  if(pw('Blood Fury'))d+=fury();
+  let d=2*(G.soulPower||0);const t=pTurn();
+  if(pw('Blood Fury'))d+=fury();if(onPath('hunter')&&G.weapon.ranged)d+=Math.ceil(G.level*.4);
   if(onPath('vengeance')){d+=roll('2d8');if(t.charge){d+=roll(capped('vengeance')?'5d8':'2d8');t.charge=false;if(capped('vengeance'))e.prone=true;}}
-  if(G.warNow){d+=roll(capped('war')?'8d8':'4d8');G.warNow=false;}
+  if(G.warNow){const w=roll(capped('war')?'8d8':'4d8');d+=w;G.warNow=false;heal(G,Math.ceil(w/2));}
   if(crit&&capped('champion'))d+=roll('2d'+G.weapon.dmg.split('d')[1]);
   if(onPath('battlemaster')&&!t.trip&&!e.dead){t.trip=true;const big=e.big||e.boss,c=capped('battlemaster');if(c)d+=roll('3d8');else if(big)d+=roll('2d8');if(c||!big){e.prone=true;spawnText(e.x,e.y-.7,'tripped','#8dffb8',16);}}
   return d;
@@ -201,7 +202,7 @@ function cheatDeath(){
 }
 // at the start of a foe's turn. True if that finished it.
 function powerTick(e){
-  if(e.dead||gone(e)||!FIGHT)return e.dead;
+  if(e.dead||gone(e)||e.decoy||!FIGHT)return e.dead;
   if(e.venom>0){e.venom--;spawnParticle(e.x,e.y,'#4fae57',5,1);damageEnemy(e,roll('1d8')+Math.floor(G.level/2),'poison');}
   if(!e.dead&&pFx().spirits>0&&dist(e,G)<=2){chainFx(G,e);damageEnemy(e,roll(grow('3d8',5))+spellPower(),'radiant');kindle(e);}
   if(e.pinned>0){e.pinned--;e.held=true;}
