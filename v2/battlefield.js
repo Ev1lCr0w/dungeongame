@@ -109,24 +109,27 @@ function showForecast(){
   let h='';
   if(!I.ok)h+=`<p class="no">${I.why}.</p>`;
   if(I.pct!==undefined)h+=`<p class="odds"><b>${I.pct}%</b> ${what?`${what} on`:word} ${name}</p>`;
-  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?`${what?' on ':''}${I.foe.finalBoss?'':what?'the ':''}${name}`:''}</p>`;
+  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?`${what?' on ':''}${I.foe.id==='lich'?'':what?'the ':''}${name}`:''}</p>`;
   if(I.dmg&&I.foe)h+=`<p>Deals ${I.dmg[0]}–${I.dmg[1]}. It has ${I.foe.hp} hit points.</p>`;
   if(I.notes.length)h+=`<p>${I.notes.join(' ')}</p>`;
   if(I.warn)h+=`<p class="warn">${I.warn}</p>`;
   if(MOBILE&&I.ok)h+='<p class="tap">Tap again to confirm</p>';
   el.innerHTML=h;el.style.display='block';placeForecast();
 }
-function placeForecast(){ // beside the target, wherever it hides the least
+function placeForecast(){
   const el=document.getElementById('forecast'),I=NOW;if(!I||el.style.display==='none')return;
-  const S=v=>v*ZOOM,w=el.offsetWidth,h=el.offsetHeight,cx=S((I.tile.x+.5)*TS-camX),cy=S((I.tile.y+.4)*TS-camY),W=VW*ZOOM,H=VH*ZOOM-110,g=S(I.foe&&/dragon$/.test(I.foe.id)?84:44);
-  const boxes=TAGS.map(t=>[S(t.x-t.w/2-camX),S(t.y-t.h/2-camY),S(t.w),S(t.h)]).concat(ENEMIES.filter(e=>!e.dead&&inView(e)).map(e=>[S(e.x*TS-camX),S(e.y*TS-40-camY),S(TS),S(TS+40)]),[[S(G.x*TS-camX),S(G.y*TS-40-camY),S(TS),S(TS+40)]]);
+  const [x,y]=besideSpot(el,I.tile,I.foe&&/dragon$/.test(I.foe.id));el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
+function besideSpot(el,tile,large,more=[]){ // beside a tile, wherever a note hides the least
+  const S=v=>v*ZOOM,w=el.offsetWidth,h=el.offsetHeight,cx=S((tile.x+.5)*TS-camX),cy=S((tile.y+.4)*TS-camY),W=VW*ZOOM,H=VH*ZOOM-110,g=S(large?84:44);
+  const boxes=TAGS.map(t=>[S(t.x-t.w/2-camX),S(t.y-t.h/2-camY),S(t.w),S(t.h)]).concat(ENEMIES.filter(e=>!e.dead&&inView(e)).map(e=>[S(e.x*TS-camX),S(e.y*TS-40-camY),S(TS),S(TS+40)]),[[S(G.x*TS-camX),S(G.y*TS-40-camY),S(TS),S(TS+40)]],more);
   let best=null,bs=1e9;
   for(const [x,y] of[[cx+g,cy-h/2],[cx-g-w,cy-h/2],[cx-w/2,cy+g],[cx-w/2,cy-g*1.6-h],[cx+g,cy+g*.6],[cx-g-w,cy+g*.6],[cx+g,cy-h-g],[cx-g-w,cy-h-g]]){
     const X=Math.max(8,Math.min(W-w-8,x)),Y=Math.max(46,Math.min(H-h,y));let s=(Math.abs(X-x)+Math.abs(Y-y))*2;
     for(const b of boxes)s+=Math.max(0,Math.min(X+w,b[0]+b[2])-Math.max(X,b[0]))*Math.max(0,Math.min(Y+h,b[1]+b[3])-Math.max(Y,b[1]));
     if(s<bs-1){bs=s;best=[X,Y];}
   }
-  el.style.transform=`translate(${Math.round(best[0])}px,${Math.round(best[1])}px)`;
+  return best;
 }
 function handleClick(mx,my){
   if(DLG){advanceDialogue();return;}
@@ -165,7 +168,7 @@ function slots(){
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
   for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,t==='bombs'?flaskCost():Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
   add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)');
-  if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. Two per floor.',(G.rests??2)<=0,G.rests??2);
+  if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. '+(restsPerFloor()>1?'Two':'One')+' per floor.',(G.rests??2)<=0,G.rests??2);
   return L;
 }
 let SLOTS=[];

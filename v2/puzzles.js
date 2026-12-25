@@ -289,6 +289,7 @@ function useTool(id,t,foe){
   if(id==='lantern'){
     sfx('fire');fireProjectile(G,t,'#ffc25a',()=>{const d=decorAt(t.x,t.y);
       if(d&&d.type==='torch')lightTorch(d);
+      if(foe&&(foe.decoy||foe.finalBoss)&&dispelCopies()){if(foe.decoy)foe=null;}
       if(foe&&!foe.dead){damageEnemy(foe,roll('1d6'),'fire');foe.guided=true;if(!foe.dead&&!lightFoe(foe))spawnText(foe.x,foe.y-.5,'exposed','#ffd36b',15);}
       elementAt(t.x,t.y,'fire');endPlayerTurn();});return;
   }
@@ -365,7 +366,7 @@ function takeTool(d,r){
 function enterRooms(){
   const r=roomOf(G.x,G.y);if(!r)return;
   if(!r.entered){r.entered=true;msg({blocks:'Two heavy stones, two worn plates in the floor. A switch by the door puts things back.',torches:`Cold torches. Light them all before the first burns out: you have ${r.limit} steps.`,bridge:'A chasm. Your lantern catches the edge of something that is not quite there.',boulders:'Boulders choke the room. Something glints beyond.',pits:'Pits, and iron posts beyond them. The chain needs a straight line.',treasure:'A quiet, locked-away little room.',tool:'The door slams shut behind you!',jarfalse:hasTool('lantern')?'Five jars. In your lantern\'s light, one of them is looking back.':'Five jars, all alike. One of them hums.',jarstone:'A jar, sealed in living stone. It hums with his voice.',jarpit:'A jar on an island in the dark. An arrow, a spell or a flask would reach it.'}[r.kind],r.kind==='tool'?'warn':'magic');}
-  if(r.kind==='tool'&&!r.solved){const d=doorOf(r),e=ENEMIES.find(q=>q.mini===r.tool&&!q.dead);if(e&&d.open){d.open=false;d.sealed=true;sfx('door');shake=Math.max(shake,8);if(PET&&!PET.downed&&!roomOf2(r,PET.x,PET.y)){const s=N4.map(([a,b])=>[G.x+a,G.y+b]).find(([a,b])=>passable(a,b)&&!enemyAt(a,b));if(s)[PET.x,PET.y]=s;}VIS=computeFOV(G.x,G.y);e.aware=true;if(!FIGHT)beginFight(false,e);}}
+  if(r.kind==='tool'&&!r.solved){const d=doorOf(r),e=ENEMIES.find(q=>q.mini===r.tool&&!q.dead&&!q.roam);if(e&&d.open){d.open=false;d.sealed=true;sfx('door');shake=Math.max(shake,8);if(PET&&!PET.downed&&!roomOf2(r,PET.x,PET.y)){const s=N4.map(([a,b])=>[G.x+a,G.y+b]).find(([a,b])=>passable(a,b)&&!enemyAt(a,b));if(s)[PET.x,PET.y]=s;}VIS=computeFOV(G.x,G.y);e.aware=true;if(!FIGHT)beginFight(false,e);}}
 }
 function tickPuzzles(){ // once a turn
   tickBombs();
@@ -373,7 +374,7 @@ function tickPuzzles(){ // once a turn
     if(r.kind==='torches'&&!r.solved)DECOR.forEach(d=>{if(d.type==='torch'&&d.t>0&&roomOf2(r,d.x,d.y)&&--d.t<=0){d.light=false;sfx('miss');if(inView(d))spawnText(d.x,d.y,'goes out','#a8998a',13);}});
   });
 }
-function miniDown(e){const r=PZ.find(q=>q.tool===e.mini);if(!r)return;r.solved=true;const d=doorOf(r);d.sealed=false;d.open=true;
+function miniDown(e){if(e.roam)return;const r=PZ.find(q=>q.tool===e.mini);if(!r)return;r.solved=true;const d=doorOf(r);d.sealed=false;d.open=true;
   if(decorAt(...r.prizeAt)||enemyAt(...r.prizeAt)||(G.x===r.prizeAt[0]&&G.y===r.prizeAt[1])){const s=[...flood(G,8)].map(([k])=>XY(k)).find(([x,y])=>roomOf2(r,x,y)&&!(x===G.x&&y===G.y)&&!enemyAt(x,y));if(s)r.prizeAt=s;}
   prop(r.prizeAt,'pedestal',{interact:'pz',pz:1,light:true,lcol:[255,220,140],tool:e.mini});msg('The door grinds open. Something waits on a pedestal.','loot');}
 function tryDoor2(d){ // true if this door will not simply open

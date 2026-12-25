@@ -173,7 +173,7 @@ const ICON_OF={'👂':P=>{P.part(curve([[-4,12],[-9,2],[-9,-8],[-1,-14],[8,-10],
   '⛩':I.shrine,'⚱':I.altar,'🛕':I.idol,'🧰':I.chest,'⚰':I.coffin,'🙏':I.pray,'🔻':I.steps,'⬇':I.down,'⬆':I.up,'🗺':I.map,'🚶':I.walk,'🏃':I.walk,'⛓':I.chain,'🎯':I.target,'💤':I.sleep,'😢':I.tear,'😱':I.shock,'🎭':I.mask,'🧎':I.person,'📋':I.copy,'🟢':I.mortar};
 // creature emoji show the creature itself, cropped to its head: [id, x, y, size] in art units
 const FACE_OF={'🐉':['dragon',41,-82,50],'🐲':['wyrmling',41,-82,50],'🐺':['wolf',20,-34,36],'🦇':['bat',0,-38,34],'🐀':['rat',12,-13,34],'👺':['goblin',6,-46,34],'🧟':['zombie',5,-58,26],'👻':['wraith',2,-56,28],'🧌':['troll',16,-86,36],'🦑':['mindflayer',3,-62,32],'🧛':['vampire',3,-64,28],'🪤':['mimic',1,-26,44],'🪨':['ogre',9,-68,38]};
-const EMOJI_RE=/⟦[^⟧]+⟧|[\u{1F000}-\u{1FAFF}\u2694\u2620\u2764\u26a1\u2728\u23f3\u2699\u2692\u2697\u26b0\u26b1\u26d3\u26e9\u2b06\u2b07\u2600](?:\ufe0f|\u200d[\u2640\u2642\u{1F000}-\u{1FAFF}]\ufe0f?)*/gu;
+const EMOJI_RE=/⟦[^⟧]+⟧|❄i|🔨i|[\u{1F000}-\u{1FAFF}\u2694\u2620\u2764\u26a1\u2728\u23f3\u2699\u2692\u2697\u26b0\u26b1\u26d3\u26e9\u2b06\u2b07\u2600](?:\ufe0f|\u200d[\u2640\u2642\u{1F000}-\u{1FAFF}]\ufe0f?)*/gu;
 // people emoji show a hero's face: [race, class, sex]
 const HERO_FACE={'🧑':['human','fighter','m'],'👨':['human','fighter','m'],'👩':['human','fighter','f'],'🧝':['elf','fighter','f'],'🧔':['dwarf','fighter','m'],'🧒':['halfling','fighter','m'],'👦':['halfling','fighter','m'],'👧':['halfling','fighter','f'],'👹':['halforc','fighter','m'],'😈':['tiefling','fighter','m'],'🧙':['human','wizard','m']};
 const ICONS_DONE=new Map();

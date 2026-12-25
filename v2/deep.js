@@ -12,17 +12,17 @@ const roomTiles=r=>{const L=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r
 function settleIn(ids,r){ // put a group down together
   const L=roomTiles(r);if(L.length<ids.length)return [];
   const c={x:L[0][0],y:L[0][1]};L.sort((a,b)=>mdist({x:a[0],y:a[1]},c)-mdist({x:b[0],y:b[1]},c));
-  return ids.map((id,i)=>{spawnMonster(id,...L[i]);return ENEMIES[ENEMIES.length-1];});
+  return ids.map((id,i)=>{spawnAny(id,...L[i]);return ENEMIES[ENEMIES.length-1];});
 }
 // armour is heavy by now: foes down here hit truer, and fall sooner
-function toughen(e){e.hp=e.maxHp=Math.ceil(e.maxHp*.9);e.atk+=G.floor-2;e.bonusDmg+=[3,9,17,25][G.floor-6];}
+function toughen(e){e.hp=e.maxHp=Math.ceil(e.maxHp*.9);e.atk+=G.floor-2;e.bonusDmg+=[3,9,17,25][G.floor-6];if(G.ng)again(e);}
 function layDeep(floor){
   const D=DEEP[floor],last=ROOMS[ROOMS.length-1],guard=floor===7||floor===9;
-  const rooms=shuffle(ROOMS.slice(1).filter(r=>!(guard&&r===last))),want=shuffle([...D.groups]).slice(0,D.n),mine=[];
+  const rooms=shuffle(ROOMS.slice(1).filter(r=>!(guard&&r===last))),want=G.ng?ngGroups(D):shuffle([...D.groups]).slice(0,D.n),mine=[];
   if(D.hoard)layHoard(rooms.sort((a,b)=>b.w*b.h-a.w*a.h).splice(0,1)[0],pick(D.hoard));
   if(D.hoard)shuffle(rooms);
   if(D.lone)want.push([pick(D.lone)]);
-  for(const g of want)while(rooms.length){const got=settleIn(g,rooms.shift());if(got.length){mine.push(...got);const m=pick(got);if(!m.boss&&RAND()<.3)makeElite(m);break;}}
+  for(const g of want)while(rooms.length){const got=settleIn(g,rooms.shift());if(got.length){mine.push(...got);const m=pick(got);if(cursed('champions')){const c=got.filter(e=>!isDrake(e)&&!e.mini);if(c.length)makeElite(pick(c));}else if(!m.boss&&RAND()<.3)makeElite(m);break;}}
   // each foe is worth more, so that the floor as a whole is worth the same
   const worth=mine.reduce((s,e)=>s+MONSTERS[e.id].xp,0)+(guard?2500:0),k=Math.max(1,D.xp/Math.max(1,worth));
   mine.forEach(e=>{toughen(e);e.xp=Math.round(e.xp*k);e.gold=e.gold.map(v=>Math.round(v*(1+(k-1)*.6)));});
@@ -44,11 +44,11 @@ function wakeHoard(e){
 const MAX_POTIONS=6;
 const mends=n=>!!ITEMS[n]&&ITEMS[n].type==='Potion'&&ITEMS[n].use==='heal';
 const potions=()=>Object.keys(G.inv).reduce((s,n)=>s+(mends(n)?G.inv[n]:0),0);
-const canCarry=n=>!mends(n)||potions()<MAX_POTIONS;
+const canCarry=n=>!mends(n)||potions()<maxPotions();
 const tempting=i=>canCarry(i.name)&&!i.hoard; // what auto-explore will walk to
 function give(name){ // a gift goes in the pack, or to your feet if there is no room
   if(canCarry(name)){G.inv[name]=(G.inv[name]||0)+1;return;}
-  dropNear(G.x,G.y,name);msg(`You can carry only ${MAX_POTIONS} healing potions. The ${name} is at your feet.`,'sys');
+  dropNear(G.x,G.y,name);msg(`You can carry only ${maxPotions()} healing potions. The ${name} is at your feet.`,'sys');
 }
 
 // ── TROLLS, WRAITHS, VAMPIRES ──
@@ -59,6 +59,7 @@ function layCoffins(){
   if(G.floor<6)return;
   ENEMIES.filter(e=>e.id==='vampire').forEach(e=>{
     const r=ROOMS.find(r=>e.x>=r.x&&e.x<r.x+r.w&&e.y>=r.y&&e.y<r.y+r.h);if(!r)return;
+    if(G.ng&&DECOR.some(d=>d.lair&&d.x>=r.x&&d.x<r.x+r.w&&d.y>=r.y&&d.y<r.y+r.h))return; // a pair shares one
     const ring=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];
     const ok=([x,y])=>{if(trapAt(x,y)||(x===r.cx&&y===r.cy)||dist({x,y},G)<3)return false;const o=ring.map(([a,b])=>floorTile(x+a,y+b)&&!(decorAt(x+a,y+b)||{}).solid);let turns=0;o.forEach((v,i)=>{if(v!==o[(i+1)%8])turns++;});return turns<=2&&N4.some(([a,b])=>passable(x+a,y+b));};
     const L=roomTiles(r).filter(ok).sort((a,b)=>Math.abs(dist({x:a[0],y:a[1]},e)-5)-Math.abs(dist({x:b[0],y:b[1]},e)-5));
@@ -109,7 +110,7 @@ function deepPlan(e){ // → a plan, or null to let the ordinary choice stand
     if(e.boulder)return see&&d<=9?{k:'hurl',dmg:'3d10+4',tiles:around(G,1)}:null;
     if(!(e.liftWait>0)&&see&&d>=3&&d<=8&&RAND()<.65)return{k:'lift'};
   }
-  if(e.id==='wraith'&&!e.lit&&!(e.seepWait>0)&&inView(e)&&d<=7&&RAND()<.5){const w=wallNear(e);if(w)return{k:'seep',...w};}
+  if(e.id==='wraith'&&!e.lit&&!(e.seepWait>0)&&sees(e)&&d<=7&&RAND()<.5){const w=wallNear(e);if(w)return{k:'seep',...w};}
   return null;
 }
 // at the very start of a foe's turn. True if that is all it does.

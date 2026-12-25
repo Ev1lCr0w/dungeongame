@@ -367,7 +367,7 @@ const MONSTERS={
   whitedragon:{name:'White Dragon',glyph:'🐉',col:'#aed6f1',hp:'12d10+48',ac:17,atk:9,dmg:'2d8+5',xp:1400,gold:[150,300],breath:'7d6',breathType:'frost',resist:'frost',vuln:'fire',loot:'Dragon Scale Mail',save:{dex:3,con:5},boss:true,tier:4},
   blackdragon:{name:'Black Dragon',glyph:'🐉',col:'#5d6d7e',hp:'13d10+52',ac:18,atk:9,dmg:'2d10+5',xp:1550,gold:[160,320],breath:'7d6',breathType:'acid',resist:'acid',vuln:'lightning',loot:'Dragon Scale Mail',save:{dex:4,con:5},boss:true,tier:4},
   golddragon:{name:'Gold Dragon',glyph:'🐉',col:'#f1c40f',hp:'16d10+60',ac:19,atk:11,dmg:'2d12+7',xp:2600,gold:[300,500],breath:'8d6',breathType:'radiant',resist:'radiant',vuln:'poison',regen:3,loot:'Dragon Scale Mail',save:{dex:5,con:7},boss:true,tier:5},
-  lich:{name:"Vol'tharix the Dread Lich",glyph:'☠️',col:'#9b59b6',hp:'29d8+135',ac:19,atk:17,dmg:'3d8+5',xp:5000,gold:[500,500],boss:true,finalBoss:true,lifeSteal:true,save:{dex:5,con:6,int:9},cast:true,tier:5},
+  lich:{name:"Vol'tharix the Dread Lich",glyph:'☠️',col:'#9b59b6',hp:'30d8+145',ac:19,atk:17,dmg:'3d8+5',xp:5000,gold:[500,500],boss:true,finalBoss:true,lifeSteal:true,save:{dex:5,con:6,int:9},cast:true,tier:5},
 };
 
 // boss dragons & the lich render LARGE with a boss health bar
@@ -391,10 +391,11 @@ function makeElite(e){
   e.name=AFFIXES[a].label+' '+e.name;
   e.hp=Math.floor(e.hp*1.4);e.maxHp=e.hp;
   e.xp=Math.floor(e.xp*2);e.atk+=1;
-  if(a==='vampiric')e.lifeSteal=true;
-  if(a==='regen')e.regen=(e.regen||0)+2;
-  if(a==='shielded')e.ac+=3;
-  if(a==='blazing')e.fireResist=true;
+  if(G.ng){const b=pick(keys.filter(k=>k!==a));e.elite2=b;e.name=AFFIXES[b].label+' '+e.name;} // two traits the second time round
+  if(trait(e,'vampiric'))e.lifeSteal=true;
+  if(trait(e,'regen'))e.regen=(e.regen||0)+2;
+  if(trait(e,'shielded'))e.ac+=3;
+  if(trait(e,'blazing'))e.fireResist=true;
 }
 const ELITE_GEAR=['Chain Shirt','Wooden Shield','Tower Shield','Iron Helm','Dragonbone Helm','Leather Boots','Elven Boots','Cloak of Bats','Ring of Protection','Ring of Regeneration','Amulet of Health','Flametongue','Frost Brand','Longbow +1','Greataxe +1'];
 
@@ -638,7 +639,7 @@ function makeMap(floor){
 // ═══════════════════════════════════════════════════════════════
 function computeFOV(px,py){
   const vis=Array.from({length:MH},()=>Array(MW).fill(false));
-  const R=8.5;
+  const R=sightRange();
   for(let dy=-9;dy<=9;dy++)for(let dx=-9;dx<=9;dx++){
     if(dx*dx+dy*dy>R*R)continue;
     const tx=px+dx,ty=py+dy;
@@ -999,9 +1000,9 @@ function playerMeleeAttack(e,extra){
   let d20=rnd(20);
   // halfling lucky
   if(d20===1&&G.race.id==='halfling'){d20=rnd(20);}
-  const adv=advantageOn(e,true);e.guided=false;G.advNow=adv||wolfFlanks(e);pTurn().struck=true;
+  const adv=advantageOn(e,true);e.guided=false;G.advNow=adv||wolfFlanks(e);pTurn().struck=true;const first=firstBlow();if(FIGHT)FIGHT.opened=true;
   if(adv){const d2=rnd(20);d20=Math.max(d20,d2);}
-  const crit=d20>=critOn()||sureCrit(e), fail=d20===1&&!crit;
+  const crit=d20>=critOn()||first||sureCrit(e), fail=d20===1&&!crit;
   const total=d20+atkBonus;
   const hit=crit||(!fail&&total>=foeAC(e));
 
@@ -1070,6 +1071,7 @@ function finishPlayerAttack(e,extra){
 }
 
 function damageEnemy(e,dmg,type){
+  if(e.decoy){if(!e.dead)popCopy(e);return;}
   if(e.walled||(e.mist&&type==='physical')){spawnText(e.x,e.y-.4,'no effect','#a8998a',14);return;}
   // elemental resistance / vulnerability (dragons & others)
   if(e.resist&&e.resist===type){dmg=Math.floor(dmg/2);spawnText(e.x,e.y-0.6,'RESIST','#9b8870',12);}
@@ -1082,12 +1084,12 @@ function damageEnemy(e,dmg,type){
   const tc=ELEM_COL[type]||'#ff9b8d';
   spawnText(e.x,e.y,`-${dmg}`,tc,20);
   spawnParticle(e.x,e.y,tc,10);
-  if(e.hp<=0)killEnemy(e);else{takeWing(e);mistForm(e);if(e.hoard)wakeHoard(e);}
+  if(e.hp<=0)killEnemy(e);else{takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);}
 }
 
 function killEnemy(e){
   if(e.finalBoss&&souls().length){reviveLich(e);return;}
-  if(fallTroll(e))return;
+  if(fallTroll(e)||riseAgain(e))return;
   e.dead=true;
   G.kills=(G.kills||0)+1;
   award('first_blood');
@@ -1099,7 +1101,7 @@ function killEnemy(e){
   // permanent blood stain where it fell
   STAINS.push({x:e.x,y:e.y,h:RAND()});
   if(STAINS.length>90)STAINS.shift();
-  const gold=e.gold[0]+rnd(Math.max(1,e.gold[1]-e.gold[0]+1))-1;
+  const gold=(e.gold[0]+rnd(Math.max(1,e.gold[1]-e.gold[0]+1))-1)*(cursed('restless')?2:1);
   G.gold+=gold;
   G.xp+=e.xp;
   sfx('gold');
@@ -1112,19 +1114,19 @@ function killEnemy(e){
   }
   // elite champions: death rattle + guaranteed quality drop
   if(e.elite){
-    if(e.elite==='explosive'){
+    if(trait(e,'explosive')){
       const bd=roll('3d6');
       spawnExplosion(e.x,e.y,2,'#e67e22');sfx('fire');
       if(dist(e,G)<=2&&G.hp>0){msg(`The ${e.name} EXPLODES for ${bd}!`,'warn');LAST_HIT=`the ${e.name}'s death-blast`;damagePlayer(bd);}
       ENEMIES.forEach(o=>{if(o!==e&&!o.dead&&dist(o,e)<=2)damageEnemy(o,bd,'fire');});
     }
-    dropNear(e.x,e.y,lootName(ELITE_GEAR[rnd(ELITE_GEAR.length)-1],G.floor+3));
+    dropNear(e.x,e.y,cursed('champions')?makeVariant(pick(ELITE_GEAR),'legendary'):lootName(ELITE_GEAR[rnd(ELITE_GEAR.length)-1],G.floor+3));
   }
   if(e.loot&&RAND()<.6){dropItem(e.x,e.y,lootName(e.loot,G.floor));}
   else if(RAND()<.25){dropItem(e.x,e.y,RAND()<.5?'Health Potion':'Scroll of Healing');}
   if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
-  if(e.finalBoss){setTimeout(()=>victory(),900);return;}
-  if(e.mini)miniDown(e);
+  if(e.finalBoss){ENEMIES=ENEMIES.filter(q=>!q.decoy);setTimeout(()=>victory(),900);return;}
+  if(e.mini)miniDown(e);if(G.ng)ngSpoils(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
 }
@@ -1137,11 +1139,11 @@ const grow=(dice,every)=>{const [n,d]=dice.split('d').map(Number);return (n+Math
 const cantrip=dice=>{const [n,d]=dice.split('d').map(Number);return (n+(G.level>=5)+(G.level>=8)+(G.level>=11)+(G.level>=14)+(G.level>=17))+'d'+d;};
 // seasoned casters turn magic aside
 const ward=d=>hasFeat('empowered_evocation')||hasFeat('potent_spellcasting')?Math.ceil(d/2):hasFeat('aura')?Math.ceil(d*.65):d;
-const spellPower=()=>(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
+const spellPower=()=>2*(G.soulPower||0)+(onPath('evoker')?Math.ceil(G.level*(capped('evoker')?1.5:.5)):0)+(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
 function spellAttack(c,e,dmgDice,type){
   let atk=mod(c.stats[c.sAbil])+profBonus(c.level);
   let d20=rnd(20);if(advantageOn(e,false)){d20=Math.max(d20,rnd(20));e.guided=false;}
-  const crit=d20===20,total=d20+atk;
+  const crit=d20===20||firstBlow(),total=d20+atk;if(FIGHT)FIGHT.opened=true;
   if(!crit&&(d20===1||total<foeAC(e))){msg(`${c.name}'s spell misses the ${e.name}.`,'magic');spawnText(e.x,e.y,'miss','#9b8870',14);return true;}
   let d=roll(dmgDice)+spellPower();if(crit)d+=roll(dmgDice);
   if(e.marked)d+=roll('1d6');
@@ -1149,7 +1151,7 @@ function spellAttack(c,e,dmgDice,type){
   damageEnemy(e,d,type);if(type==='radiant')kindle(e);return true;
 }
 function saveSpell(c,e,abil,dmgDice,type){
-  let d=roll(dmgDice)+spellPower();
+  let d=roll(dmgDice)+spellPower();if(firstBlow())d+=roll(dmgDice);if(FIGHT)FIGHT.opened=true;
   if(rollSave(e,abil,spellDC(c))){d=0;msg(`${e.name} dodges the ${type} flame!`,'magic');spawnText(e.x,e.y,'save','#9b8870',14);}
   else{msg(`${type[0].toUpperCase()+type.slice(1)} engulfs the ${e.name} for ${d}!`,'magic');damageEnemy(e,d,type);if(type==='radiant')kindle(e);}
   return true;
@@ -1174,7 +1176,7 @@ function enemyWander(e){
 function lichAct(e,cb){
   const frac=e.hp/e.maxHp;
   const phase=frac>0.66?1:frac>0.33?2:3;
-  const seen=VIS[e.y]&&VIS[e.y][e.x];
+  const seen=sees(e);
   if(phase>=2&&!e.p2){
     e.p2=true;
     msg('Vol\'tharix: "RISE, MY SERVANTS!"','warn');flashBanner('THE DEAD RISE','#a569bd');
@@ -1276,8 +1278,8 @@ function enemyAttack(e,cb){
   LAST_HIT=e.finalBoss?e.name:'the '+e.name;
   damagePlayer(dmg);
   // elite elemental riders
-  if(G.hp>0&&(e.elite==='blazing'||e.elite==='frozen')){
-    const el=e.elite==='blazing'?'fire':'frost';
+  if(G.hp>0&&(trait(e,'blazing')||trait(e,'frozen'))){
+    const el=trait(e,'blazing')?'fire':'frost';
     let x=roll('1d4');if(el==='fire'&&G.fireResist)x=Math.floor(x/2);
     if(x>0){msg(`${el==='fire'?'Searing heat':'Biting frost'} burns for ${x} more!`,'hit');spawnParticle(G.x,G.y,ELEM_COL[el],8);damagePlayer(x);}
   }
@@ -1327,7 +1329,7 @@ function heal(c,amt){
 //  TURN FLOW
 // ═══════════════════════════════════════════════════════════════
 function startPlayerTurn(){
-  TURN_PENDING=false;
+  TURN_PENDING=false;tipTurn();
   if(gameOver)return;
   if(G.hp<=0){busy=true;return;} // the fallen take no turn, and nothing regenerates them
   G.dodgedHit=false;
@@ -1400,9 +1402,9 @@ function tryShove(dx,dy){
   if(!FIGHT)beginFight(!e.aware,e);
   if(!spend('bonus'))return;
   busy=true;if(dx)G.face=dx>0?1:-1;G.lunge={dx,dy,t:1};
-  const titan=onPath('titan')&&!e.finalBoss&&!e.aloft;
+  const titan=onPath('titan')&&e.id!=='lich'&&!e.aloft;
   if((e.big||e.boss)&&!titan){msg(`${G.name} shoves the ${e.name}… it doesn't budge an inch.`,'sys');sfx('miss');endPlayerTurn();return;}
-  sfx('hit');let moved=0;const far=(1+(mod(G.stats.str)>=3?1:0))*(titan?2:1);
+  did('shove');sfx('hit');let moved=0;const far=(1+(mod(G.stats.str)>=3?1:0))*(titan?2:1);
   while(moved<far){
     const tx=e.x+dx,ty=e.y+dy;
     if(pitAt(tx,ty)&&!enemyAt(tx,ty)){const bx=e.x,by=e.y;e.x=tx;e.y=ty;dropInPit(e,bx,by);moved=far;break;}
@@ -1435,7 +1437,7 @@ function tryMove(dx,dy,paid){
   if(dr&&dr.pz&&tryDoor2(dr))return;
   if(dr){
     if(FIGHT){if(FIGHT.move<1){msg('No movement left.','sys');return;}FIGHT.move--;}
-    dr.open=true;sfx('door');
+    dr.open=true;did('door');sfx('door');
     msg('You shove the heavy door open.','sys');
     shake=Math.max(shake,3);
     VIS=computeFOV(G.x,G.y);
@@ -1446,6 +1448,7 @@ function tryMove(dx,dy,paid){
   if(FIGHT&&!paid){
     const c=stepCost(nx,ny);
     if(FIGHT.move<c){msg(FIGHT.move?'The oil is too slow to cross with what movement is left.':'No movement left. Space ends your turn.','sys');spawnText(G.x,G.y-.5,'no movement','#a8998a',13);return;}
+    if(VIEW.tele.has(K(G.x,G.y))&&!VIEW.tele.has(K(nx,ny)))did('step');
     provoke(nx,ny,()=>{if(!FIGHT||FIGHT.over)return;FIGHT.move-=c;tryMove(dx,dy,true);});
     return;
   }
@@ -1488,6 +1491,7 @@ function isUpgrade(name){
   const it=ITEMS[name];if(!it||!it.slot||!G.cls)return false;
   const cur=it.slot==='weapon'?(G.weapon&&G.weapon.name):(G.equip&&G.equip[it.slot]);
   if(!cur)return true; // anything beats an empty slot
+  if(it.slot==='weapon'&&!!it.ranged!==(G.cls.id==='ranger'))return false; // a bow is no upgrade to a swordsman, nor a blade to an archer
   return gearScore(name)>gearScore(cur)+0.01;
 }
 function notifyIfUpgrade(name){
@@ -1499,7 +1503,7 @@ function notifyIfUpgrade(name){
   msg(`⬆ ${name} beats your ${cur||'empty '+it.slot+' slot'} — open the Pack to equip!`,'heal');
 }
 function pickup(it){
-  if(!canCarry(it.name)){msg(`You can carry only ${MAX_POTIONS} healing potions. The ${it.name} stays here.`,'sys');spawnText(it.x,it.y,'pack full','#a8998a',13);return;}
+  if(!canCarry(it.name)){msg(`You can carry only ${maxPotions()} healing potions. The ${it.name} stays here.`,'sys');spawnText(it.x,it.y,'pack full','#a8998a',13);return;}
   ITEMS_ON=ITEMS_ON.filter(i=>i!==it);
   if(it.hoard)ENEMIES.filter(e=>e.hoard).forEach(wakeHoard);
   sfx('gold');
@@ -1510,7 +1514,7 @@ function pickup(it){
 }
 function dropItem(x,y,name){
   // find empty adjacent if occupied
-  ITEMS_ON.push({x,y,name});
+  if(!(cursed('famine')&&mends(name)))ITEMS_ON.push({x,y,name});
 }
 
 // click-to-path
@@ -1521,7 +1525,7 @@ function arrowHit(e){
   if(G.blessTurns>0)atk+=roll('1d4');
   let d20=rnd(20);if(d20===1&&G.race.id==='halfling')d20=rnd(20);
   if(advantageOn(e,false)){d20=Math.max(d20,rnd(20));e.guided=false;}
-  pTurn().struck=true;const crit=d20>=critOn()||sureCrit(e),total=d20+atk;
+  pTurn().struck=true;const first=firstBlow();if(FIGHT)FIGHT.opened=true;const crit=d20>=critOn()||first||sureCrit(e),total=d20+atk;
   if(!crit&&(d20===1||total<foeAC(e))){msg(`${G.name}'s arrow misses the ${e.name} (${total} vs AC ${foeAC(e)}).`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);return;}
   let dmg=roll(w.dmg);if(crit)dmg+=roll(w.dmg);dmg+=wMod(w)+(G.weaponAtk||0)+blowBonus(e,crit);
   if(crit&&hasFeat('brutal_critical'))dmg+=roll('2d'+w.dmg.split('d')[1]);
@@ -1562,7 +1566,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 //  FLOOR / LEVEL
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
-  G.floor=floor;G.rests=2;G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
+  G.floor=floor;G.rests=restsPerFloor();G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
   EXPLORED=Array.from({length:MH},()=>Array(MW).fill(false));
@@ -1594,6 +1598,7 @@ function loadFloor(floor){
     // final boss room = last room, lich at center
     const lr=ROOMS[ROOMS.length-1];
     spawnMonster('lich',lr.cx,lr.cy);
+    if(G.ng)lichAgain(ENEMIES[ENEMIES.length-1]);
     // a few guards
     for(let i=0;i<3;i++){const rr=ROOMS[1+rnd(ROOMS.length-2)-1];spawnMonster(RAND()<.5?'vampire':'wraith',rr.cx+rnd(3)-2,rr.cy+rnd(3)-2);}
   }else{
@@ -1751,7 +1756,7 @@ function loadFloor(floor){
       }
     }
   }
-  layPuzzles(floor);layPits(floor);
+  layPuzzles(floor);if(G.ng)layCurses();layPits(floor);
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -2110,13 +2115,14 @@ function showShop(cb){
   const stock=[...(G.diff==='hard'?[]:[{name:'Vial of Revive',price:90}]),...shuffle(SHOP_STOCK.map(s=>({...s}))).slice(0,6).sort((a,b)=>a.price-b.price)];
   // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
   if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
+  if(inBlood())stock.splice(0,stock.length,...bloodStock(stock));
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.style.borderColor='#c9a227';
   let heard='';
   function render(){
-    let html=`<h2>🪙 The Wandering Merchant</h2><div class="psub">"Wares for the brave, traveler. Your purse: <b style="color:#f0d472">${G.gold} gold</b>"</div><div class="choice-list">`;
+    let html=`<h2>🪙 The Wandering Merchant</h2><div class="psub">"Wares for the brave, traveler. Your purse: <b style="color:#f0d472">${G.gold} gold</b>"${inBlood()?` He eyes your throat. You have <b style="color:#ff8b7d">${G.hp} health</b>.`:''}</div><div class="choice-list">`;
     const restAfford=G.gold>=restCost();
-    html+=`<div class="choice ${restAfford?'':'disabled'}" data-buy="__rest" style="border-color:#2980b9;${restAfford?'':'opacity:.45;pointer-events:none'}">
+    if(!inBlood())html+=`<div class="choice ${restAfford?'':'disabled'}" data-buy="__rest" style="border-color:#2980b9;${restAfford?'':'opacity:.45;pointer-events:none'}">
       <h4 style="color:#9fd6f5">🏕 Full Rest <span style="margin-left:auto;color:#f0d472">${restCost()}g</span></h4>
       <p>Restore all HP, spell slots, and once-per-rest abilities.</p></div>`;
     // blacksmith: reforge equipped gear up to +3
@@ -2137,10 +2143,10 @@ function showShop(cb){
     if(rum)html+=`<div class="choice" data-rumor="${rum[0]}" style="${G.gold>=rc?'':'opacity:.45;pointer-events:none'}"><h4>👂 Hear a rumor <span style="margin-left:auto;color:#f0d472">${rc}g</span></h4><p>Something useful about what waits below.</p></div>`;
     if(heard)html+=`<div class="feat-line" style="font-style:italic;padding:4px 6px">${heard}</div>`;
     stock.forEach((s,i)=>{
-      const it=ITEMS[s.name],full=!canCarry(s.name),afford=G.gold>=s.price&&!full;
+      const it=ITEMS[s.name],full=!canCarry(s.name),afford=canPay(s.price)&&!full;
       html+=`<div class="choice ${afford?'':'disabled'}" data-buy="${i}" style="${afford?'':'opacity:.45;pointer-events:none'}">
-        <h4 style="color:${it.col}">${it.sym} ${s.name} <span style="margin-left:auto;color:#f0d472">${s.price}g</span></h4>
-        <p>${full?`You already carry ${MAX_POTIONS} healing potions, the most you can.`:it.desc} <span style="color:var(--muted)">(${it.type})</span></p></div>`;
+        <h4 style="color:${it.col}">${it.sym} ${s.name} <span style="margin-left:auto;color:#f0d472">${priceTag(s.price)}</span></h4>
+        <p>${full?`You already carry ${maxPotions()} healing potions, the most you can.`:it.desc} <span style="color:var(--muted)">(${it.type})</span></p></div>`;
     });
     // sell from your pack (merchant pays half value; rarity & reforges appraised)
     const sellables=Object.keys(G.inv).filter(k=>G.inv[k]>0&&ITEMS[k]);
@@ -2164,9 +2170,9 @@ function showShop(cb){
         if(PET){PET.hp=PET.maxHp;PET.downed=false;}
         sfx('heal');msg("You rest at the merchant's camp — fully restored"+(PET?` (${PET.name} too)`:'')+".",'heal');
       }else{
-        const s=stock[+key];if(G.gold<s.price||!canCarry(s.name))return;
-        G.gold-=s.price;G.inv[s.name]=(G.inv[s.name]||0)+1;sfx('buy');
-        msg(`Bought ${s.name} for ${s.price}g. (Equip gear from your Pack.)`,'loot');
+        const s=stock[+key];if(!canPay(s.price)||!canCarry(s.name))return;
+        const was=priceTag(s.price).replace(/<[^>]*>/g,'');pay(s.price);G.inv[s.name]=(G.inv[s.name]||0)+1;sfx('buy');
+        msg(`Bought ${s.name} for ${was}. (Equip gear from your Pack.)`,'loot');
         notifyIfUpgrade(s.name);
       }
       updateSidebar();render();
@@ -2310,7 +2316,7 @@ function spellSlotsFor(c){
   let casterLevels=0;
   for(const id in c.classLevels){if(CLASS_BY_ID[id].spells)casterLevels+=c.classLevels[id];}
   if(!casterLevels)return 0;
-  return Math.min(2+casterLevels+(c.featArcane?1:0),13);
+  return Math.min(2+casterLevels+(c.featArcane?1:0),c.ng?17:13);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2428,6 +2434,7 @@ function shortRest(){
   if(FIGHT){msg('No rest in the middle of a fight.','warn');return;}
   if((G.rests??2)<=0){msg('You have rested all you can on this floor. The merchant camps by the stairs.','warn');return;}
   if(ENEMIES.some(e=>!e.dead&&VIS[e.y]&&VIS[e.y][e.x]&&dist(e,G)<=5)){msg('Too dangerous to rest — enemies near!','warn');return;}
+  did('rest');
   if(G.hp>=G.maxHp&&G.slots>=G.maxSlots&&!(G.activeFeats||[]).some(f=>f==='rage'?G.ragesUsed:f==='volley'?G.volleyUsed:featUsed(f))&&!Object.keys(G.used||{}).length){msg('You are already rested.','sys');return;}
   G.rests=(G.rests??2)-1;
   let h=Math.max(1,roll('1d'+G.hd)+mod(G.stats.con)+Math.floor(G.maxHp*0.4));
@@ -2567,9 +2574,9 @@ function useItem(name){
   if(it.use==='scroll'||it.use==='throw'){closeGeneric();setAim({kind:'item',name});msg(`Choose where to ${it.use==='throw'?'throw':'aim'} the ${name}.`,'sys');return;}
   // consumable
   if(FIGHT&&!FIGHT.bonus){closeGeneric();spend('bonus');return;}
-  if(FIGHT)FIGHT.bonus=false;
+  if(FIGHT){FIGHT.bonus=false;if(it.use==='heal')did('potion');did('spare');}
   G.inv[name]--;closeGeneric();busy=true;
-  if(it.use==='heal'){let h=roll(it.val);heal(G,h);msg(`${name}: restored ${h} HP.`,'heal');}
+  if(it.use==='heal'){let h=roll(it.val)*(it.type==='Potion'&&cursed('famine')?2:1);heal(G,h);msg(`${name}: restored ${h} HP.`,'heal');}
   else if(it.use==='cure'){G.poisonT=0;removeCond('Poisoned');removeCond('Frightened');msg('Cured of ailments!','heal');spawnParticle(G.x,G.y,'#27ae60',12);}
   else if(it.use==='buff'&&it.buff==='giant'){G.giantTurns=8;addCond('Giant','#e67e22');msg('You swell with giant strength! +4 damage.','warn');}
   updateSidebar();endPlayerTurn();
@@ -2623,7 +2630,8 @@ function flashBanner(text,col){
 
 // ── MID-RUN SAVE / CONTINUE (localStorage) ──
 const SAVE_KEY='dreadlich_v2_save'; // v1 and v2 runs never touch each other
-function saveGame(){
+const WON_KEY='dreadlich_v2_won'; // the last hero to win waits here, apart from the run in progress
+function saveGame(key=SAVE_KEY){
   if(gameOver||!G.cls)return;
   try{
     const extra={};
@@ -2633,13 +2641,13 @@ function saveGame(){
       map:MAP,rooms:ROOMS,explored:EXPLORED,
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null})),
       items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
-    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+    localStorage.setItem(key,JSON.stringify(data));
   }catch(e){}
 }
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
-function loadGame(){
+function loadGame(key=SAVE_KEY){
   try{
-    const data=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+    const data=JSON.parse(localStorage.getItem(key)||'null');
     if(!data||!data.g)return false;
     Object.assign(ITEMS,data.extraItems||{});
     for(const k in data.extraItems||{})if(ITEMS[k].slot)ITEMS[k].desc=gearDesc(ITEMS[k],k); // older saves carried stale text
@@ -2665,7 +2673,8 @@ function loadGame(){
     document.getElementById('floor-banner').textContent=G.floor===10?"⚜ The Lich's Sanctum ⚜":`Floor ${G.floor} of 10 · ${THEME.name}`;
     updateSidebar();
     refreshView();
-    if(owed().length)setTimeout(()=>{if(!busy&&!DLG&&!overlayOpen())openPower(function more(){if(owed().length)openPower(more);else{busy=false;saveGame();}});},600);
+    if(key===SAVE_KEY&&G.floor===10&&!ENEMIES.some(e=>e.finalBoss)){setTimeout(victory,500);return true;} // he fell just as the page closed
+    if(key===SAVE_KEY&&owed().length)setTimeout(askOwed,600);
     msg(`Welcome back, ${G.name}. The dungeon remembers…`,'loot');
     armHintAutoHide();if(!render._started){render._started=true;requestAnimationFrame(render);}
     return true;
@@ -2684,6 +2693,7 @@ function openSettings(){
         <input id="opt-sfx" type="range" min="0" max="100" value="${Math.round(OPTS.sfx/0.9*100)}" style="flex:1"><span id="opt-sfx-v" style="width:38px;text-align:right">${Math.round(OPTS.sfx/0.9*100)}%</span></label>
     </div>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-dice" type="checkbox" ${OPTS.fullDice?'checked':''}> <span><b>Big dice for every attack</b><br>Slower, but you see each roll. Off, they appear only for skill checks.</span></label>
+    <label class="opt-low" style="margin-bottom:14px"><input id="opt-tips" type="checkbox" ${tipsOn()?'checked':''}> <span><b>Tips</b><br>Short notes the first time something useful comes up. <button class="btn-link" id="opt-tips-again" type="button">Show tips again</button></span></label>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-shake" type="checkbox" ${calm()?'':'checked'}> <span><b>Screen shake and flashes</b><br>Turn off if they bother you.</span></label>
     <label class="opt-low"><input id="opt-low" type="checkbox" ${OPTS.low?'checked':''}> <span><b>Low effects</b><br>Simpler light and fewer particles, for older phones.</span></label>
     <div class="panel-actions"><button class="btn btn-sm" id="opt-close">Done</button></div>`;
@@ -2692,6 +2702,8 @@ function openSettings(){
   mu.oninput=()=>{OPTS.music=mu.value/100*0.4;document.getElementById('opt-music-v').textContent=mu.value+'%';optsSave();applyVolumes();};
   sf.oninput=()=>{OPTS.sfx=sf.value/100*0.9;document.getElementById('opt-sfx-v').textContent=sf.value+'%';optsSave();applyVolumes();sfx('click');};
   document.getElementById('opt-dice').onchange=e=>{OPTS.fullDice=e.target.checked;optsSave();};
+  document.getElementById('opt-tips').onchange=e=>{OPTS.tips=e.target.checked;optsSave();if(!OPTS.tips)hideTip();};
+  document.getElementById('opt-tips-again').onclick=e=>{e.preventDefault();e.stopPropagation();resetTips();document.getElementById('opt-tips').checked=true;e.target.textContent='Done. They will start over.';};
   document.getElementById('opt-shake').onchange=e=>{OPTS.shake=e.target.checked;optsSave();};
   document.getElementById('opt-low').onchange=e=>{OPTS.low=e.target.checked;optsSave();if(canvas)resizeCanvas();};
   document.getElementById('opt-close').onclick=closeGeneric;
@@ -2737,18 +2749,21 @@ function statBump(k,n){
 
 // ── NEW GAME+ : keep your hero, the dungeon reshapes itself deadlier ──
 function startNewGamePlus(){
+  gameOver=false;busy=true;openCurses(beginAgain);
+}
+function beginAgain(){
   award('ng_plus');
   gameOver=false;
   G.ng=(G.ng||0)+1;
-  G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;G.conds=[];
+  G.maxSlots=spellSlotsFor(G);G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;G.conds=[];
   resetClassUses();
   if(PET){PET.hp=PET.maxHp;PET.downed=false;}
   closeGeneric();
   document.getElementById('generic-panel').style.borderColor='';
   msg(`↻ NEW GAME+${G.ng}: the dungeon reshapes itself, deadlier than before…`,'warn');
   flashBanner(`NEW GAME+${G.ng}`,'#d7a8e8');
-  sfx('descend');
-  loadFloor(1);
+  sfx('descend');busy=false;
+  loadFloor(NG_START);clearWinner();saveGame();if(owed().length)setTimeout(askOwed,900);
 }
 
 // ── RUN HISTORY (localStorage) ──
@@ -2853,6 +2868,7 @@ function openCharSheet(){
   html+=`<div class="feat-line">🛡 Defenses: ${defs.length?defs.join(', '):'—'}</div>`;
   html+=`<div class="feat-line">✦ Features: <b>${(G.activeFeats||[]).map(f=>FEAT_NAMES[f]||f).concat(G.featsTaken||[]).join(', ')||'—'}</b></div>`;
   html+=`<div class="feat-line">🩸 ${G.race.trait}</div>`;
+  if(G.ng)html+=`<div class="feat-line">🔁 New Game+${G.ng}${(G.curses||[]).length?`: <b>${G.curses.map(c=>`${CURSES[c][0]}</b> (${CURSES[c][2]} ${CURSES[c][3]})`).join('<br><b>')}`:''}</div>`;
   if(Object.keys(G.path||{}).length||(G.powers||[]).length)html+=`<div class="feat-line">🎯 Path: <b>${Object.keys(G.path||{}).map(c=>PATHS[c].find(q=>q[0]===G.path[c])[1]).join(', ')||'—'}</b>${(G.powers||[]).length?` · Powers: <b>${G.powers.join(', ')}</b>`:''}</div>`;
   if(G.spells&&G.spells.length)html+=`<div class="feat-line">📖 Spells: ${G.spells.join(', ')}</div>`;
   if(PET)html+=`<div class="feat-line">🐺 ${PET.name}: <b>${PET.downed?'down':PET.hp+'/'+PET.maxHp+' HP'}</b></div>`;
@@ -2885,7 +2901,7 @@ function doom(){
   wireShareBtn('dm-share','died');
 }
 function victory(){
-  if(gameOver)return;gameOver=true;sfx('victory');
+  if(gameOver)return;G.offer=null;saveGame(WON_KEY);gameOver=true;sfx('victory');
   award('lichslayer');if(!G.jarsBroken)award('four_deaths');
   if(G.diff==='hard')award('hardcore_win');
   saveRun('won');clearSave();
@@ -3225,14 +3241,11 @@ document.getElementById('hero-name').addEventListener('input',updateSummary);
 document.getElementById('btn-hall').onclick=openHall;
 document.getElementById('btn-opts').onclick=()=>{initAudio();openSettings();};
 document.getElementById('dlg-box').addEventListener('click',ev=>{ev.stopPropagation();advanceDialogue();});
-// controls legend: shown at run start, folds into a chip after 14s; chip toggles it
+// the list of keys, behind its button
 const hintBox=document.getElementById('hint-box');
 document.getElementById('hint-chip').addEventListener('click',ev=>{ev.stopPropagation();hintBox.classList.toggle('hidden');});
-let hintTimer=null;
 function armHintAutoHide(){
-  hintBox.classList.remove('hidden');
-  clearTimeout(hintTimer);
-  hintTimer=setTimeout(()=>hintBox.classList.add('hidden'),14000);
+  hintBox.classList.add('hidden'); // the tips do the telling now; the list waits behind its button
 }
 const contBtn=document.getElementById('btn-continue');
 (function refreshContinue(){

@@ -75,6 +75,8 @@ Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off
 
 At level 3 you choose one of two paths for your class. At 6, 10 and 13 you learn a power from a list of five, and at 16 your path is perfected. That makes 20 builds for each of the seven classes, before you take levels in a second one.
 
+Beat Vol'tharix and you can go again. New Game+ starts the same hero on floor 6, against tougher and stranger company. Each time you choose a curse, which comes with a reward, and the curses add up.
+
 Every menu works by keyboard too: arrow keys or `Tab` to move, `Enter` to pick, or press a choice's number.
 
 ### Bosses have openings
@@ -89,7 +91,7 @@ They show them if you watch, and the merchant sells rumors. Skip this part if yo
 - **Trolls** get back up two turns after they fall, unless you burn them or hit them again. When one lifts a boulder, step away so it hits someone else.
 - **Wraiths** strike out of the walls along marked tiles. Step off the line, then hit them as they come out.
 - **Vampires** turn to mist at half health and drift to their coffin to heal. Break it, or stand beside it.
-- **Vol'tharix** keeps his soul in three jars, in side rooms on floor 10. Each one left whole brings him back once. Break them first, or outlast him.
+- **Vol'tharix** keeps his soul in three jars, in side rooms on floor 10. Each one left whole brings him back once. Break them first, or outlast him. In New Game+ he splits into three: look for the one with a shadow, or use your lantern.
 
 </details>
 
@@ -168,7 +170,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, and the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, `again.js` New Game+, `tips.js` the first-time tips, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |
