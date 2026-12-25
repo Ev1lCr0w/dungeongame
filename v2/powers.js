@@ -48,10 +48,10 @@ const POWERS={ // class → name → [icon, what it does]. Those that are also i
   fighter:{'Parry':['🛡','Once a turn, when a foe beside you misses, you strike back.'],'Whirlwind':['💨'],'Shield Wall':['🛡','If you end your turn without moving, every hit on you is a quarter softer.'],'Precise Strike':['🎯','Your first strike each turn has advantage.'],'Unbroken':['💖','Once a floor, a killing blow leaves you standing with a quarter of your health.']},
   barbarian:{'Leap':['🥾'],'Cleave':['🪓','Once a turn, a kill gives you another strike.'],'Roar':['🔊'],'Thick Hide':['🦺','Every hit on you does a little less, and less still as you grow.'],'Blood Fury':['🩸','The more you are hurt, the harder you hit.']},
   rogue:{'Poisoned Blade':['🟢','Your hits poison for three turns.'],'Shadowstep':['💨'],'Lay Trap':['🪤'],'Twin Strike':['🗡','You strike twice with each attack. Only the first can be a Sneak Attack.'],'Slippery':['🏃','Foes get no free hits as you leave, and one blow in six misses you.']},
-  ranger:{'Pinning Shot':['🎯'],'Fire Arrows':['🔥','Your arrows burn for 1d8 more, and light any oil they land in.'],'Rain of Arrows':['🏹'],'Eagle Eye':['🌟','Your shots have advantage at four tiles or more.'],'Snare':['⛓']},
-  wizard:{'Frost Nova':['❄i'],'Chain Lightning':['⚡'],'Misty Step':['💨'],'Wall of Fire':['🔥'],'Haste':['⏳']},
-  cleric:{'Spirit Guardians':['👻'],'Flame Strike':['☀'],'Sanctuary':['🛡'],'Hold Foe':['⛓'],'Life Ward':['💖']},
-  paladin:{'Thunder Smite':['🔨i','Your smites knock foes back and down, and hurt those beside them.'],'Shield of Faith':['🛡'],'Cleansing Light':['💚'],'Second Smite':['⚔','You can smite twice a turn, and each smite is stronger.'],'Banner':['✨']},
+  ranger:{'Pinning Shot':['📌'],'Fire Arrows':['🔥','Your arrows burn for 1d8 more, and light any oil they land in.'],'Rain of Arrows':['🌧'],'Eagle Eye':['🌟','Your shots have advantage at four tiles or more.'],'Snare':['⛓']},
+  wizard:{'Frost Nova':['❄i'],'Chain Lightning':['⚡'],'Misty Step':['💨'],'Wall of Fire':['🧱'],'Haste':['⏳']},
+  cleric:{'Spirit Guardians':['👻'],'Flame Strike':['🕯'],'Sanctuary':['🛡'],'Hold Foe':['⛓'],'Life Ward':['💖']},
+  paladin:{'Thunder Smite':['🔨i','Your smites knock foes back and down, and hurt those beside them.'],'Shield of Faith':['🛡'],'Cleansing Light':['💚'],'Second Smite':['⚔','You can smite twice a turn, and each smite is stronger.'],'Banner':['🚩']},
 };
 const S1='#aed6f1';
 Object.assign(SPELLS,{
@@ -231,3 +231,14 @@ function drawPowers(X,Y){
   if(f.haste>0)floorRing(X,Y,30,'#f0d472',.6,5);if(f.sanct>0||f.faith>0)GLOWQ.push({x:X,y:Y-30,r:56,col:'#8fd8ff',a:.3});if(f.banner>0)floorRing(X,Y,34,'#f0d472',.45,-1);
   if((G.tempHP||0)>5&&onPath('abjurer'))GLOWQ.push({x:X,y:Y-30,r:50,col:'#5fb8ff',a:.25});
 }
+
+// ── ICONS ── so that no two things on one hero's bar look alike
+Object.assign(ICON_OF,{
+  '🔔':P=>{P.part(curve([[-12,9],[-8,2],[-7,-7],[0,-13],[7,-7],[8,2],[12,9],[0,12]]),'#c9a24a',{vol:3});P.part(oval(0,12,3.4),'#8a6a2a',{vol:1.4});P.line(curve([[-9,6],[0,8.5],[9,6]],false),'#7a5a20',1.6);},
+  '🕯':P=>{P.fill(poly([[-7,-16],[7,-16],[10,13],[-10,13]]),'#ffd36b',.45);P.at(0,2,0,.95,()=>ICON_OF['🔥'](P));P.glow(0,0,17,'#ffe9a8',.5);},
+  '🧱':P=>{for(const [x,y,k] of [[-9,3,.55],[9,3,.55],[0,0,.78]])P.at(x,y,0,k,()=>ICON_OF['🔥'](P));P.part(box(-15,9,30,5,1.5),'#4a3a34',{vol:1.4});},
+  '📌':P=>{P.line(poly([[-11,-11],[8,8]]),'#17131a',5);P.line(poly([[-11,-11],[8,8]]),'#c8a070',2.8);P.part(poly([[13,13],[3,9],[9,3]]),'#aab4c0',{vol:1.6});P.line(poly([[-15,-8],[-9,-9],[-8,-15]]),'#a83232',2.6);P.line(poly([[0,14],[14,14]]),'#8a7a66',2.4);},
+  '🌧':P=>{for(const [x,y] of [[-9,-3],[0,3],[9,-3]]){P.line(poly([[x,y-10],[x,y+7]]),'#17131a',4.4);P.line(poly([[x,y-10],[x,y+7]]),'#c8a070',2.2);P.part(poly([[x,y+12],[x-3.6,y+5],[x+3.6,y+5]]),'#aab4c0',{vol:1});}},
+  '🎋':P=>{for(const r of [-.55,.55,0])P.at(0,13,r,1,()=>{P.line(poly([[0,0],[0,-22]]),'#17131a',4.4);P.line(poly([[0,0],[0,-22]]),'#c8a070',2.3);P.part(poly([[0,-29],[-3.8,-21],[3.8,-21]]),'#aab4c0',{vol:1});P.line(poly([[-3,2],[0,-3],[3,2]]),'#a83232',2);});},
+  '🚩':P=>{P.line(poly([[-9,-15],[-9,15]]),'#17131a',4.6);P.line(poly([[-9,-15],[-9,15]]),'#c9a24a',2.6);P.part(curve([[-8,-13],[3,-11],[13,-13],[9,-5],[13,3],[2,1],[-8,3]]),'#8c2f3c',{vol:2.4});P.part(oval(1,-5,3),'#e8bb45',{vol:1});},
+});

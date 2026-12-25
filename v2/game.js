@@ -301,7 +301,7 @@ const CLASS_BY_ID={};CLASSES.forEach(c=>CLASS_BY_ID[c.id]=c);
 const FEAT_REQ={second_wind:1,action_surge:2,extra_attack:5,rage:1,reckless:2,sneak_attack:1,cunning_dash:2,evasion:5,hunters_mark:1,volley:5,arcane_recovery:1,turn_undead:1,channel_heal:2,divine_smite:2,lay_on_hands:1,aura:5,
   improved_critical:9,brutal_critical:9,uncanny_dodge:9,colossus_slayer:9,empowered_evocation:9,potent_spellcasting:9,improved_smite:9};
 const ACTIVATABLE=['second_wind','action_surge','rage','cunning_dash','lay_on_hands','channel_heal','reckless','volley','turn_undead'];
-const ABIL_LABEL={second_wind:'💚 Second Wind',action_surge:'⚡ Action Surge',rage:'🪓 Rage',cunning_dash:'💨 Cunning Dash',lay_on_hands:'🙏 Lay on Hands',channel_heal:'☀ Channel Divinity',reckless:'⚔️ Reckless Attack',volley:'🏹 Volley',turn_undead:'💀 Turn Undead'};
+const ABIL_LABEL={second_wind:'💚 Second Wind',action_surge:'⚡ Action Surge',rage:'🩸 Rage',cunning_dash:'🏃 Cunning Dash',lay_on_hands:'🙏 Lay on Hands',channel_heal:'🙏 Channel Divinity',reckless:'⚔️ Reckless Attack',volley:'🎋 Volley',turn_undead:'💀 Turn Undead'};
 function recalcFeats(){
   const set=new Set();
   for(const id in G.classLevels){
@@ -3108,9 +3108,10 @@ document.addEventListener('keydown',e=>{
   else if(k==='d'||k==='arrowright')mv(1,0);
   else if(k===' ')endTurn();
   else if(k==='tab')cycleFoe(e.shiftKey);
-  else if(k==='escape'){if(AIM)setAim(null);else KEYFOE=null;WALK=null;}
+  else if(k==='escape'){if(closeTray());else if(AIM)setAim(null);else KEYFOE=null;WALK=null;}
   else if(k==='enter'&&NOW&&(KEYFOE||AIM))act(NOW);
-  else if(k>='0'&&k<='9')pressSlot(k==='0'?9:+k-1);
+  else if(k>='0'&&k<='9')pressKey(k==='0'?9:+k-1);
+  else if(k==='v')toggleTray();
   else if(k==='q'&&allSpells().length)openSpellMenu(null);
   else if(k==='e')openInventory();
   else if(k==='r')shortRest();
@@ -3138,8 +3139,9 @@ function bindCanvas(){
   st.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(e.target.closest('#hud,#hud-tray')){POINT=null;return;}const b=canvas&&canvas.getBoundingClientRect();if(b){POINT=[e.clientX-b.left,e.clientY-b.top];KEYFOE=null;}});
   st.addEventListener('pointerleave',()=>{POINT=null;});
   st.addEventListener('contextmenu',e=>{e.preventDefault();if(AIM)setAim(null);});
-  document.getElementById('hud-acts').addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g){initAudio();pressGroup(g.dataset.g);return;}const b=e.target.closest('[data-i]');if(b){initAudio();showTip(null);pressSlot(+b.dataset.i);b.blur();}});
-  document.getElementById('hud-tray').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;initAudio();const i=+b.dataset.i;TRAY=null;pressSlot(i);renderActions();});
+  document.getElementById('hud-acts').addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g){initAudio();pressGroup(g.dataset.g);return;}if(e.target.closest('[data-more]')){initAudio();toggleTray();return;}const b=e.target.closest('[data-i]');if(b){initAudio();showTip(null);pressSlot(+b.dataset.i);b.blur();}});
+  document.getElementById('hud-tray').addEventListener('click',e=>{const pin=e.target.closest('[data-pin]');if(pin){initAudio();togglePin(pin.dataset.pin);return;}if(e.target.closest('[data-unpin]')){G.bar=null;sfx('click');renderActions();return;}
+    const b=e.target.closest('[data-i]');if(!b)return;initAudio();const i=+b.dataset.i;TRAY=null;pressSlot(i);renderActions();});
   for(const [on,off] of [['pointerover','pointerout'],['focusin','focusout']]){document.getElementById('hud-acts').addEventListener(on,e=>{if(!MOBILE)showTip(e.target.closest('[data-i]'));});document.getElementById('hud-acts').addEventListener(off,()=>showTip(null));}
   document.getElementById('btn-end').addEventListener('click',e=>{initAudio();endTurn();e.currentTarget.blur();});
   document.getElementById('hud-face').addEventListener('click',()=>openCharSheet());

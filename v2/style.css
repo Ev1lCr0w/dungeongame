@@ -231,3 +231,10 @@ body.mobile.infight .msg:nth-child(n+3){display:none}body.mobile #boss-bar{top:1
 #tip-note{position:absolute;left:0;top:0;z-index:11;pointer-events:none;width:max-content;max-width:230px;background:rgba(34,22,10,.95);border:1px solid var(--gold2);padding:7px 12px 8px;color:#ffe9b8;font-size:1.06rem;line-height:1.28;opacity:0;transition:opacity .25s}
 #tip-note.on{opacity:1}body.mobile #tip-note{max-width:200px}
 .btn-link{appearance:none;background:none;border:0;padding:0;color:var(--gold2);font:inherit;text-decoration:underline;cursor:pointer}
+/* the tray of everything, on a computer */
+#hud-tray.all{left:auto;right:18px;bottom:104px;width:min(560px,calc(100vw - 36px));max-height:min(62vh,560px);align-content:start}
+.trh{grid-column:1/-1;color:var(--muted);padding:2px 4px 4px;font-size:1rem}
+.trw{display:flex;min-width:0}.trw .tr{flex:1;min-width:0;min-height:44px}.trw .tr:hover{border-color:var(--gold2)}
+.pin{appearance:none;width:34px;flex-shrink:0;background:var(--surface2);border:1px solid var(--border);border-left:0;cursor:pointer;display:grid;place-items:center}
+.pin::before{content:'';width:11px;height:11px;border:2px solid var(--muted);border-radius:50%}.pin:hover::before{border-color:#ffe3a0}.pin.in::before{background:var(--gold2);border-color:var(--gold2)}
+.slot2.more{flex-direction:column;gap:0}.slot2.more .ml{font-family:var(--label);font-size:.86rem;color:var(--gold2)}.slot2.more .si{font-size:1rem}.slot2.more.open{border-image-source:var(--plate-hot)}
