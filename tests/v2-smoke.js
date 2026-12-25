@@ -603,6 +603,17 @@ const checks = {
       base({ hp: 300 }); localStorage.setItem('dnd_achv', JSON.stringify({ lichslayer: 'x' })); tipCheck(now += 300); ok('none for a winner', !TIP); resetTips(); tipCheck(now += 300); ok('unless asked for', TIP); OPTS.tips = false; tipCheck(now += 300); ok('off is off', !TIP); localStorage.removeItem('dnd_achv'); drawTip = real; done(); return shown.length;
     }); assert(await p.evaluate(() => getComputedStyle(document.getElementById('tip-note')).pointerEvents === 'none' && document.getElementById('hint-box').classList.contains('hidden'))); return n + ' moments';
   },
+  async 'safe and dangerous floor differ, whatever colours you see'({ open }) {
+    const p = await arena(open, 0, { viewport: { width: 1000, height: 700 }, reducedMotion: 'reduce' }), cdp = await p.context().newCDPSession(p), out = [];
+    const spots = await p.evaluate(() => { while (DLG) endDialogue(); OPTS.tips = false; OPTS.fought = true; const { foe } = kit(); beginFight(false, foe('orc', 6, 2)); ENEMIES[0].plan = { k: 'melee' }; refreshView(); updateCamera(); camX = tCamX; camY = tCamY; const o = { safe: [], bad: [] }; for (const k of VIEW.reach.keys()) { const [x, y] = XY(k); if (dist({ x, y }, G) > 1) (VIEW.danger.has(k) ? o.bad : o.safe).push([(x * TS - camX) * ZOOM, (y * TS - camY) * ZOOM, TS * ZOOM]); } return o; });
+    assert(spots.safe.length > 5 && spots.bad.length > 5); await p.waitForTimeout(1800);
+    for (const [type, least] of [['none', 28], ['deuteranopia', 24], ['protanopia', 22], ['tritanopia', 20], ['achromatopsia', 6]]) {
+      await cdp.send('Emulation.setEmulatedVisionDeficiency', { type }); await p.waitForTimeout(100); const png = (await p.screenshot()).toString('base64');
+      const d = await p.evaluate(async ([png, spots]) => { const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const lab = L => { const t = [0, 0, 0]; let n = 0; for (const [X, Y, s] of L) { if (X < 0 || Y < 0 || X + s > c.width || Y + s > c.height - 170) continue; const q = x.getImageData(X + 4, Y + 4, s - 8, s - 8).data; for (let i = 0; i < q.length; i += 4) { n++; for (let j = 0; j < 3; j++) t[j] += q[i + j]; } } const [r, g, b] = t.map(v => { v = v / n / 255; return v > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92; }), f = v => v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116, X = f((.4124 * r + .3576 * g + .1805 * b) / .95047), Y = f(.2126 * r + .7152 * g + .0722 * b), Z = f((.0193 * r + .1192 * g + .9505 * b) / 1.08883); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+        const a = lab(spots.safe), b = lab(spots.bad); return Math.hypot(...a.map((v, i) => v - b[i])); }, [png, spots]); out.push(type + ' ' + d.toFixed(0)); assert(d >= least, `${type}: only ${d.toFixed(1)} apart`);
+    } return out.join(', ');
+  },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');
     const at = await p.evaluate(() => [G.x, G.y]); for (const k of 'wasd') await p.keyboard.press(k); await p.waitForTimeout(150);

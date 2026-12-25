@@ -133,7 +133,7 @@ function beginFight(surprise,victim){
   ENEMIES.forEach(e=>{e.reacted=false;if(alert(e))planFor(e);});
   flashBanner(surprise?'Ambush!':'To arms!',surprise?'#8dffb8':'#e8a05a');
   msg(surprise?'They never saw you coming: your foes lose their first turn.':'You have been noticed. Your move.','warn');
-  if(!OPTS.fought){OPTS.fought=true;optsSave();armHintAutoHide();msg('Green floor is where you can go, red is where foes can reach you. Hatched tiles are about to be hit.','magic');}
+  if(!OPTS.fought){OPTS.fought=true;optsSave();armHintAutoHide();msg('Blue floor is where you can go. Dotted orange is where foes can reach you. Striped tiles are about to be hit.','magic');}
   sfx(surprise?'crit':'bosshorn');refreshView();updateSidebar();
 }
 function endFight(text){

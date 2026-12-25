@@ -54,7 +54,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 ### How a fight works
 
 - Each turn you have **5 tiles of movement, one action and one bonus action**. Attacks, spells and flasks are actions; shoves and potions are bonus actions.
-- **Every foe shows what it is about to do.** Green floor is safe to stand on, red is within a foe's reach, and **hatched tiles are about to be hit**, by anyone standing there. Foes included.
+- **Every foe shows what it is about to do.** Blue floor is safe to stand on, dotted orange is within a foe's reach, and **striped tiles are about to be hit**, by anyone standing there. Foes included.
 - **Walking away from a foe beside you** gives it a free hit.
 - **Foes that have not noticed you** show three dots. Strike first and they all lose their first turn.
 - **Use the floor.** Oil slows and burns, fire spreads through oil to barrels, water carries lightning, and ice trips. Shove things into it. Tip over a brazier.

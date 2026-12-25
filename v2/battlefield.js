@@ -1,9 +1,10 @@
 "use strict";
 // ═══════════════════════════════════════════════════════════════
 //  BATTLEFIELD — a fight you can read: reach, danger, plans and odds.
-//  Colours mean one thing each: green is where you may go, red is where it will hurt.
+//  Marks mean one thing each: blue is where you may go, dotted orange is where foes can reach,
+//  stripes are about to be hit. Colour is never the only sign, and the pair suits colour-blind eyes.
 // ═══════════════════════════════════════════════════════════════
-const SAFE='#8fe3b0',HURT='#e0533a',GILT='#ffe3a0';
+const SAFE='#8fc8ff',HURT='#e0533a',GILT='#ffe3a0';
 let NOW=null,NOWKEY='',VIEWN=0; // the intent under the pointer, and what it was worked out from
 
 // ── ON THE FLOOR (painted before anyone stands on it) ──
@@ -32,13 +33,14 @@ function drawBattleFloor(){
   if(VIEW.tele.size){
     ctx.save();ctx.beginPath();for(const k of VIEW.tele.keys()){const [x,y]=XY(k);ctx.rect(x*TS,y*TS,TS,TS);}
     ctx.fillStyle=`rgba(190,30,16,${.34+.16*p})`;ctx.fill();ctx.clip();
-    ctx.strokeStyle=`rgba(255,110,70,${.55+.25*p})`;ctx.lineWidth=5;ctx.beginPath();
+    ctx.strokeStyle=`rgba(255,150,110,${.65+.25*p})`;ctx.lineWidth=5;ctx.beginPath();
     const xs=[...VIEW.tele.keys()].map(XY),x0=Math.min(...xs.map(a=>a[0]))*TS,x1=(Math.max(...xs.map(a=>a[0]))+1)*TS,y0=Math.min(...xs.map(a=>a[1]))*TS,y1=(Math.max(...xs.map(a=>a[1]))+1)*TS;
     for(let i=x0-(y1-y0);i<x1;i+=19){ctx.moveTo(i,y1);ctx.lineTo(i+(y1-y0),y0);}ctx.stroke();ctx.restore();
-    ctx.strokeStyle='#ff7a52';ctx.lineWidth=3;edgeOf(VIEW.tele.keys(),k=>VIEW.tele.has(k));ctx.stroke();
+    ctx.strokeStyle='#ffb090';ctx.lineWidth=3.4;edgeOf(VIEW.tele.keys(),k=>VIEW.tele.has(k));ctx.stroke();
   }
   if(mine){
-    for(const k of VIEW.reach.keys()){if(VIEW.tele.has(k))continue;const [x,y]=XY(k),bad=VIEW.danger.has(k);ctx.fillStyle=bad?'rgba(206,58,34,.34)':'rgba(96,200,146,.17)';ctx.fillRect(x*TS+2,y*TS+2,TS-4,TS-4);}
+    for(const k of VIEW.reach.keys()){if(VIEW.tele.has(k))continue;const [x,y]=XY(k),bad=VIEW.danger.has(k);ctx.fillStyle=bad?'rgba(240,135,30,.27)':'rgba(50,115,225,.19)';ctx.fillRect(x*TS+2,y*TS+2,TS-4,TS-4);}
+    ctx.fillStyle='rgba(255,214,140,.5)';ctx.beginPath();for(const k of VIEW.reach.keys()){if(VIEW.tele.has(k)||!VIEW.danger.has(k))continue;const [x,y]=XY(k);for(const [a,b] of [[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]]){ctx.moveTo((x+a)*TS+2,(y+b)*TS);ctx.arc((x+a)*TS,(y+b)*TS,2,0,6.29);}}ctx.fill();
     ctx.strokeStyle=SAFE;ctx.lineWidth=2.4;ctx.globalAlpha=.9;edgeOf(VIEW.reach.keys(),k=>VIEW.reach.has(k));ctx.stroke();ctx.globalAlpha=1;
   }
 }
@@ -46,7 +48,7 @@ function lightBattle(x){ // called while the light map is painted: the marked fl
   let n=0;for(const k in SURF)if(SURF[k].k==='fire'&&n++<16){const [a,b]=XY(k);if(!VIS[b]||!VIS[b][a])continue;const X=a*TS+TS/2,Y=b*TS+TS/2,R=TS*(2.3+.15*Math.sin(torchPhase*4+a)),g=x.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,'rgb(210,104,34)');g.addColorStop(.5,'rgb(76,32,10)');g.addColorStop(1,'rgb(0,0,0)');x.fillStyle=g;x.fillRect(X-R,Y-R,R*2,R*2);}
   if(!FIGHT)return;
   for(const k of VIEW.tele.keys()){const [a,b]=XY(k);x.fillStyle='rgb(120,34,20)';x.fillRect(a*TS,b*TS,TS,TS);}
-  if(!busy&&!FIGHT.over)for(const k of VIEW.reach.keys()){const [a,b]=XY(k);x.fillStyle=VIEW.danger.has(k)?'rgb(52,16,10)':'rgb(9,30,19)';x.fillRect(a*TS,b*TS,TS,TS);}
+  if(!busy&&!FIGHT.over)for(const k of VIEW.reach.keys()){const [a,b]=XY(k);x.fillStyle=VIEW.danger.has(k)?'rgb(46,25,7)':'rgb(8,19,36)';x.fillRect(a*TS,b*TS,TS,TS);}
 }
 function fireRows(add){for(const k in SURF)if(SURF[k].k==='fire'){const [x,y]=XY(k);if(!VIS[y]||!VIS[y][x])continue;const h=tileHash(x,y);add(y-.35,()=>drawFlame(x*TS+15+h*8,y*TS+30,.95,'#ff8a2e',x*3+y));add(y+.05,()=>drawFlame(x*TS+36-h*8,y*TS+47,.8,'#ff8a2e',x*5+y*2));}}
 
@@ -59,7 +61,7 @@ function drawBattleMarks(){ // in the shining pass
   if(I.kind==='spell'||I.kind==='item'||I.kind==='shoot'||I.kind==='tool'){const n=8;for(let i=1;i<n;i++)glowAt((G.x+(I.tile.x-G.x)*i/n+.5)*TS,(G.y+(I.tile.y-G.y)*i/n+.4)*TS,5,I.ok?GILT:HURT,.7);}
   ctx.globalCompositeOperation='source-over';
   if(I.radius||I.using==='Wall of Fire'){const S=new Set(coverOf(I));
-    ctx.strokeStyle='#ffb45a';ctx.lineWidth=3;edgeOf(S,k=>S.has(k));ctx.stroke();ctx.fillStyle='rgba(255,150,60,.16)';S.forEach(k=>{const [x,y]=XY(k);ctx.fillRect(x*TS,y*TS,TS,TS);});}
+    ctx.strokeStyle='#fff4d2';ctx.lineWidth=3.4;ctx.setLineDash([11,7]);edgeOf(S,k=>S.has(k));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='rgba(255,248,225,.17)';S.forEach(k=>{const [x,y]=XY(k);ctx.fillRect(x*TS,y*TS,TS,TS);});}
   if(I.kind!=='move'){ // a turning ring around whatever is chosen
     const x=(I.foe?I.foe.rx??I.tile.x:I.tile.x)*TS+TS/2,y=(I.foe?I.foe.ry??I.tile.y:I.tile.y)*TS+TS*.84,r=I.foe&&/dragon$/.test(I.foe.id)?66:32;ctx.strokeStyle=I.ok?GILT:'#c9584a';ctx.lineWidth=3;
     for(let i=0;i<4;i++){const a=torchPhase*.5+i*Math.PI/2;ctx.beginPath();ctx.ellipse(x,y,r,r*.46,0,a+.25,a+1.3);ctx.stroke();}}
