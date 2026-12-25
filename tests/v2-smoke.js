@@ -421,6 +421,22 @@ const checks = {
     await p.click('[data-g="Skills"]'); await p.locator('.tr', { hasText: 'Hookshot' }).click(); assert.deepStrictEqual(await p.evaluate(() => [AIM.name, TRAY]), ['hook', null]);
     await p.click('[data-g="Items"]'); await p.touchscreen.tap(195, 120); await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => [TRAY, FIGHT.move, FIGHT.action]), [null, 5, true]); return all.length + ' options';
   },
+  async 'on an iPhone home screen, nothing hides under the clock or the home bar'({ open }) {
+    const p = await arena(open, 4, { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, defaultBrowserType: undefined });
+    await p.evaluate(() => { const { foe } = kit(); beginFight(false, foe('ogre', 1, 4)); updateSidebar(); document.getElementById('msg-log').innerHTML = '<div class="msg">A line to read.</div>'; });
+    const look = (top, foot) => p.evaluate(([top, foot]) => {
+      // a desktop browser has no clock or home bar over the page, so say how tall the phone's are
+      document.documentElement.style.setProperty('--sat', top + 'px'); document.documentElement.style.setProperty('--sab', foot + 'px');
+      const $ = id => document.getElementById(id), at = id => $(id).getBoundingClientRect(), bad = [], ok = (n, v) => { if (!v) bad.push(n); }, end = innerHeight - foot;
+      for (const id of ['floor-banner', 'minimap', 'msg-log']) ok(id + ' under the clock', at(id).top >= top + 8);
+      for (const id of ['hud-acts', 'btn-end']) ok(id + ' under the home bar', at(id).bottom <= end);
+      const [high, low] = clearView(); ok('notes under the clock', high >= at('floor-banner').bottom); ok('notes behind the bar', low <= at('hud-life').top);
+      $('dlg-box').style.display = 'flex'; ok('talk covers the bar', at('dlg-box').bottom <= at('hud-life').top); $('dlg-box').style.display = 'none';
+      openInventory(); const r = at('generic-panel'); ok('pack off screen: ' + [r.top, r.bottom], r.top >= top && r.bottom <= end); closeGeneric();
+      return bad;
+    }, [top, foot]);
+    assert.deepStrictEqual(await look(59, 34), []); assert.deepStrictEqual(await look(0, 0), []);
+  },
   async 'a click on the bar never reaches the map behind it'({ open }) {
     const p = await arena(open, 4); await p.evaluate(() => { window.leaks = 0; const h = handleClick; handleClick = (...a) => { leaks++; h(...a); }; const { foe } = kit(); beginFight(false, foe('ogre', 4, 0)); updateSidebar(); });
     const n = await p.locator('#hud-acts [data-i]').count(); for (let i = 0; i < Math.min(n, 5); i++) await p.locator('#hud-acts [data-i]').nth(i).click();
