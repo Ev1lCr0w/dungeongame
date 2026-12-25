@@ -97,7 +97,7 @@ They show them if you watch, and the merchant sells rumors. Skip this part if yo
 
 ### Your first run
 
-1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero.
+1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero. In a hurry? **Quick start** picks a random hero and drops you straight in.
 2. **Explore the floor.** Fight what you can, loot everything, smash the furniture. Watch for the **⬆ UPGRADE!** prompt — it means you just found something better than what you're wearing.
 3. **Find the stairs** 🔻. Standing on them asks whether to descend or keep exploring, and tells you what you'd be leaving behind.
 4. **Visit the merchant** between floors — buy gear, sell your junk, pay the blacksmith to reforge your equipment, or rest to full.
