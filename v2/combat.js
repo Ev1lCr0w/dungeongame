@@ -13,7 +13,7 @@ const K=(x,y)=>x+','+y,XY=k=>k.split(',').map(Number);
 const N4=[[1,0],[-1,0],[0,1],[0,-1]];
 const inView=e=>!!(VIS[e.y]&&VIS[e.y][e.x]);
 const alert=e=>!e.dead&&e.aware;
-const canAct=e=>!e.dead&&!e.asleep&&!(e.stunnedT>0)&&!e.surprised;
+const canAct=e=>!e.dead&&!e.asleep&&!(e.stunnedT>0)&&!(e.downT>0)&&!e.surprised;
 const foeSpeed=e=>(({rat:6,bat:7,zombie:3,ogre:4,wraith:6,tgoblin:7,lich:3})[e.id]||5)+(e.elite==='swift'?3:0)+(e.plan&&e.plan.k==='charge'?3:0);
 const floats=e=>e!==G&&(/^(bat|wraith|lich)$/.test(e.id)||/dragon$/.test(e.id));
 const foeAC=e=>e.ac+(e.guard||0);
@@ -137,6 +137,7 @@ function beginFight(surprise,victim){
 }
 function endFight(text){
   if(!FIGHT)return;FIGHT=null;AIM=null;WALK=null;G.hidden=G.disengaged=false;
+  ENEMIES.forEach(e=>{if(e.walled)comeOut(e);e.mist=0;e.boulder=false;});
   ENEMIES.forEach(e=>{e.plan=null;e.surprised=false;e.guard=0;});
   if(text)msg(text,'loot');refreshView();updateSidebar();
 }
@@ -187,6 +188,7 @@ function planFor(e){
   const d=dist(e,G),see=inView(e)&&los(e.x,e.y,G.x,G.y),r=RAND();
   e.plan={k:'melee'};
   if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;return;}}
+  {const m=deepPlan(e);if(m){e.plan=m;return;}}
   if(e.mini){const m=miniPlan(e);if(m)e.plan=m;return;}
   if(e.flees){e.plan={k:'flee'};return;}
   if(e.finalBoss){
@@ -204,9 +206,10 @@ function planFor(e){
 const span=(dice,plus=0)=>{const m=String(dice).match(/^(\d+)d(\d+)([+-]\d+)?$/);if(!m)return[plus,plus];const f=+(m[3]||0)+plus;return[+m[1]+f,m[1]*m[2]+f];};
 function planTag(e){const t=planTag0(e);if(e.throat)t[1]+=', throat bare';else if(e.lit)t[1]+=', burning';else if(breathless(e))t[1]+=', too wet to breathe';return t;}
 function planTag0(e){ // → [icon, words, colour]
+  const own=deepTag(e);if(own)return own;
   if(!canAct(e))return e.surprised?['💤','surprised','#8dffb8']:['💤','helpless','#8dffb8'];
   const p=e.plan||{k:'melee'},hot='#e0533a',warm='#d9a24a',cool='#8fb0d0',[a,b]=span(e.dmg,e.bonusDmg||0),n=`${a}–${b}`;
-  if(p.tiles){const [x,y]=span(p.dmg);return [{breath:p.el==='frost'?'❄i':p.el==='lightning'?'⚡':p.el==='fire'?'🔥':'💨',smash:'🔨i',dive:'🦇',blast:'🌟',storm:'💀'}[p.k],`${{breath:'breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm'}[p.k]} ${x}–${y}`,hot];}
+  if(p.tiles){const [x,y]=span(p.dmg,e.bonusDmg||0);return [{breath:p.el==='frost'?'❄i':p.el==='lightning'?'⚡':p.el==='fire'?'🔥':'💨',smash:'🔨i',dive:'🦇',blast:'🌟',storm:'💀',hurl:'🔨i',lunge:'👻'}[p.k],`${{hurl:'boulder',lunge:'lunges',breath:'breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm'}[p.k]} ${x}–${y}`,hot];}
   if(p.k==='bomb')return['💣','throws a bomb',hot];
   if(p.k==='hook')return['🪝',`drags you in, ${n}`,hot];
   if(p.k==='flee')return['🏃','flees',warm];
@@ -226,7 +229,7 @@ function refreshView(){
     if(!alert(e)||!canAct(e))return;
     const p=e.plan||{k:'melee'};
     if(p.tiles){p.tiles.forEach(k=>VIEW.tele.set(k,e));return;}
-    if(e.aloft||p.k==='flee'||p.k==='guard'||p.k==='shoot'||p.k==='bolt'||p.k==='bomb'||p.k==='hook')return;
+    if(e.aloft||/^(flee|mist|lift|seep|down)$/.test(p.k)||p.k==='guard'||p.k==='shoot'||p.k==='bolt'||p.k==='bomb'||p.k==='hook')return;
     let hits=false;
     for(const [k] of flood(e,foeSpeed(e))){const [x,y]=XY(k);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(x+i===G.x&&y+j===G.y)hits=true;if(floorTile(x+i,y+j))VIEW.danger.add(K(x+i,y+j));}}
     VIEW.can.set(e,hits);
@@ -253,6 +256,7 @@ function enemiesAct(){
   step();
 }
 function foeTurn(e,cb){
+  if(deepTick(e)){cb();return;}
   if(SURF[K(e.x,e.y)]){footing(e,false);if(e.dead){cb();return;}}
   if(e.scorched){e.scorched=false;if(e.regen&&inView(e))spawnText(e.x,e.y,'cannot heal','#e67e22',13);}
   else if(e.regen&&e.hp<e.maxHp){e.hp=Math.min(e.maxHp,e.hp+e.regen);if(inView(e))spawnText(e.x,e.y,`+${e.regen}`,'#2ecc71',13);}
@@ -266,6 +270,7 @@ function foeTurn(e,cb){
   if(e.flees&&(e.aware||inView(e))){fleeTurn(e,cb);return;}
   if(!FIGHT||!e.aware){if(RAND()<(inView(e)?.25:.4))enemyWander(e);cb();return;}
   const p=e.plan||{k:'melee'};e.plan=null;
+  if(deepAct(e,p,cb))return;
   if(BOMBS.length&&dodgeBlast(e,cb))return;
   if(e.aloft){drakeAct(e,p.tiles?p:drakePlan(e)||{k:'dive',dmg:'3d10+8',tiles:around(G,1)},cb);return;}
   if(p.tiles){areaAttack(e,p,cb);return;}
@@ -283,7 +288,7 @@ function foeTurn(e,cb){
 // the wolf goes first: it runs down the nearest foe in a fight, and heels otherwise
 function petAct(){
   if(!PET||PET.downed)return;
-  const near=()=>ENEMIES.filter(e=>!e.dead&&inView(e)&&(e.aware||e.flees)).sort((a,b)=>dist(a,PET)-dist(b,PET))[0];
+  const near=()=>ENEMIES.filter(e=>!e.dead&&!gone(e)&&inView(e)&&(e.aware||e.flees)).sort((a,b)=>dist(a,PET)-dist(b,PET))[0];
   const t=FIGHT&&near(),goal=t&&dist(t,PET)<=8?t:G;
   if(dist(goal,PET)>1){const D=flood(PET,60),k=besideTile(D,goal);if(k)for(const [x,y] of routeTo(D,k).slice(0,FIGHT?6:2)){if(surfAt(x,y)==='fire'||enemyAt(x,y))break;PET.x=x;PET.y=y;}}
   const e=near();if(!FIGHT||!e||dist(e,PET)>1)return;
@@ -320,20 +325,20 @@ function fleeTurn(e,cb){
 }
 // an attack on tiles, not on people: anyone standing there takes it
 function areaAttack(e,p,cb){
-  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',storm:'calls down a storm of souls'}[p.k];
+  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',hurl:'hurls the boulder',lunge:'bursts from the wall',storm:'calls down a storm of souls'}[p.k];
   if(p.k==='breath')e.breathWait=3;if(p.k==='blast')e.blastWait=3;
   if(p.k==='smash'){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1};}
-  msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'?'hit':p.el==='fire'?'fire':'spell');shake=Math.max(shake,9);
+  msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'||p.k==='hurl'?'hit':p.el==='fire'?'fire':'spell');shake=Math.max(shake,9);
   let n=0;S.forEach(k=>{const [x,y]=XY(k);if(n++<26)spawnParticle(x,y,col,5,1.5);});
   const c=XY(p.tiles[p.tiles.length>>1]);flash(c[0],c[1],col,6,1.2);
   const base=roll(p.dmg)+(e.bonusDmg||0);
   [...ENEMIES].forEach(o=>{if(o!==e&&!o.dead&&S.has(K(o.x,o.y))){msg(`The ${o.name} is caught in it!`,'loot');damageEnemy(o,Math.floor(base*.7),p.el||'physical');}});
   if(S.has(K(G.x,G.y))&&G.hp>0){
-    LAST_HIT=`the ${e.name}'s ${{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm'}[p.k]}`.replace("the Vol'","Vol'");
+    LAST_HIT=`the ${e.name}'s ${{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm',hurl:'boulder',lunge:'lunge'}[p.k]}`.replace("the Vol'","Vol'");
     const saved=rollSavePlayer(p.k==='blast'||p.k==='storm'?'con':'dex',10+(e.save.con||3));
-    let d=p.k==='smash'||p.k==='breath'||p.k==='dive'?saveForHalf(base,saved):saved?Math.floor(base/2):base;
+    let d=p.k==='smash'||p.k==='breath'||p.k==='dive'||p.k==='hurl'||p.k==='lunge'?saveForHalf(base,saved):saved?Math.floor(base/2):base;
     if(p.el)d=ward(d);
-    if(p.el==='fire'&&G.fireResist)d=Math.floor(d/2);if(G.raging&&p.k==='smash')d=Math.floor(d/2);
+    if(p.el==='fire'&&G.fireResist)d=Math.floor(d/2);if(G.raging&&/^(smash|hurl|lunge)$/.test(p.k))d=Math.floor(d/2);
     if(d>0)damagePlayer(d);else spawnText(G.x,G.y,'evaded','#5dade2',16);
     if(p.stun&&!saved&&G.hp>0){G.stunnedT=1;addCond('Stunned','#9b59b6');}
   }else spawnText(G.x,G.y-.4,'dodged','#8dffb8',16);
@@ -361,7 +366,7 @@ function fightRound(){
 }
 
 // ── YOUR SIDE ──
-const advantageOn=(e,melee)=>!!((melee&&G.reckless)||e.guided||e.prone||e.asleep||!e.aware||e.surprised||e.throat||e.stunnedT>0||G.hidden);
+const advantageOn=(e,melee)=>!!((melee&&G.reckless)||e.guided||e.prone||e.asleep||!e.aware||e.surprised||e.throat||e.stunnedT>0||e.downT>0||G.hidden);
 const wolfFlanks=e=>!!(PET&&!PET.downed&&dist(PET,e)<=1);
 // Before a strike: start the fight if need be and pay for it. Returns how many extra strikes follow, or -1.
 function readyStrike(e){
@@ -373,7 +378,7 @@ function readyStrike(e){
 }
 // stepping out of a foe's reach invites a blow. Runs `then` if you are still able to go.
 function provoke(nx,ny,then){
-  const L=G.disengaged?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
+  const L=G.disengaged?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!gone(e)&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
   if(!L.length){then();return;}
   busy=true;
   const next=()=>{const e=L.shift();if(G.hp<=0||gameOver){busy=false;return;}if(!e){busy=false;then();return;}e.reacted=true;msg(`The ${e.name} lashes out as you turn away.`,'warn');enemyAttack(e,next);};
@@ -417,7 +422,7 @@ function intentAt(x,y,foe){
   foe=foe||enemyAt(x,y);
   const was=AIM,use=AIM?(AIM.kind==='weapon'?null:AIM):foe&&inView(foe)?casterDefault(foe):(decorAt(x,y)||{}).jar&&dist({x,y},G)>1?casterDefault():null;
   AIM=use;const I=findIntent(x,y,foe);AIM=was;
-  if(I){const go=I.go;I.using=I.using||(use&&use.name);I.id+=use?use.name:'';I.go=()=>{if(I.kind!=='attack'&&I.kind!=='move')AIM=use;go();};}
+  if(I){const go=I.go;I.using=I.using||(use&&use.name);if(foe&&inView(foe))deepNotes(I,foe);I.id+=use?use.name:'';I.go=()=>{if(I.kind!=='attack'&&I.kind!=='move')AIM=use;go();};}
   return I;
 }
 function findIntent(x,y,foe){
@@ -483,7 +488,7 @@ function moveIntent(t,I){
 }
 function pathWarnings(I){
   let x=G.x,y=G.y,n=0;const hit=new Set();
-  if(!G.disengaged)for(const [a,b] of I.path){ENEMIES.forEach(e=>{if(alert(e)&&canAct(e)&&!e.prone&&!e.reacted&&dist(e,{x,y})<=1&&dist(e,{x:a,y:b})>1&&!hit.has(e)){hit.add(e);n++;}});x=a;y=b;}
+  if(!G.disengaged)for(const [a,b] of I.path){ENEMIES.forEach(e=>{if(alert(e)&&canAct(e)&&!e.prone&&!gone(e)&&!e.reacted&&dist(e,{x,y})<=1&&dist(e,{x:a,y:b})>1&&!hit.has(e)){hit.add(e);n++;}});x=a;y=b;}
   if(n)I.warn=`${n===1?'A foe gets':n+' foes get'} a free hit as you leave.`;
   if(I.path.some(([a,b])=>surfAt(a,b)==='fire'))I.warn='Your path runs through fire.';
   const end=I.path.length?K(...I.path[I.path.length-1]):K(G.x,G.y);

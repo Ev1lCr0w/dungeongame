@@ -1059,7 +1059,7 @@ function resolvePlayerDamage(e,crit,w,extra){
 
 function finishPlayerAttack(e,extra){
   // extra attack (fighter/barb/ranger lvl5+ get one more; action surge etc handled elsewhere)
-  if(extra>0&&e&&e.hp>0){
+  if(extra>0&&e&&e.hp>0&&!gone(e)){
     setTimeout(()=>{busy=true;playerMeleeAttack(e,extra-1);},120);
     return;
   }
@@ -1068,6 +1068,7 @@ function finishPlayerAttack(e,extra){
 }
 
 function damageEnemy(e,dmg,type){
+  if(e.walled||(e.mist&&type==='physical')){spawnText(e.x,e.y-.4,'no effect','#a8998a',14);return;}
   // elemental resistance / vulnerability (dragons & others)
   if(e.resist&&e.resist===type){dmg=Math.floor(dmg/2);spawnText(e.x,e.y-0.6,'RESIST','#9b8870',12);}
   else if(e.vuln&&e.vuln===type){dmg=Math.ceil(dmg*1.5);spawnText(e.x,e.y-0.6,'WEAK!','#ffd34d',15);}
@@ -1079,11 +1080,12 @@ function damageEnemy(e,dmg,type){
   const tc=ELEM_COL[type]||'#ff9b8d';
   spawnText(e.x,e.y,`-${dmg}`,tc,20);
   spawnParticle(e.x,e.y,tc,10);
-  if(e.hp<=0)killEnemy(e);else takeWing(e);
+  if(e.hp<=0)killEnemy(e);else{takeWing(e);mistForm(e);if(e.hoard)wakeHoard(e);}
 }
 
 function killEnemy(e){
   if(e.finalBoss&&souls().length){reviveLich(e);return;}
+  if(fallTroll(e))return;
   e.dead=true;
   G.kills=(G.kills||0)+1;
   award('first_blood');
@@ -1385,7 +1387,7 @@ function enemyAt(x,y){return ENEMIES.find(e=>!e.dead&&e.x===x&&e.y===y);}
 // SHOVE: push an adjacent enemy a tile — into spikes, braziers, or a wall (slam!)
 function tryShove(dx,dy){
   if(busy||gameOver||DLG)return;
-  const e=enemyAt(G.x+dx,G.y+dy),d=decorAt(G.x+dx,G.y+dy);
+  const e=enemyAt(G.x+dx,G.y+dy),d=decorAt(G.x+dx,G.y+dy);if(e&&gone(e))return;
   if(d&&d.type==='brazier'){
     if(!FIGHT){const w=ENEMIES.find(q=>!q.dead&&inView(q)&&dist(q,d)<=4);if(w)beginFight(!w.aware,w);}
     if(!spend('bonus'))return;busy=true;G.lunge={dx,dy,t:1};toppleBrazier(d,dx,dy);endPlayerTurn();return;
@@ -1414,6 +1416,7 @@ function tryMove(dx,dy,paid){
   if(busy||gameOver||DLG)return;
   const nx=G.x+dx,ny=G.y+dy;
   const e=enemyAt(nx,ny);
+  if(e&&gone(e)){msg(e.walled?'It is inside the wall.':'Weapons pass through mist.','sys');return;}
   if(e&&e.aloft){msg(`The ${e.name} is in the air, out of reach.`,'sys');return;}
   if(e){const more=readyStrike(e);if(more<0)return;busy=true;playerMeleeAttack(e,more);return;}
   const dprop=decorAt(nx,ny);
@@ -1490,7 +1493,9 @@ function notifyIfUpgrade(name){
   msg(`⬆ ${name} beats your ${cur||'empty '+it.slot+' slot'} — open the Pack to equip!`,'heal');
 }
 function pickup(it){
+  if(!canCarry(it.name)){msg(`You can carry only ${MAX_POTIONS} healing potions. The ${it.name} stays here.`,'sys');spawnText(it.x,it.y,'pack full','#a8998a',13);return;}
   ITEMS_ON=ITEMS_ON.filter(i=>i!==it);
+  if(it.hoard)ENEMIES.filter(e=>e.hoard).forEach(wakeHoard);
   sfx('gold');
   if(it.name==='__gold'){G.gold+=it.amt;msg(`Found ${it.amt} gold!`,'loot');return;}
   G.inv[it.name]=(G.inv[it.name]||0)+1;
@@ -1586,8 +1591,9 @@ function loadFloor(floor){
     // a few guards
     for(let i=0;i<3;i++){const rr=ROOMS[1+rnd(ROOMS.length-2)-1];spawnMonster(RAND()<.5?'vampire':'wraith',rr.cx+rnd(3)-2,rr.cy+rnd(3)-2);}
   }else{
+    const deepK=DEEP[floor]?layDeep(floor):0; // floors 6 to 9 are laid out in groups
     const pool=floorPool(floor);
-    const count=Math.min(3+Math.ceil(floor*0.7),ROOMS.length-1+3); // fewer, and each one matters
+    const count=deepK?0:Math.min(3+Math.ceil(floor*0.7),ROOMS.length-1+3); // fewer, and each one matters
     for(let i=0;i<count;i++){
       const r=ROOMS[1+rnd(ROOMS.length-1)-1];if(!r)continue;
       const id=pool[rnd(pool.length)-1];
@@ -1619,10 +1625,10 @@ function loadFloor(floor){
       const spot=spots.find(([x,y])=>passable(x,y)&&MAP[y][x]!==T.STAIR&&!enemyAt(x,y)&&!(x===G.x&&y===G.y))||[lr.cx,lr.cy-1];
       spawnMonster(id,spot[0],spot[1]);
       const gd=ENEMIES[ENEMIES.length-1];
-      gd.guardian=true;gd.big=true;
+      gd.guardian=true;gd.big=true;toughen(gd);
       gd.name='Elder '+gd.name;
       gd.hp=Math.floor(gd.hp*1.5);gd.maxHp=gd.hp;
-      gd.xp=Math.floor(gd.xp*1.5);
+      gd.xp=Math.floor(gd.xp*1.5*Math.max(1,deepK));
       G.dragonMet=G.dragonMet||{};
       const met=G.dragonMet[gd.breathType]||0;
       G.dragonMet[gd.breathType]=met+1;
@@ -1639,6 +1645,7 @@ function loadFloor(floor){
   }
   placeDoors();
   placeDecor(floor);
+  layCoffins();
   layPools();
   buildWallDeco();
   initFog();
@@ -1992,7 +1999,7 @@ function freePrisoner(d,extorted,angry){
   if(extorted)gold=Math.floor(gold*1.6);
   G.gold+=gold;
   const gift=lootName(['Ring of Protection','Elven Boots','Amulet of Health','Scroll of Healing','Vial of Revive','Greater Potion'][rnd(6)-1],G.floor);
-  G.inv[gift]=(G.inv[gift]||0)+1;
+  give(gift);
   G.blessTurns=Math.max(G.blessTurns,10);
   startDialogue([['Freed Prisoner','🏃','"Bless you, hero! Take this — and may fortune guard your blade!"']],()=>{
     msg(`The prisoner rewards you: ${gold}g${extorted?' (persuasion bonus!)':''} and a ${gift}!`,'loot');
@@ -2036,7 +2043,8 @@ function interactDecor(d){
     spawnParticle(x,y,'#9b8870',18,2.2);spawnText(x,y,'SMASH!','#ff9b8d',15);
     msg(`You smash the ${d.type}!`,'sys');
     // coffins sometimes disgorge undead
-    if(d.type==='coffin'&&RAND()<0.3){
+    if(d.lair){learn('coffin');msg('Grave dirt spills out. Something will not be going home.','loot');}
+    else if(d.type==='coffin'&&RAND()<0.3){
       spawnMonster(RAND()<0.5?'skeleton':'zombie',x,y);sfx('enemyhit');
       spawnText(x,y,'☠ RISEN','#d7d0c0',14);msg('Something claws out of the coffin!','warn');
       endPlayerTurn();return;
@@ -2123,10 +2131,10 @@ function showShop(cb){
     if(rum)html+=`<div class="choice" data-rumor="${rum[0]}" style="${G.gold>=rc?'':'opacity:.45;pointer-events:none'}"><h4>👂 Hear a rumor <span style="margin-left:auto;color:#f0d472">${rc}g</span></h4><p>Something useful about what waits below.</p></div>`;
     if(heard)html+=`<div class="feat-line" style="font-style:italic;padding:4px 6px">${heard}</div>`;
     stock.forEach((s,i)=>{
-      const it=ITEMS[s.name],afford=G.gold>=s.price;
+      const it=ITEMS[s.name],full=!canCarry(s.name),afford=G.gold>=s.price&&!full;
       html+=`<div class="choice ${afford?'':'disabled'}" data-buy="${i}" style="${afford?'':'opacity:.45;pointer-events:none'}">
         <h4 style="color:${it.col}">${it.sym} ${s.name} <span style="margin-left:auto;color:#f0d472">${s.price}g</span></h4>
-        <p>${it.desc} <span style="color:var(--muted)">(${it.type})</span></p></div>`;
+        <p>${full?`You already carry ${MAX_POTIONS} healing potions, the most you can.`:it.desc} <span style="color:var(--muted)">(${it.type})</span></p></div>`;
     });
     // sell from your pack (merchant pays half value; rarity & reforges appraised)
     const sellables=Object.keys(G.inv).filter(k=>G.inv[k]>0&&ITEMS[k]);
@@ -2150,7 +2158,7 @@ function showShop(cb){
         if(PET){PET.hp=PET.maxHp;PET.downed=false;}
         sfx('heal');msg("You rest at the merchant's camp — fully restored"+(PET?` (${PET.name} too)`:'')+".",'heal');
       }else{
-        const s=stock[+key];if(G.gold<s.price)return;
+        const s=stock[+key];if(G.gold<s.price||!canCarry(s.name))return;
         G.gold-=s.price;G.inv[s.name]=(G.inv[s.name]||0)+1;sfx('buy');
         msg(`Bought ${s.name} for ${s.price}g. (Equip gear from your Pack.)`,'loot');
         notifyIfUpgrade(s.name);
@@ -3112,7 +3120,7 @@ function autoNextStepCalc(){
         const nx=x+dx,ny=y+dy;
         if(nx>=0&&ny>=0&&nx<MW&&ny<MH&&!EXPLORED[ny][nx]&&MAP[ny][nx]!==T.WALL){frontier=true;break;}
       }
-      const itemHere=ITEMS_ON.some(i=>i.x===x&&i.y===y);
+      const itemHere=ITEMS_ON.some(i=>i.x===x&&i.y===y&&tempting(i));
       if(frontier||itemHere){
         let cur=key(x,y);
         while(par.get(cur)!==start&&par.get(cur)!==null)cur=par.get(cur);

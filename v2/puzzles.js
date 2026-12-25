@@ -171,7 +171,7 @@ function layPuzzles(floor){
   for(const k of L)if(addRoom(k)){G.lastPz=k;break;}
   if(!due&&RAND()<.35){const k=L.find(q=>!PZ.some(r=>r.kind===q));if(k)addRoom(k);}
   if(RAND()<.45&&addRoom('treasure')){ // its key lies somewhere, or some monster has it
-    const foes=ENEMIES.filter(e=>!e.mini&&!e.guardian&&!e.flees);
+    const foes=ENEMIES.filter(e=>!e.mini&&!e.guardian&&!e.flees&&!e.hoard);
     if(foes.length&&RAND()<.5)pick(foes).key=true;
     else for(let t=0;t<60;t++){const r=ROOMS[rnd(ROOMS.length-1)],x=r.x+rnd(r.w)-1,y=r.y+rnd(r.h)-1;if(passable(x,y)&&MAP[y][x]===T.FLOOR&&!ITEMS_ON.some(i=>i.x===x&&i.y===y)){ITEMS_ON.push({x,y,name:'Small Key'});break;}if(t===59&&foes.length)foes[0].key=true;}
   }
@@ -292,6 +292,7 @@ function useTool(id,t,foe){
       elementAt(t.x,t.y,'fire');endPlayerTurn();});return;
   }
   sfx('bosshorn');chainFx(G,t);const d=decorAt(t.x,t.y);
+  if(foe&&foe.walled)flushOut(foe);
   if(foe&&foe.aloft)groundDrake(foe);
   else if(foe){
     if(foe.big||foe.boss){drag(G,foe.x,foe.y,1);msg(`The chain hauls you to the ${foe.name}.`,'loot');}

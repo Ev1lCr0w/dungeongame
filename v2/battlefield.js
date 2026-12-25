@@ -109,7 +109,7 @@ function showForecast(){
   let h='';
   if(!I.ok)h+=`<p class="no">${I.why}.</p>`;
   if(I.pct!==undefined)h+=`<p class="odds"><b>${I.pct}%</b> ${what?`${what} on`:word} ${name}</p>`;
-  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?` on ${I.foe.finalBoss?'':'the '}${name}`:''}</p>`;
+  else if(I.kind!=='move')h+=`<p class="odds">${what}${name?`${what?' on ':''}${I.foe.finalBoss?'':what?'the ':''}${name}`:''}</p>`;
   if(I.dmg&&I.foe)h+=`<p>Deals ${I.dmg[0]}–${I.dmg[1]}. It has ${I.foe.hp} hit points.</p>`;
   if(I.notes.length)h+=`<p>${I.notes.join(' ')}</p>`;
   if(I.warn)h+=`<p class="warn">${I.warn}</p>`;

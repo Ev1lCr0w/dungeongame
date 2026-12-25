@@ -102,6 +102,7 @@ function floorRing(x,y,r,col,a,spin=1){ // glowing sigil under champions and buf
   GLOWQ.push({x,y,r:r*1.25,col,a:a*.28});
 }
 function drawEnemy(e){
+  if(e.walled){drawWalled(e);return;}
   let lx=0,ly=0;if(e.lunge){lx=e.lunge.dx*e.lunge.t*20;ly=e.lunge.dy*e.lunge.t*16;}
   let hs=0;if(e.hitShake>0){hs=(R0()-.5)*e.hitShake*1.6;}
   const [id,opt,sc]=monArt(e),big=/dragon|lich/.test(id),float=id==='wraith'||id==='doppel'||id==='bat'||id==='lich';
@@ -118,13 +119,14 @@ function drawEnemy(e){
   const b=bakeCreature(id,e.asleep?'i0':poseOf((moving||e.aloft)&&id!=='wraith',!!e.lunge,seed,big),opt);
   const br=e.asleep?0:Math.sin(torchPhase*1.5+seed)*.012,lift0=float?6+Math.sin(torchPhase*1.3+seed)*4:0;
   e.air=(e.air||0)+((e.aloft?84:0)-(e.air||0))*.12;const lift=lift0+e.air+(e.aloft?Math.sin(torchPhase*2.4)*5:0);
-  const o={flip,s:sc,sy:1+br,a:e.asleep?.72:id==='wraith'||id==='doppel'?.88:1};
-  if(e.prone){o.rot=(flip?1:-1)*1.35;}
+  const o={flip,s:sc,sy:1+br,a:e.mist?.3:e.asleep?.72:id==='wraith'||id==='doppel'?.88:1};
+  if(e.prone||e.downT>0){o.rot=(flip?1:-1)*1.35;}
   if(e.flash>0)o.white='#fff2dc';
   blit(b,x,y-lift,o);if(!e.asleep)queueGlows(b,x,y-lift,o,.8+.2*Math.sin(torchPhase*2.6+seed));
   const top=y-lift-(id==='dragon'?112*sc:HEAD_H[id]||70)*(id==='dragon'?1:sc);
   if(e.hp<e.maxHp&&!(e.boss&&big))BARS.push({x:X,y:top-8,w:e.boss?64:38,f:e.hp/e.maxHp,c:e.boss?'#e08a2e':'#c9302f'});
   if(e.asleep&&!FIGHT)BARS.push({icon:'💤',x:X+16,y:top-4-Math.sin(torchPhase)*4});
+  drawDeep(e,X,Y,top);
   if(e.marked)BARS.push({icon:'🎯',x:X-20,y:top-6});
 }
 function drawPlayer(){
@@ -162,7 +164,7 @@ function drawProp(d){
   if(d.type==='torch'&&d.t>0){const r=roomOf(d.x,d.y),k=r&&!r.solved?.55+.75*Math.min(1,d.t/r.limit):1.2;drawFlame(x,y-43,k,'#ffa23a',d.x*3);}
   if(d.type==='pedestal'){drawIconAt(TOOLS[d.tool].icon,x,y-48+Math.sin(torchPhase*1.6)*3,38);GLOWQ.push({beam:1,x,y:y-20,h:130,w:22,col:'#ffd66a',a:.4});}
   if(d.prize)GLOWQ.push({beam:1,x,y:y-8,h:110,w:20,col:'#ffd66a',a:.34});
-  if(d.soul)drawJarLight(d,x,y);
+  if(d.soul)drawJarLight(d,x,y);if(d.lair)drawLair(d,x,y);
   const F=FLAMES[d.type];if(F)F.forEach(([fx2,fy,k],i)=>drawFlame(x+fx2,y+fy,k,d.type==='brazier'?B.fire:'#ffc25a',d.x*2+i));
   if(d.type==='oilbarrel'&&R0()<.02)PARTICLES.push({x:x+(R0()-.5)*20,y:y-20,vx:0,vy:.3,life:.5,col:'#c9964a',r:2,k:'mote'});
   if(d.type==='cauldron'&&R0()<.05)PARTICLES.push({x:x+(R0()-.5)*22,y:y-26,vx:0,vy:-.35,life:.8,col:'#8dffa0',r:3,k:'mote'});

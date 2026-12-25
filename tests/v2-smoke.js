@@ -11,7 +11,7 @@ const CHANGED = new Set([
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
   'makeVariant', 'upgradedName',
-  'checkSecrets', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
+  'checkSecrets', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -427,6 +427,60 @@ const checks = {
     const p = await arena(open, 0, { reducedMotion: 'reduce' }); assert.deepStrictEqual(await p.evaluate(async () => { shake = 20; critFlash = 1; await new Promise(r => setTimeout(r, 200)); return [calm(), shake, critFlash]; }), [true, 0, 0]);
     assert.strictEqual(await p.evaluate(() => { OPTS.shake = true; return calm(); }), false);
     for (const f of ['index.html', 'v2.html']) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert(/og:image" content="[^"]*share\.jpg/.test(h) && /og:description/.test(h), f); } assert(fs.statSync(path.join(ROOT, 'share.jpg')).size < 300000);
+  },
+  async 'trolls get up, and throw boulders'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      G.floor = 6; const { ok, done, settled, foe } = kit(), X = G.x, Y = G.y, fresh = (...a) => { closeGeneric(); ENEMIES = []; FIGHT = null; G.x = X; G.y = Y; G.hp = G.maxHp = 5000; const e = foe(...a); e.xp = 0; beginFight(false, e); return e; };
+      let e = fresh('troll', 1, 0); damageEnemy(e, 999, 'physical'); ok('falls, not dead', !e.dead && e.downT === 2 && !canAct(e) && FIGHT); endTurn(); await settled(); ok('still down', e.downT === 1 && FIGHT); endTurn(); await settled(); ok('gets up', !e.downT && e.hp === 160 && !e.dead);
+      damageEnemy(e, 999, 'physical'); ok('only once', e.dead);
+      e = fresh('troll', 1, 0); damageEnemy(e, 999, 'physical'); damageEnemy(e, 1, 'physical'); ok('a blow finishes it', e.dead);
+      e = fresh('troll', 1, 0); damageEnemy(e, 999, 'fire'); ok('fire keeps it down', e.dead);
+      e = fresh('troll', 6, 0); const o = foe('ogre', 1, 0); o.aware = true; e.plan = { k: 'lift' }; o.stunnedT = 3; endTurn(); await settled(); ok('lifts', e.boulder && e.plan.k === 'hurl' && VIEW.tele.has(K(X, Y))); const h = o.hp, me = G.hp; G.x = X - 4; endTurn(); await settled(); ok('misses you, hits the ogre', G.hp === me && o.hp < h && !e.boulder); return done();
+    });
+  },
+  async 'wraiths strike from the wall'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      G.floor = 6; const { ok, done, settled, foe } = kit(); G.hp = G.maxHp = 5000; G.y = 12; VIS = computeFOV(G.x, G.y); G.tools = { lantern: true };
+      const start = async () => { closeGeneric(); ENEMIES = []; FIGHT = null; G.x = 24; G.y = 12; const e = foe('wraith', 3, 0); beginFight(false, e); const w = wallNear(e); if (!w) throw new Error('no wall'); e.plan = { k: 'seep', ...w }; endTurn(); await settled(); return e; };
+      let e = await start(); ok('in the wall', e.walled && MAP[e.y][e.x] === T.WALL && e.plan.k === 'lunge' && VIEW.tele.has(K(G.x, G.y))); let h = e.hp; damageEnemy(e, 50, 'physical'); damageEnemy(e, 50, 'fire'); ok('nothing reaches it', e.hp === h); const I = intentAt(e.x, e.y, e); ok('and it says so', !I || (!I.ok && I.pct === undefined)); { const [lo, hi] = span(e.plan.dmg, e.bonusDmg); ok('the warning counts all of it', planTag(e)[1].includes(lo + '–' + hi)); }
+      const safe = [...VIEW.reach.keys()].find(k => !VIEW.tele.has(k)); ok('somewhere to go', !!safe); [G.x, G.y] = XY(safe); h = G.hp; endTurn(); await settled(); ok('dodged', G.hp === h); ok('out and open', !e.walled && MAP[e.y][e.x] === T.FLOOR && advantageOn(e, true));
+      e = await start(); useTool('lantern', e, e); await settled(); ok('lantern drives it out', !e.walled && e.lit && e.stunnedT === 1);
+      e = await start(); endFight(); ok('never left in a wall', !e.walled && MAP[e.y][e.x] === T.FLOOR); return done();
+    });
+  },
+  async 'vampires need their coffins'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); G.tools = { lantern: true };
+      const start = (cx = 32) => { closeGeneric(); ENEMIES = []; FIGHT = null; G.x = 20; G.y = 16; G.hp = G.maxHp = 5000; G.xp = 0; DECOR = cx ? [{ x: cx, y: 16, type: 'coffin', ...PROPS.coffin, lair: true }] : []; const e = foe('vampire', 2, 0); beginFight(false, e); damageEnemy(e, 210, 'physical'); return e; }, turn = async () => { endTurn(); await settled(); };
+      let e = start(); ok('mist at half', e.mist && e.plan.k === 'mist'); let h = e.hp; damageEnemy(e, 50, 'physical'); ok('blades pass through', e.hp === h); damageEnemy(e, 10, 'radiant'); ok('light does not', e.hp < h);
+      for (let i = 0; i < 5 && e.mist; i++) await turn(); ok('mends', !e.mist && e.hp >= 300 && !DECOR.length); damageEnemy(e, 200, 'physical'); ok('once only', !e.mist);
+      e = start(); interactDecor(DECOR[0]); await settled(); for (let i = 0; i < 5 && e.mist; i++) await turn(); ok('broken coffin', !e.mist && e.hp < 200);
+      e = start(); G.x = 31; for (let i = 0; i < 5 && e.mist; i++) await turn(); ok('barred', !e.mist && e.hp < 200 && DECOR.length === 1);
+      e = start(); useTool('lantern', e, e); await settled(); ok('lantern', !e.mist && e.stunnedT === 1); e = start(0); ok('no coffin, no mist', !e.mist); return done();
+    });
+  },
+  async 'floors 6 to 9 are laid out as planned'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    return p.evaluate(() => {
+      window.requestAnimationFrame = () => 0; enterFloor = updateSidebar = saveGame = msg = sfx = flash = spawnParticle = flashBanner = startDialogue = () => {}; const bad = [], no = w => bad.length < 6 && bad.push(w); let n = 0, vamps = 0, homes = 0, xp = {}; const t0 = performance.now();
+      while (performance.now() - t0 < 15000) for (const f of [6, 7, 8, 9]) {
+        G.tools = {}; loadFloor(f); n++; const dr = ENEMIES.filter(isDrake); if (dr.length !== [0, 1, 1, 2][f - 6]) no(`floor ${f}: ${dr.length} dragons`); (xp[f] = xp[f] || []).push(ENEMIES.reduce((s, e) => s + (e.hoard || e.mini || e.goblinLoot ? 0 : e.xp), 0) / 1.2);
+        const V = ENEMIES.filter(e => e.id === 'vampire' && ROOMS.some(r => e.x >= r.x && e.x < r.x + r.w && e.y >= r.y && e.y < r.y + r.h)).length; vamps += V; homes += DECOR.filter(d => d.lair).length; const h = ENEMIES.find(e => e.hoard); if ((f === 9) !== !!h) no('hoard'); if (h && (!h.asleep || ITEMS_ON.filter(i => i.hoard).length < 4)) no('poor hoard');
+        SECRETS.forEach(s => MAP[s.y][s.x] = T.FLOOR); const all = DECOR; DECOR = all.filter(q => !/smash|open/.test(q.interact || '') || q.lair); const E = ENEMIES; ENEMIES = []; const D = flood(G, 500, { doors: true }); ENEMIES = E; DECOR = all; let st; MAP.forEach((r, y) => r.forEach((t, x) => { if (t === T.STAIR) st = [x, y]; })); if (!D.has(K(...st))) no('a coffin blocks the way'); for (const e of E) if (!e.mini && ROOMS.some(r => e.x >= r.x && e.x < r.x + r.w && e.y >= r.y && e.y < r.y + r.h) && !N4.some(([a, b]) => D.has(K(e.x + a, e.y + b)))) no(e.name + ' cut off');
+      }
+      if (homes < vamps * .9) no(`${homes} coffins for ${vamps}`); if (bad.length) throw new Error(bad.join('; ')); return `${n} floors, ${homes}/${vamps} coffins, xp ` + Object.values(xp).map(a => Math.round(a.reduce((s, v) => s + v) / a.length)).join(' ');
+    });
+  },
+  async 'six potions, and a hoard with an owner'({ open }) {
+    const p = await arena(open, 0);
+    return p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); G.inv = { 'Health Potion': 4, 'Greater Potion': 1 }; const a = { x: G.x, y: G.y, name: 'Greater Potion' }, b = { x: G.x, y: G.y, name: 'Health Potion' }; ITEMS_ON = [a, b]; pickup(a); pickup(b); ok('sixth yes, seventh no', potions() === 6 && ITEMS_ON.length === 1); ok('auto-explore leaves it', !tempting(b)); G.gold = 9999; give('Greater Potion'); ok('gift at your feet', potions() === 6 && ITEMS_ON.length === 2);
+      G.inv['Health Potion'] = 9; pickup(b); ok('old packs keep theirs', potions() === 11); ITEMS_ON = [];
+      const e = foe('reddragon', 5, 0); e.hoard = e.asleep = true; e.aware = false; e.sleepTurns = 1e9; const g = { x: G.x + 1, y: G.y, name: '__gold', amt: 5, hoard: true }; ITEMS_ON.push(g); for (let i = 0; i < 4; i++) { waitTurn(); await settled(); } ok('lets you be', e.asleep && !FIGHT); tryMove(1, 0); await settled(); ok('until you touch it', !e.asleep && FIGHT); return done();
+    });
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');

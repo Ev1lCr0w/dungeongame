@@ -11,6 +11,9 @@ const RUMORS=[ // what the merchant has heard, soonest use first
   ['throat',5,'"When the breath is spent the throat glows, soft as butter. One moment, no more."'],
   ['ground',6,'"Half dead, they take wing. A bow will reach. A good hook will bring them down hard."'],
   ['water',6,'"Fire dragons sulk in water. The blue ones do worse: they cook themselves."'],
+  ['troll',5,'"Trolls don\'t stay down. Burn them, or hit them again while they\'re on the floor."'],
+  ['wall',5,'"A wraith goes into the wall and comes out swinging. Step off its line, then hit it. A lantern keeps it out."'],
+  ['coffin',6,'"Every vampire down there has a coffin. Smash it first, or stand by it, and there\'s nowhere to run."'],
   ['jars',7,'"The lich keeps his soul in three jars, in rooms marked with a jar. Leave one whole and he gets back up."'],
 ];
 const nextRumor=()=>RUMORS.find(([k,f])=>!knows(k)&&G.floor>=f);
@@ -123,6 +126,7 @@ function drakeAct(e,p,cb){ // the two turns in the air
 const breathless=e=>!e.aloft&&e.breathType==='fire'&&surfAt(e.x,e.y)==='water';
 function lightFoe(e){ // a lantern held on something that feeds on life
   if(!e.lifeSteal||e.finalBoss)return false;
+  flushOut(e);
   e.lit=3;spawnText(e.x,e.y-.6,'burns in the light','#ffe08a',16);msg(`The ${e.name} shrinks from the light. It cannot heal.`,'loot');learn('lit');return true;
 }
 // at the start of any foe's turn. True if that finished it.
