@@ -220,3 +220,8 @@ body:not(.mobile) #hud-acts{flex-wrap:wrap;justify-content:flex-end;overflow:vis
 .grp .gl{font-size:.86rem;line-height:1;color:var(--gold2)}.grp.open{border-image-source:var(--plate-hot)}.grp .sn2{bottom:auto;top:-5px}
 body.mobile #hud-acts{overflow:visible}
 body.mobile.infight .msg:nth-child(n+3){display:none}body.mobile #boss-bar{top:106px}
+/* paths and powers */
+.choice.power p{margin-top:3px}.choice .later{color:var(--muted);font-style:italic}.choice .ptag{margin-left:auto;font-size:.9rem;color:var(--muted);font-weight:400}
+#lv-other{align-self:center;margin:6px auto 0}#lv-list[hidden],#lv-other[hidden]{display:none}#lv-list{margin-top:10px}
+.pcard:focus-visible,.choice:focus-visible{outline:2px solid var(--witch);outline-offset:3px}
+.choice .pi{display:inline-flex;margin-right:8px;vertical-align:middle}

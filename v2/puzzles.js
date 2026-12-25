@@ -161,7 +161,7 @@ function addRoom(kind,o={}){
 function layPuzzles(floor){
   PZ=[];BOMBS=[];
   if(!G.tools)G.tools={};
-  delete G.inv['Small Key'];G.bombs=3;
+  delete G.inv['Small Key'];G.bombs=capped('trickster')?6:3;
   if(floor===10){layJars();return;}
   if(floor<2||floor>9)return;
   const due=Object.keys(TOOLS).find(t=>!G.tools[t]&&floor>=TOOLS[t].floor);
@@ -239,7 +239,7 @@ function tickBombs(){
 }
 function blowUp(b){
   spawnExplosion(b.x,b.y,2,'#ffb04a');sfx('fire');shake=Math.max(shake,14);
-  const dmg=roll('3d6')+G.floor*2;
+  const dmg=(roll('3d6')+G.floor*2)*flaskX();
   [...ENEMIES].forEach(e=>{if(!e.dead&&dist(e,b)<=1)damageEnemy(e,e.mini==='bombs'?dmg*2:dmg,'physical');});
   if(dist(G,b)<=1&&G.hp>0){LAST_HIT='a bomb';const d=saveForHalf(dmg,rollSavePlayer('dex',13));if(d>0)damagePlayer(d);}
   const n=DECOR.length;DECOR=DECOR.filter(d=>!(d.type==='boulder'&&dist(d,b)<=1));if(DECOR.length<n)msg('Stone bursts apart.','loot');
@@ -263,7 +263,8 @@ function chainFx(a,b){CHAIN={a,b:{x:b.x,y:b.y},t:1};}
 function toolIntent(t,foe,I){
   const id=AIM.name,Q=TOOLS[id],d=decorAt(t.x,t.y),straight=(t.x===G.x)!==(t.y===G.y);I.kind='tool';I.using=Q.name;
   if(!foe&&!floorTile(t.x,t.y)&&!SECRETS.some(s=>s.x===t.x&&s.y===t.y))return null;
-  if(FIGHT&&!FIGHT[Q.cost]){I.ok=false;I.why=`No ${Q.cost==='action'?'action':'bonus action'} left`;}
+  const qc=id==='bombs'?flaskCost():Q.cost;
+  if(FIGHT&&!FIGHT[qc]){I.ok=false;I.why=`No ${qc==='action'?'action':'bonus action'} left`;}
   else if(dist(t,G)>Q.range+(id==='hook'?1:0)){I.ok=false;I.why='Out of range';}
   else if(!los(G.x,G.y,t.x,t.y)){I.ok=false;I.why='Something is in the way';}
   if(id==='bombs'){I.radius=1;if(!(G.bombs>0)){I.ok=false;I.why='No bombs left on this floor';}else if(I.ok&&!foe&&(!floorTile(t.x,t.y)||(d&&d.solid)||pitAt(t.x,t.y))){I.ok=false;I.why='It needs open floor';}
@@ -282,7 +283,7 @@ function useTool(id,t,foe){
   const Q=TOOLS[id];AIM=null;TAPPED=null;KEYFOE=null;
   const hostile=foe||(id==='bombs'&&ENEMIES.find(e=>!e.dead&&inView(e)&&dist(e,t)<=1));
   if(!FIGHT&&hostile)beginFight(!hostile.aware,hostile);
-  if(!spend(Q.cost))return;busy=true;
+  if(!spend(id==='bombs'?flaskCost():Q.cost))return;busy=true;
   if(id==='bombs'&&foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){G.bombs--;sfx('miss');fireProjectile(G,foe,'#ffb04a',()=>{chokeOnBomb(foe);endPlayerTurn();});return;}
   if(id==='bombs'){G.bombs--;sfx('miss');fireProjectile(G,t,'#ffb04a',()=>{BOMBS.push({x:t.x,y:t.y,t:FIGHT?1:3});if(!FIGHT)msg('Hiss… three steps to get clear.','warn');endPlayerTurn();});return;}
   if(id==='lantern'){

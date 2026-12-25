@@ -11,7 +11,7 @@ const CHANGED = new Set([
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
   'makeVariant', 'upgradedName',
-  'checkSecrets', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
+  'enemyTrapCheck', 'damagePlayer', 'openLevelUp', 'openSpellMenu', 'checkSecrets', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -153,7 +153,7 @@ const checks = {
       learn('improved_critical'); ok('crit range', critOn() === 19);
       ENEMIES = []; learn('rage'); G.ragesUsed = 0; useFeature('rage'); for (let i = 0; i < 10; i++) startPlayerTurn(); ok('rage ends', !G.raging); useFeature('rage'); ok('rage limit', featUsed('rage'));
       // casters keep pace; resting is limited
-      G.level = 1; const a = cantrip('2d10'); G.level = 17; ok('cantrip growth', a === '2d10' && cantrip('2d10') === '5d10');
+      G.level = 1; const a = cantrip('2d10'); G.level = 17; ok('cantrip growth', a === '2d10' && cantrip('2d10') === '7d10');
       busy = false; TURN_PENDING = false; G.rests = 2; for (let i = 0; i < 4; i++) { G.hp = 1; shortRest(); await settled(); } ok('two rests per floor', G.rests === 0 && G.hp === 1);
       // trolls burn
       ENEMIES = []; SURF = {}; const t = foe('troll', 1); t.hp = 3000; damageEnemy(t, 1, 'fire'); ok('fire scorches trolls', t.scorched);
@@ -481,6 +481,59 @@ const checks = {
       G.inv['Health Potion'] = 9; pickup(b); ok('old packs keep theirs', potions() === 11); ITEMS_ON = [];
       const e = foe('reddragon', 5, 0); e.hoard = e.asleep = true; e.aware = false; e.sleepTurns = 1e9; const g = { x: G.x + 1, y: G.y, name: '__gold', amt: 5, hoard: true }; ITEMS_ON.push(g); for (let i = 0; i < 4; i++) { waitTurn(); await settled(); } ok('lets you be', e.asleep && !FIGHT); tryMove(1, 0); await settled(); ok('until you touch it', !e.asleep && FIGHT); return done();
     });
+  },
+  async 'levels bring a path, powers and a finisher'({ open }) {
+    const p = await arena(open, 4);
+    return p.evaluate(async () => {
+      const { ok, done } = kit(), pause = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector('#generic-panel ' + s), seen = [];
+      G.xp = lvlXP(15); checkLevelUp();
+      for (let i = 0; i < 200 && G.level < 16 || overlayOpen(); i++) { await pause(40); if (!overlayOpen()) continue; if (q('[data-path]')) { seen.push('path ' + G.level); ok('two paths', document.querySelectorAll('[data-path]').length === 2); q('[data-path="evoker"]').click(); } else if (q('[data-power]')) { seen.push('power ' + G.level + ' of ' + document.querySelectorAll('[data-power]').length); q('[data-power]').click(); } else if (q('[data-asi]')) q('[data-asi]:not(.disabled)').click(); else if (q('[data-pick="wizard"]')) { ok('others put away', document.getElementById('lv-list').hidden); q('[data-pick="wizard"]').click(); } }
+      ok(seen.join(), seen.join() === 'path 3,power 6 of 5,power 10 of 4,power 13 of 3'); ok('finisher', capped('evoker') && spellCost('Fireball') === 2 && reachOf(SPELLS.Fireball) === 3 && G.powers.length === 3);
+      G.classLevels = { fighter: 5 }; G.cls = CLASS_BY_ID.fighter; G.spells = null; applyClassLevel('wizard'); ok('no fireball for a dabbler', G.spells.includes('Fire Bolt') && !G.spells.includes('Fireball')); applyClassLevel('wizard'); applyClassLevel('wizard'); ok('three levels earn it', G.spells.includes('Fireball')); return done();
+    });
+  },
+  async 'every power works'({ open }) {
+    const p = await arena(open, 0), errs = []; p.on('pageerror', e => errs.push(e.message));
+    const n = await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), X = G.x, Y = G.y; let n = 0; const hit = q => { q.ac = -50; q.save = { dex: -50, con: -50 }; };
+      const base = (cls, o = {}) => { closeGeneric(); while (DLG) endDialogue(); FIGHT && endFight(); ENEMIES = []; DECOR = []; TRAPS = []; SURF = {}; PET = null; busy = TURN_PENDING = false; AIM = null; G.cls = CLASS_BY_ID[cls]; Object.assign(G, { x: X, y: Y, hp: 900, maxHp: 900, tempHP: 0, level: 13, classLevels: { [cls]: 13 }, path: {}, powers: [], used: {}, fx: {}, turnT: {}, slots: 13, maxSlots: 13, spells: G.cls.spells ? [...G.cls.spells] : null, sAbil: G.cls.sAbil || G.cls.prim, raging: false, hidden: false, lifeWard: false, weapon: { ...G.cls.weapon }, inv: { "Alchemist's Fire": 5 }, xp: 0, unbroken: '', stunnedT: 0, braced: false }, o); recalcFeats(); VIS = computeFOV(X, Y); };
+      const mk = (dx = 1, dy = 0, id = 'ogre') => { const e = foe(id, dx, dy); hit(e); e.xp = 0; e.hp = e.maxHp = 4000; return e; }, go = e => beginFight(false, e), cast = async (nm, t) => { castSpell(nm, t); for (let i = 0; i < 50 && busy; i++) await settled(); }, bump = async () => { tryMove(1, 0); await settled(); await settled(); }, pass = async () => { endTurn(); await settled(); }; let e, o, h;
+      for (const c in POWERS) for (const nm in POWERS[c]) { n++; const i = powerInfo(c, nm); if (!i.desc || i.desc.length < 20) ok('says little: ' + nm, false); if (iconURL(i.icon.replace(/️/g, '')) === null) ok('no icon: ' + nm, false); if (i.used) { base(c, { powers: [nm], raging: false }); e = mk(); o = mk(3, 1); go(e); const S = SPELLS[nm], b4 = JSON.stringify([e.hp, o.hp, G.x, G.fx, TRAPS.length, e.stunnedT, G.lifeWard, G.hidden, G.hp]); if (nm === 'Cleansing Light') G.hp = 100; await cast(nm, S.self ? null : S.tile === 'open' ? { x: X, y: Y + 3 } : e); ok(nm + ' does something', b4 !== JSON.stringify([e.hp, o.hp, G.x + G.y - Y, G.fx, TRAPS.length, e.stunnedT, G.lifeWard, G.hidden, G.hp])); ok(nm + ' is paid for', (S.bonus ? !FIGHT.bonus : !FIGHT.action || nm === 'Haste') && (S.limit ? usesLeft(nm) === S.limit - 1 : G.slots === 13 - S.cost)); if (SLOTS.length) ok(nm + ' on the bar', slots().some(s => s.name === nm)); } }
+      base('wizard', { powers: ['Frost Nova'] }); e = mk(2); go(e); await cast('Frost Nova'); ok('nova holds', foeSpeed(e) === 0); await pass(); ok('and it stays put', e.x === X + 2);
+      base('wizard', { powers: ['Haste'] }); e = mk(3); go(e); await cast('Haste'); ok('haste at once', FIGHT.action); await cast('Fire Bolt', e); ok('then done', !FIGHT.action); await pass(); await cast('Fire Bolt', e); ok('two a turn', FIGHT.action);
+      base('wizard', { path: { wizard: 'abjurer' } }); e = mk(3); go(e); await cast('Magic Missile', e); ok('abjurer shield', G.tempHP === 17);
+      base('wizard', { path: { wizard: 'evoker' }, powers: ['Wall of Fire'] }); e = mk(5); go(e); { const near = n => { setAim({ kind: 'spell', name: n }); const c = coverOf(intentAt(e.x, e.y, e)).length; AIM = null; return c; }; ok('previews show it all', near('Fireball') === 49 && near('Wall of Fire') === 5); await cast('Wall of Fire', e); ok('as drawn', Object.values(SURF).filter(s => s.k === 'fire').length === 5); } base('wizard', { path: { wizard: 'evoker' } }); SURF[K(X, Y)] = { k: 'fire', t: 9 }; h = G.hp; footing(G, true); ok('evoker walks in fire', G.hp === h);
+      base('cleric', { path: { cleric: 'war' } }); e = mk(); go(e); await cast('Sacred Flame', e); h = e.hp; ok('war strike offered', !FIGHT.action && canStrike()); await bump(); ok('war strike', e.hp < h && !FIGHT.bonus && !canStrike());
+      base('cleric', { path: { cleric: 'light' } }); e = mk(2, 0, 'vampire'); go(e); await cast('Sacred Flame', e); ok('light burns', e.lit === 3);
+      base('cleric', { powers: ['Hold Foe', 'Spirit Guardians', 'Sanctuary'] }); e = mk(2); go(e); await cast('Hold Foe', e); ok('held', e.stunnedT === 2); FIGHT.action = true; await cast('Spirit Guardians'); h = e.hp; await pass(); ok('spirits bite', e.hp < h);
+      base('cleric', { powers: ['Life Ward'] }); e = mk(9); go(e); await cast('Life Ward'); damagePlayer(5000); ok('life ward', G.hp === 300 && !G.lifeWard);
+      base('paladin', { path: { paladin: 'vengeance' } }); e = mk(7); go(e); const I = intentAt(e.x, e.y, e); ok('can charge', I && I.ok && I.charge); I.go(); for (let i = 0; i < 90 && (WALK || busy); i++) { if (WALK && !busy) walkTick(); await settled(); } ok('charged', dist(e, G) === 1 && e.hp < 4000);
+      base('paladin', { path: { paladin: 'devotion' } }); e = mk(); ok('devotion', soften(100, e) === 75); G.classLevels.paladin = 16; ok('perfected', soften(100, e) === 50);
+      base('paladin', { powers: ['Thunder Smite', 'Second Smite'], smiteArmed: 2 }); e = mk(); o = mk(1, 1); go(e); await bump(); ok('two smites', G.slots === 11 && o.hp < 4000 && e.x > X + 1 || G.slots <= 12 && o.hp < 4000);
+      base('fighter', { path: { fighter: 'battlemaster' } }); e = mk(); go(e); await bump(); ok('trips', e.prone); base('fighter', { powers: ['Unbroken'] }); damagePlayer(5000); ok('unbroken', G.hp === 225); damagePlayer(100); G.unbroken = G.floor + '/0'; ok('once a floor', !cheatDeath());
+      base('fighter', { powers: ['Shield Wall', 'Parry', 'Precise Strike'] }); e = mk(); e.atk = -99; go(e); ok('precise', advantageOn(e, true)); h = e.hp; e.plan = { k: 'melee' }; await pass(); ok('parry', e.hp < h); G.braced = true; ok('braced', soften(100, e) === 75);
+      base('barbarian', { path: { barbarian: 'berserker' }, raging: true, rageTurns: 9 }); e = mk(); go(e); ok('one more swing', readyStrike(e) === 2); base('barbarian', { path: { barbarian: 'titan' } }); e = mk(1, 0, 'reddragon'); e.big = true; go(e); tryShove(1, 0); await settled(); ok('shoves a dragon', e.x > X + 2);
+      base('barbarian', { powers: ['Cleave', 'Roar'] }); e = mk(); e.hp = 1; mk(1, 1); go(e); FIGHT.strikes = 1; FIGHT.action = false; await bump(); ok('cleave', FIGHT && FIGHT.strikes === 1);
+      base('rogue', { path: { rogue: 'assassin' }, powers: ['Poisoned Blade'] }); e = mk(); e.aware = false; readyStrike(e); ok('assassin', sureCrit(e)); base('rogue', { path: { rogue: 'trickster' }, powers: ['Poisoned Blade', 'Lay Trap'] }); e = mk(3); go(e); throwItem("Alchemist's Fire", e); await settled(); ok('trickster', FIGHT.action && !FIGHT.bonus);
+      e = mk(1, 1); TRAPS = [{ x: e.x, y: e.y, type: 'spike', mine: '5d8', disarmed: false }]; h = e.hp; enemyTrapCheck(e); ok('trap', e.hp <= h - 18); base('rogue', { powers: ['Poisoned Blade'] }); e = mk(); go(e); await bump(); h = e.hp; ok('venom', e.venom === 3); await pass(); ok('it bites', e.hp < h);
+      base('ranger', { path: { ranger: 'hunter' }, powers: ['Fire Arrows', 'Eagle Eye'] }); e = mk(4); o = mk(6); go(e); ok('eagle eye', advantageOn(e, false)); arrowHit(e); ok('pierces', e.hp < 4000 && o.hp < 4000);
+      base('ranger', {}); takePath('ranger', 'beastmaster'); ok('wolf', PET && PET.maxHp === 116); e = mk(); go(e); PET.hp = 0; PET.downed = true; endFight(); ok('gets up', !PET.downed && PET.hp > 80); PET = null; done(); return n;
+    }); if (errs.length) throw new Error(errs.join('; ')); return n + ' powers';
+  },
+  async 'a hero can be made and grown by keyboard'({ open }) {
+    const p = await open('v2.html'), key = async (...K) => { for (const k of K) { await p.keyboard.press(k); await p.waitForTimeout(25); } };
+    await p.focus('#btn-begin'); await key('Enter'); await p.waitForTimeout(200);
+    const to = async (grid, i) => { for (let n = 0; n < 40; n++) { if (await p.evaluate(([g, i]) => document.activeElement === document.getElementById(g).children[i], [grid, i])) return; await key('ArrowDown'); } throw new Error('never reached ' + grid); };
+    await to('gender-grid', 1); await key('Enter'); await to('race-grid', 2); await key('Space'); await to('class-grid', 5); await key('Enter');
+    assert(await p.evaluate(() => document.activeElement.parentElement.id === 'class-grid'), 'keeps its place'); assert.deepStrictEqual(await p.evaluate(() => [sel.gender, sel.race.id, sel.cls.id]), ['f', 'dwarf', 'cleric']);
+    await p.focus('#btn-start'); await key('Enter'); await p.waitForTimeout(400); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; busy = false; G.level = 2; G.classLevels = { cleric: 2 }; G.xp = lvlXP(2); checkLevelUp(); }); await p.waitForTimeout(400);
+    const [x, y] = await p.evaluate(() => [G.x, G.y]); await key('1'); await p.waitForTimeout(500); assert(await p.$('[data-path="war"]'), 'path offered'); await key('ArrowDown', 'ArrowDown', 'Enter'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.evaluate(() => [G.path.cleric, overlayOpen(), busy, G.x, G.y]), ['war', false, false, x, y]);
+  },
+  async 'saved heroes catch up on what they missed'({ open }) {
+    const p = await arena(open, 6); await p.evaluate(() => { ENEMIES = []; G.level = 11; G.classLevels = { paladin: 11 }; delete G.path; delete G.powers; delete G.used; delete G.fx; saveGame(); }); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => loadGame());
+    for (const s of ['[data-path="devotion"]', '[data-power="Banner"]', '[data-power="Second Smite"]']) { await p.waitForSelector(s); await p.click(s); await p.waitForTimeout(80); }
+    assert.deepStrictEqual(await p.evaluate(() => [overlayOpen(), busy, G.powers.length, owed().length]), [false, false, 2, 0]);
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');

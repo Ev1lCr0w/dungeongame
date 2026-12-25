@@ -15,7 +15,7 @@ function settleIn(ids,r){ // put a group down together
   return ids.map((id,i)=>{spawnMonster(id,...L[i]);return ENEMIES[ENEMIES.length-1];});
 }
 // armour is heavy by now: foes down here hit truer, and fall sooner
-function toughen(e){e.hp=e.maxHp=Math.ceil(e.maxHp*.6);e.atk+=G.floor-3;e.bonusDmg+=[3,9,17,25][G.floor-6];}
+function toughen(e){e.hp=e.maxHp=Math.ceil(e.maxHp*.9);e.atk+=G.floor-2;e.bonusDmg+=[3,9,17,25][G.floor-6];}
 function layDeep(floor){
   const D=DEEP[floor],last=ROOMS[ROOMS.length-1],guard=floor===7||floor===9;
   const rooms=shuffle(ROOMS.slice(1).filter(r=>!(guard&&r===last))),want=shuffle([...D.groups]).slice(0,D.n),mine=[];

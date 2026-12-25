@@ -71,6 +71,12 @@ Doors with a shield above them lead to rooms you can solve or ignore. The stairs
 
 Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off after your foes have moved, and the hookshot drags small foes to you and you to big ones. **Anything dragged or shoved into a pit is gone.**
 
+### Who your hero becomes
+
+At level 3 you choose one of two paths for your class. At 6, 10 and 13 you learn a power from a list of five, and at 16 your path is perfected. That makes 20 builds for each of the seven classes, before you take levels in a second one.
+
+Every menu works by keyboard too: arrow keys or `Tab` to move, `Enter` to pick, or press a choice's number.
+
 ### Bosses have openings
 
 They show them if you watch, and the merchant sells rumors. Skip this part if you'd rather find out yourself.
@@ -162,7 +168,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, and the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |

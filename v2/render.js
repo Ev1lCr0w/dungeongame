@@ -145,6 +145,7 @@ function drawPlayer(){
     const s=G.swing,k=Math.sin(Math.min(1,s.t)*Math.PI),base=Math.atan2(s.dy,s.dx),a1=base-1.25+2.5*s.t,col=G.weapon.name.includes('Flame')?'#ff9a3a':G.weapon.name.includes('Frost')?'#9fe4ff':'#fff0d0';
     ctx.save();ctx.translate(X,Y-28);for(let i=0;i<7;i++){ctx.globalAlpha=k*(.5-i*.065);ctx.strokeStyle=col;ctx.lineWidth=11-i*1.3;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,38+i*.6,a1-.22-i*.17,a1-i*.17);ctx.stroke();}ctx.restore();
   }
+  drawPowers(X,Y);
   if(G.shieldAC){const p=.5+.2*Math.sin(torchPhase*3);GLOWQ.push({x:X,y:Y-30,r:52,col:'#5fb8ff',a:.3});ctx.save();ctx.globalAlpha=p;ctx.strokeStyle='#a9dcff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(X,Y-30,30,42,0,0,6.29);ctx.stroke();ctx.fillStyle='rgba(110,180,255,.13)';ctx.fill();ctx.restore();}
 }
 function drawPet(){

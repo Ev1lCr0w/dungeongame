@@ -58,7 +58,7 @@ function drawBattleMarks(){ // in the shining pass
   if(I.ok&&I.path.length){let px=G.x,py=G.y;I.path.forEach(([x,y],i)=>{for(let j=1;j<=3;j++){const t=j/3;glowAt((px+(x-px)*t+.5)*TS,(py+(y-py)*t+.62)*TS,j===3?9:6,GILT,.9);}px=x;py=y;});}
   if(I.kind==='spell'||I.kind==='item'||I.kind==='shoot'||I.kind==='tool'){const n=8;for(let i=1;i<n;i++)glowAt((G.x+(I.tile.x-G.x)*i/n+.5)*TS,(G.y+(I.tile.y-G.y)*i/n+.4)*TS,5,I.ok?GILT:HURT,.7);}
   ctx.globalCompositeOperation='source-over';
-  if(I.radius){const S=new Set();if(I.radius===2){for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)if(floorTile(I.tile.x+x,I.tile.y+y))S.add(K(I.tile.x+x,I.tile.y+y));}else for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)if(floorTile(I.tile.x+x,I.tile.y+y))S.add(K(I.tile.x+x,I.tile.y+y));
+  if(I.radius||I.using==='Wall of Fire'){const S=new Set(coverOf(I));
     ctx.strokeStyle='#ffb45a';ctx.lineWidth=3;edgeOf(S,k=>S.has(k));ctx.stroke();ctx.fillStyle='rgba(255,150,60,.16)';S.forEach(k=>{const [x,y]=XY(k);ctx.fillRect(x*TS,y*TS,TS,TS);});}
   if(I.kind!=='move'){ // a turning ring around whatever is chosen
     const x=(I.foe?I.foe.rx??I.tile.x:I.tile.x)*TS+TS/2,y=(I.foe?I.foe.ry??I.tile.y:I.tile.y)*TS+TS*.84,r=I.foe&&/dragon$/.test(I.foe.id)?66:32;ctx.strokeStyle=I.ok?GILT:'#c9584a';ctx.lineWidth=3;
@@ -151,18 +151,19 @@ function cycleFoe(back){
 const SPELL_ICON={'Fire Bolt':'🔥','Magic Missile':'🌟','Sleep':'💤','Fireball':'💥','Shield Spell':'🛡','Sacred Flame':'☀','Toll the Dead':'💀','Cure Wounds':'❤','Bless':'✨','Guiding Bolt':'🌟','Healing Word':'💚',"Hunter's Mark":'🎯'};
 const FEAT_COST={second_wind:'bonus',rage:'bonus',cunning_dash:'bonus',lay_on_hands:'action',channel_heal:'action',turn_undead:'action',volley:'action'};
 const quickPotion=()=>['Health Potion','Greater Potion','Scroll of Healing'].find(n=>G.inv[n]>0);
+const powerIcon=n=>{for(const c in POWERS)if(POWERS[c][n])return POWERS[c][n][0];return '✨';};
 function slots(){
   const L=[],can=c=>!FIGHT||!c||FIGHT[c]||(c==='action'&&FIGHT.strikes>0);
   const add=(id,icon,name,cost,on,run,tip,off,n)=>L.push({id,icon,name,cost,on,run,tip,off:off||!can(cost),n,group:/^sp-/.test(id)?'Spells':/^(it-|potion|pack)/.test(id)?'Items':id==='weapon'?'Attack':id==='rest'?'Rest':'Skills'});
   add('weapon',`⟦${G.weapon.name}⟧`,G.weapon.name,'action',AIM?AIM.kind==='weapon':!casterDefault(),()=>setAim(casterDefault()||AIM?{kind:'weapon',name:G.weapon.name}:null),`${G.weapon.dmg} damage`);
-  (G.spells||[]).forEach(n=>{const s=SPELLS[n];if(!s)return;const d=casterDefault();
-    add('sp-'+n,SPELL_ICON[n]||'✨',n,s.bonus?'bonus':'action',AIM?AIM.kind==='spell'&&AIM.name===n:!!d&&d.name===n,()=>s.self?castSpell(n):setAim({kind:'spell',name:n}),s.desc+(s.cost?` Uses ${s.cost} spell slot${s.cost>1?'s':''}.`:''),s.cost>G.slots||(FIGHT&&!s.bonus&&!FIGHT.action),s.cost||'');});
+  allSpells().forEach(n=>{const s=SPELLS[n];if(!s)return;const d=casterDefault(),c=spellCost(n);
+    add((s.skill?'sk-':'sp-')+n,SPELL_ICON[n]||powerIcon(n),n,s.bonus?'bonus':'action',AIM?AIM.kind==='spell'&&AIM.name===n:!!d&&d.name===n,()=>s.self?castSpell(n):setAim({kind:'spell',name:n}),s.desc+(c?` Uses ${c} spell slot${c>1?'s':''}.`:''),c>G.slots||(s.limit&&usesLeft(n)<=0)||(FIGHT&&!s.bonus&&!FIGHT.action),s.skill?usesLeft(n):c||'');});
   (G.activeFeats||[]).filter(f=>ACTIVATABLE.includes(f)).forEach(f=>add('ft-'+f,ABIL_LABEL[f].split(' ')[0],FEAT_NAMES[f],FEAT_COST[f],f==='reckless'&&G.reckless,()=>useFeature(f),FEAT_DESC[f],featUsed(f)||(!FIGHT&&/action_surge|cunning_dash/.test(f))));
   if(G.race.id==='dragonborn')add('breath','🔥','Breath weapon','action',false,breathWeapon,'2d6 fire to every foe within 3 tiles. Once per rest.',G.breathUsed);
   add('shove','🤜','Shove','bonus',!!AIM&&AIM.kind==='shove',()=>setAim({kind:'shove',name:'shove'}),'Push a foe back, off balance or into something worse. Tip over a brazier.');
-  Object.keys(G.inv).filter(n=>G.inv[n]>0&&ITEMS[n]&&(ITEMS[n].use==='throw'||ITEMS[n].use==='scroll')).forEach(n=>add('it-'+n,`⟦${n}⟧`,n,'action',!!AIM&&AIM.name===n,()=>useItem(n),ITEMS[n].desc,false,G.inv[n]));
+  Object.keys(G.inv).filter(n=>G.inv[n]>0&&ITEMS[n]&&(ITEMS[n].use==='throw'||ITEMS[n].use==='scroll')).forEach(n=>add('it-'+n,`⟦${n}⟧`,n,ITEMS[n].use==='throw'?flaskCost():'action',!!AIM&&AIM.name===n,()=>useItem(n),ITEMS[n].desc,false,G.inv[n]));
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
-  for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
+  for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,t==='bombs'?flaskCost():Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
   add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)');
   if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. Two per floor.',(G.rests??2)<=0,G.rests??2);
   return L;

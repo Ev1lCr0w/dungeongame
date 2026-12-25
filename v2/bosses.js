@@ -18,7 +18,7 @@ const RUMORS=[ // what the merchant has heard, soonest use first
 ];
 const nextRumor=()=>RUMORS.find(([k,f])=>!knows(k)&&G.floor>=f);
 
-const boltDice=e=>e.p3?'6d8':e.p2?'5d8':'4d8';
+const boltDice=e=>e.p3?'8d8':e.p2?'7d8':'5d8';
 
 // ── SOUL JARS ──
 const souls=()=>DECOR.filter(d=>d.soul);
@@ -132,7 +132,7 @@ function lightFoe(e){ // a lantern held on something that feeds on life
 // at the start of any foe's turn. True if that finished it.
 function bossTick(e){
   if(e.throat&&!(e.stunnedT>0))e.throat=false;
-  if(e.lit>0){e.lit--;spawnParticle(e.x,e.y,'#ffe08a',8,1.2);damageEnemy(e,roll('1d6')+Math.floor(G.floor/2),'radiant');}
+  if(e.lit>0){e.lit--;spawnParticle(e.x,e.y,'#ffe08a',8,1.2);damageEnemy(e,(roll('1d6')+Math.floor(G.floor/2))*litHeat(),'radiant');}
   return e.dead;
 }
 function bossNotes(I,e,how){ // what the preview may say about an opening
