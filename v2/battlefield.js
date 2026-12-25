@@ -122,12 +122,14 @@ function placeForecast(){
   const el=document.getElementById('forecast'),I=NOW;if(!I||el.style.display==='none')return;
   const [x,y]=besideSpot(el,I.tile,I.foe&&/dragon$/.test(I.foe.id));el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
 }
+// the part of the screen a note may use: below the phone's clock and the floor's name, above the bar
+function clearView(){const $=id=>document.getElementById(id);return MOBILE?[$('floor-banner').offsetTop+38,$('hud').offsetTop+24]:[46,VH*ZOOM-110];}
 function besideSpot(el,tile,large,more=[]){ // beside a tile, wherever a note hides the least
-  const S=v=>v*ZOOM,w=el.offsetWidth,h=el.offsetHeight,cx=S((tile.x+.5)*TS-camX),cy=S((tile.y+.4)*TS-camY),W=VW*ZOOM,H=VH*ZOOM-110,g=S(large?84:44);
+  const S=v=>v*ZOOM,w=el.offsetWidth,h=el.offsetHeight,cx=S((tile.x+.5)*TS-camX),cy=S((tile.y+.4)*TS-camY),W=VW*ZOOM,[top,H]=clearView(),g=S(large?84:44);
   const boxes=TAGS.map(t=>[S(t.x-t.w/2-camX),S(t.y-t.h/2-camY),S(t.w),S(t.h)]).concat(ENEMIES.filter(e=>!e.dead&&inView(e)).map(e=>[S(e.x*TS-camX),S(e.y*TS-40-camY),S(TS),S(TS+40)]),[[S(G.x*TS-camX),S(G.y*TS-40-camY),S(TS),S(TS+40)]],more);
   let best=null,bs=1e9;
   for(const [x,y] of[[cx+g,cy-h/2],[cx-g-w,cy-h/2],[cx-w/2,cy+g],[cx-w/2,cy-g*1.6-h],[cx+g,cy+g*.6],[cx-g-w,cy+g*.6],[cx+g,cy-h-g],[cx-g-w,cy-h-g]]){
-    const X=Math.max(8,Math.min(W-w-8,x)),Y=Math.max(46,Math.min(H-h,y));let s=(Math.abs(X-x)+Math.abs(Y-y))*2;
+    const X=Math.max(8,Math.min(W-w-8,x)),Y=Math.max(top,Math.min(H-h,y));let s=(Math.abs(X-x)+Math.abs(Y-y))*2;
     for(const b of boxes)s+=Math.max(0,Math.min(X+w,b[0]+b[2])-Math.max(X,b[0]))*Math.max(0,Math.min(Y+h,b[1]+b[3])-Math.max(Y,b[1]));
     if(s<bs-1){bs=s;best=[X,Y];}
   }

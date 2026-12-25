@@ -68,7 +68,7 @@ function drawTip(now){ // every frame: keep the note by its subject, and light t
   if(overlayOpen()||DLG){document.getElementById('tip-note').classList.remove('on');return;}
   const el=document.getElementById('tip-note'),a=TIP.at,x=(a.rx??a.x),y=(a.ry??a.y),X=((x+.5)*TS-camX)*ZOOM,Y=((y+.4)*TS-camY)*ZOOM;el.classList.add('on');
   if(!TIP.off||TIP.offTurn!==tipTurnN){const f=document.getElementById('forecast'),r=f.style.display==='block'&&f.getBoundingClientRect(),s=canvas.getBoundingClientRect(),[bx,by]=besideSpot(el,{x,y},/dragon$/.test(a.id||''),r?[[r.left-s.left,r.top-s.top,r.width,r.height]]:[]);TIP.off=[bx-X,by-Y];TIP.offTurn=tipTurnN;}
-  const w=el.offsetWidth,h=el.offsetHeight;
-  el.style.transform=`translate(${Math.round(Math.max(8,Math.min(VW*ZOOM-w-8,X+TIP.off[0])))}px,${Math.round(Math.max(46,Math.min(VH*ZOOM-110-h,Y+TIP.off[1])))}px)`;
+  const w=el.offsetWidth,h=el.offsetHeight,[top,foot]=clearView();
+  el.style.transform=`translate(${Math.round(Math.max(8,Math.min(VW*ZOOM-w-8,X+TIP.off[0])))}px,${Math.round(Math.max(top,Math.min(foot-h,Y+TIP.off[1])))}px)`;
   const p=.5+.5*Math.sin(now/320);GLOWQ.push({x:(x+.5)*TS,y:(y+.45)*TS,r:46+6*p,col:'#ffd66a',a:.28+.22*p});
 }
