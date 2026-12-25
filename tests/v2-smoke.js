@@ -11,7 +11,7 @@ const CHANGED = new Set([
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
   'makeVariant', 'upgradedName',
-  'enemyTrapCheck', 'damagePlayer', 'makeElite', 'isUpgrade', 'spellSlotsFor', 'computeFOV', 'dropItem', 'startNewGamePlus', 'lichAct', 'openLevelUp', 'openSpellMenu', 'checkSecrets', 'armHintAutoHide', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
+  'enemyTrapCheck', 'damagePlayer', 'makeElite', 'isUpgrade', 'spellSlotsFor', 'computeFOV', 'dropItem', 'startNewGamePlus', 'lichAct', 'openLevelUp', 'openSpellMenu', 'checkSecrets', 'runShareText', 'armHintAutoHide', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -627,6 +627,21 @@ const checks = {
     await key('v'); await p.locator('.tr', { hasText: 'Flame Strike' }).click(); assert.deepStrictEqual(await p.evaluate(() => [AIM.name, TRAY, document.querySelector('[data-more]').classList.contains('on')]), ['Flame Strike', null, true]); await key('Escape');
     await p.evaluate(() => saveGame()); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => { loadGame(); }); assert.deepStrictEqual(await bar(), now, 'remembered'); await p.evaluate(() => { while (DLG) endDialogue(); busy = false; }); await key('v'); await p.click('[data-unpin]'); assert.deepStrictEqual(await bar(), first, 'back to the usual');
     await key('Escape'); await p.evaluate(() => { OPTS.tips = false; ENEMIES = []; endFight(); }); assert.strictEqual(await p.locator('#hud-acts .slot2', { has: p.locator('.sn2') }).count() > 0, true); assert.strictEqual(await p.evaluate(() => document.querySelector(`[data-i="${SLOTS.findIndex(s => s.id === 'rest')}"]`) !== null), true, 'rest has its own place'); return `${all.length} things, 10 on the bar`;
+  },
+  async 'the daily is one dungeon, however you play it'({ open }) {
+    const play = async (o = {}) => {
+      const p = await open('v2.html', o.view); await newHero(p, o.cls || 0, o.race || 0, '#btn-daily');
+      const all = await p.evaluate(async o => {
+        const shot = () => JSON.stringify([MAP, ENEMIES.filter(e => !e.mini).map(e => [e.id, e.x, e.y, e.name, o.hard ? 0 : e.maxHp]), DOORS.filter(d => !d.pz).map(d => [d.x, d.y]), ITEMS_ON.filter(i => i.name !== 'Small Key').map(i => [i.name, i.x, i.y, i.amt]), TRAPS.map(t => [t.x, t.y, t.type]), DECOR.filter(d => !d.pz && !/wolfcage|pz/.test(d.type)).map(d => [d.type, d.x, d.y]), SECRETS.map(s => [s.x, s.y, s.kind]), [...PITS]]), shop = () => { G.metMerchant = true; G.gold = 0; showShop(() => {}); const t = [...document.querySelectorAll('#generic-panel [data-buy]:not([data-buy="__rest"]) h4')].map(h => h.textContent).join(); closeGeneric(); busy = false; return t; };
+        while (DLG) endDialogue(); layPuzzles = () => {}; const out = []; for (let f = 1; f <= 10; f++) { for (let i = 0; i < (o.dice || 0) + f * (o.dice ? 1 : 0); i++) RAND(); if (o.wolf && f === 3) PET = { name: 'Ash', hp: 9, maxHp: 9, ac: 9, atk: 1, dmg: '1d4', x: G.x, y: G.y }; if (o.hard) G.diff = 'hard'; loadFloor(f); while (DLG) endDialogue(); out.push(shot()); if (f < 10 && !o.hard) out.push(shop()); }
+        return out;
+      }, o); await p.context().close(); return all;
+    };
+    const [base, dice, other, hard] = await Promise.all([play(), play({ dice: 7 }), play({ cls: 4, race: 2, wolf: true, dice: 3, view: { viewport: { width: 700, height: 500 } } }), play({ hard: true, dice: 1 })]);
+    base.forEach((s, i) => { const where = i % 2 ? `the shop after floor ${(i + 1) / 2}` : `floor ${i / 2 + 1}`; assert(s === dice[i], where + ' changes with the dice'); assert(s === other[i], where + ' changes with the hero'); });
+    const strip = s => JSON.stringify(JSON.parse(s).map((v, i) => i === 1 ? v.map(e => e.slice(0, 4)) : v)).replace(/Vial of Revive/g, 'Greater Potion'); /* Hardcore has no revives */ base.filter((s, i) => i % 2 === 0).forEach((s, i) => assert(strip(s) === strip(hard[i]), `floor ${i + 1} differs on Hardcore`)); assert(new Set(base).size === base.length, 'floors differ from one another');
+    const p = await open('v2.html'); await newHero(p, 0, 0, '#btn-daily'); const r = await p.evaluate(async () => { while (DLG) endDialogue(); const day = todaySeed, real = Date; const map = () => { loadFloor(5); return JSON.stringify([MAP, ENEMIES.map(e => [e.id, e.x])]); }, a = map(), n = runShareText('died').split('\n')[0]; todaySeed = () => day() + 1; const b = map(), n2 = runShareText('died').split('\n')[0]; G.daily = todaySeed(); const c = map(); G.daily = day(); saveGame(); todaySeed = day; const x = [RAND(), RAND()]; loadFloor(5); const y = [RAND(), RAND()]; return [a === b, n === n2, a !== c, x.join() !== y.join()]; });
+    assert.deepStrictEqual(r, [true, true, true, true], 'keeps its day past midnight; another day is another dungeon; the dice stay free'); await p.reload(); await p.waitForTimeout(400); assert.strictEqual(await p.evaluate(() => { loadGame(); const a = JSON.stringify(MAP); loadFloor(5); return a === JSON.stringify(MAP); }), true, 'and after coming back'); return '10 floors and 9 shops, four ways';
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');

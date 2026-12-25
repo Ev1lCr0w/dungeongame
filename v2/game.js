@@ -5,6 +5,10 @@
 let RAND=Math.random;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 function srand(seed){RAND=mulberry32(seed>>>0);}
+// In a daily, each floor and each shop is dealt from its own seed, so that nothing a hero does, owns or rolls can change it.
+const dailyDay=()=>G.daily===true?todaySeed():G.daily; // runs begun before the day was kept say only `true`
+function dealDaily(what){if(G.daily)srand(Math.imul(dailyDay()^Math.imul(what+1,0x9E3779B1),0x85EBCA6B)^((G.ng||0)*7919));}
+const freeDice=()=>{if(G.daily)RAND=Math.random;}; // fights stay as chancy as ever
 function todaySeed(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
 
 // ═══════════════════════════════════════════════════════════════
@@ -1566,6 +1570,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 //  FLOOR / LEVEL
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
+  dealDaily(floor);
   G.floor=floor;G.rests=restsPerFloor();G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
@@ -1680,7 +1685,7 @@ function loadFloor(floor){
     PET.x=s[0];PET.y=s[1];PET.rx=PET.x;PET.ry=PET.y;
   }
   // a caged wolf, desperate for a friend (only if you don't have one)
-  if(!PET&&floor<10&&RAND()<0.22){
+  if((!PET||G.daily)&&floor<10&&RAND()<0.22){ // a daily deals the cage to everyone, then clears it for those with a wolf
     for(let t=0;t<20;t++){
       const r=ROOMS[1+rnd(ROOMS.length-1)-1];if(!r)break;
       const x=r.x+rnd(Math.max(1,r.w-2)),y=r.y+rnd(Math.max(1,r.h-2));
@@ -1756,7 +1761,8 @@ function loadFloor(floor){
       }
     }
   }
-  layPuzzles(floor);if(G.ng)layCurses();layPits(floor);
+  if(PET)DECOR=DECOR.filter(d=>d.type!=='wolfcage');
+  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();dealDaily(floor+200);layPits(floor);freeDice();
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -2110,12 +2116,13 @@ function showShop(cb){
     ],()=>showShop(cb));
     return;
   }
-  sfx('shop');
+  sfx('shop');dealDaily(G.floor+300);
   // the merchant always carries a Vial of Revive plus 6 rotating wares (no vials in Hardcore)
   const stock=[...(G.diff==='hard'?[]:[{name:'Vial of Revive',price:90}]),...shuffle(SHOP_STOCK.map(s=>({...s}))).slice(0,6).sort((a,b)=>a.price-b.price)];
   // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
   if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
   if(inBlood())stock.splice(0,stock.length,...bloodStock(stock));
+  freeDice();
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.style.borderColor='#c9a227';
   let heard='';
@@ -2785,8 +2792,8 @@ function bestStats(){
 function bestLine(){const b=bestStats();return b?`<span style="color:#5dade2">Personal best: Floor ${b.depth} · ${b.kills} kills · ${b.gold}g</span><br>`:'';}
 // ── SHARE CARD: a copyable emoji summary of the run (great for Daily comparisons) ──
 function runShareText(result){
-  const d=new Date();
-  const dayN=Math.floor((d-new Date(d.getFullYear(),0,1))/864e5)+1;
+  const s=G.daily?dailyDay():todaySeed(),d=new Date(Math.floor(s/10000),Math.floor(s/100)%100-1,s%100); // the day it was begun
+  const dayN=Math.round((d-new Date(d.getFullYear(),0,1))/864e5)+1;
   const head=G.daily?`📅 Dread Lich Daily #${String(d.getFullYear()).slice(2)}${String(dayN).padStart(3,'0')}`:'🐉 Depths of the Dread Lich';
   const clsStr=Object.keys(G.classLevels).map(id=>`${CLASS_BY_ID[id].name} ${G.classLevels[id]}`).join('/');
   const diffTag=(G.diff==='hard'?' 💀':G.diff==='easy'?' 🌿':'')+(G.ng?` 🔁NG+${G.ng}`:'');
@@ -3046,7 +3053,7 @@ function startGame(){
   G={
     name,race:sel.race,cls:sel.cls,stats,
     gender:sel.gender,face:1,
-    diff:sel.diff||'normal',daily:DAILY_PENDING,
+    diff:sel.diff||'normal',daily:DAILY_PENDING&&todaySeed(),
     emoji:sel.gender==='f'?(sel.race.f||sel.race.emoji):(sel.race.m||sel.race.emoji),
     level:1,xp:0,gold:rnd(10)+5,
     classLevels:{[sel.cls.id]:1},
