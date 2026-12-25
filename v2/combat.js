@@ -72,8 +72,9 @@ function elementAt(x,y,type,r=0,make=false){
     else if(type==='lightning'&&s==='water'&&!zapped.has(K(a,b)))pool(a,b,'water').forEach(([p,q])=>zapped.add(K(p,q)));
   });
   lit.forEach(([a,b])=>{pour(a,b,'fire');spawnParticle(a,b,'#ff8a2e',3,1.2);});
-  if(lit.length){sfx('fire');const L=new Set(lit.map(([a,b])=>K(a,b)));DECOR.filter(d=>d.type==='oilbarrel'&&[...L].some(k=>dist({x:XY(k)[0],y:XY(k)[1]},d)<=1)).forEach(explodeBarrel);burnThose(L);}
+  if(lit.length){did('oil');sfx('fire');const L=new Set(lit.map(([a,b])=>K(a,b)));DECOR.filter(d=>d.type==='oilbarrel'&&[...L].some(k=>dist({x:XY(k)[0],y:XY(k)[1]},d)<=1)).forEach(explodeBarrel);burnThose(L);}
   if(zapped.size){
+    did('water');
     msg('Lightning leaps through the water!','magic');sfx('spell');
     zapped.forEach(k=>{const [a,b]=XY(k);spawnParticle(a,b,'#8fd8ff',4,1.6);const e=enemyAt(a,b);if(e)damageEnemy(e,roll('2d8')+G.floor,'lightning');if(G.x===a&&G.y===b){LAST_HIT='lightning in the water';damagePlayer(roll('2d8')+Math.floor(G.floor/2));}});
   }
@@ -128,7 +129,7 @@ function beginFight(surprise,victim){
   else if(!ENEMIES.some(alert)){const n=ENEMIES.filter(e=>!e.dead&&inView(e)).sort((a,b)=>dist(a,G)-dist(b,G))[0];if(!n)return;n.aware=true;}
   FIGHT={move:SPEED,action:true,bonus:true,strikes:0,round:1,lost:0};
   AUTO=false;WALK=null;QUEUED=null;rouse();G.turnT={};
-  if(surprise)ENEMIES.forEach(e=>{if(alert(e))e.surprised=true;});
+  if(surprise){did('ambush');ENEMIES.forEach(e=>{if(alert(e))e.surprised=true;});}
   ENEMIES.forEach(e=>{e.reacted=false;if(alert(e))planFor(e);});
   flashBanner(surprise?'Ambush!':'To arms!',surprise?'#8dffb8':'#e8a05a');
   msg(surprise?'They never saw you coming: your foes lose their first turn.':'You have been noticed. Your move.','warn');
@@ -148,7 +149,7 @@ function fightOver(){
 }
 function spend(kind,quiet){
   if(!FIGHT)return true;
-  if(FIGHT[kind]){FIGHT[kind]=false;if(kind==='action'&&G.again>0){G.again--;FIGHT.action=true;}return true;}
+  if(FIGHT[kind]){FIGHT[kind]=false;if(kind==='bonus')did('spare');if(kind==='action'&&G.again>0){G.again--;FIGHT.action=true;}return true;}
   if(!quiet){msg(`No ${kind==='action'?'action':'bonus action'} left this turn. Space ends it.`,'sys');spawnText(G.x,G.y-.5,kind==='action'?'no action':'no bonus action','#a8998a',13);sfx('miss');}
   return false;
 }
@@ -388,6 +389,7 @@ function readyStrike(e){
 function provoke(nx,ny,then){
   const L=G.disengaged||pw('Slippery')?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!gone(e)&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
   if(!L.length){then();return;}
+  did('leave');
   busy=true;
   const next=()=>{const e=L.shift();if(G.hp<=0||gameOver){busy=false;return;}if(!e){busy=false;then();return;}e.reacted=true;msg(`The ${e.name} lashes out as you turn away.`,'warn');enemyAttack(e,next);};
   next();
@@ -542,7 +544,7 @@ function throwItem(name,t){
     const sp=SPELLS[it.spell];msg(`You read the ${name}!`,'magic');sfx(sp.vfx==='fire'?'fire':'spell');
     fireProjectile(G,t,sp.col,()=>{landSpell(it.spell,sp,t);updateSidebar();endPlayerTurn();});return;
   }
-  sfx('miss');msg(`${G.name} throws a ${name.toLowerCase()}.`,'loot');
+  did('flask');sfx('miss');msg(`${G.name} throws a ${name.toLowerCase()}.`,'loot');
   fireProjectile(G,t,it.col,()=>{
     sfx('hit');spawnParticle(t.x,t.y,it.col,16,2);
     if(it.el==='oil')within(t.x,t.y,1,(x,y)=>{pour(x,y,'oil');const d=decorAt(x,y);if(d&&d.type==='brazier')elementAt(x,y,'fire',1);});

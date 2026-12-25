@@ -97,12 +97,13 @@
     <div id="dlg-box"><div class="dlg-portrait" id="dlg-portrait"></div><div class="dlg-words"><div class="dlg-name" id="dlg-name"></div><div class="dlg-text" id="dlg-text"></div><div class="dlg-hint">click or space ▸</div></div></div>
     <canvas id="minimap" width="110" height="76"></canvas>
     <div id="msg-log"></div>
-    <div class="hint" id="hint-box"><b>Exploring</b><br><kbd>WASD</kbd> or click to walk · <kbd>X</kbd> auto-explore<br><b>Fighting</b><br>Click a tile or a foe. You have 5 tiles, an action and a bonus action.<br><kbd>1</kbd>–<kbd>0</kbd> the bar below · <kbd>Shift</kbd>+direction shove<br><kbd>Tab</kbd> next foe · <kbd>Enter</kbd> strike · <kbd>Space</kbd> end turn<br><kbd>E</kbd> pack · <kbd>C</kbd> character · <kbd>O</kbd> options</div>
+    <div class="hint hidden" id="hint-box"><b>Exploring</b><br><kbd>WASD</kbd> or click to walk · <kbd>X</kbd> auto-explore<br><b>Fighting</b><br>Click a tile or a foe. You have 5 tiles, an action and a bonus action.<br><kbd>1</kbd>–<kbd>0</kbd> the bar below · <kbd>Shift</kbd>+direction shove<br><kbd>Tab</kbd> next foe · <kbd>Enter</kbd> strike · <kbd>Space</kbd> end turn<br><kbd>E</kbd> pack · <kbd>C</kbd> character · <kbd>O</kbd> options</div>
     <div id="hint-chip" title="Toggle controls legend">Controls</div>
     <!-- Touch controls (mobile only) -->
     <div id="stick-hint">Drag anywhere to move</div>
     <div id="m-stick" aria-hidden="true"><i></i></div>
     <div id="forecast" role="status"></div>
+    <div id="tip-note" role="status"></div>
     <div id="hud-tray"></div>
     <div id="hud">
       <button id="hud-face" aria-label="Character sheet" title="Character sheet (C)"><span class="sb-face" id="sb-face"></span></button>
@@ -131,6 +132,7 @@
 <script src="v2/deep.js"></script>
 <script src="v2/battlefield.js"></script>
 <script src="v2/stick.js"></script>
+<script src="v2/tips.js"></script>
 <script src="v2/game.js"></script>
 <script src="v2/powers.js"></script>
 <script src="v2/again.js"></script>

@@ -1329,7 +1329,7 @@ function heal(c,amt){
 //  TURN FLOW
 // ═══════════════════════════════════════════════════════════════
 function startPlayerTurn(){
-  TURN_PENDING=false;
+  TURN_PENDING=false;tipTurn();
   if(gameOver)return;
   if(G.hp<=0){busy=true;return;} // the fallen take no turn, and nothing regenerates them
   G.dodgedHit=false;
@@ -1404,7 +1404,7 @@ function tryShove(dx,dy){
   busy=true;if(dx)G.face=dx>0?1:-1;G.lunge={dx,dy,t:1};
   const titan=onPath('titan')&&e.id!=='lich'&&!e.aloft;
   if((e.big||e.boss)&&!titan){msg(`${G.name} shoves the ${e.name}… it doesn't budge an inch.`,'sys');sfx('miss');endPlayerTurn();return;}
-  sfx('hit');let moved=0;const far=(1+(mod(G.stats.str)>=3?1:0))*(titan?2:1);
+  did('shove');sfx('hit');let moved=0;const far=(1+(mod(G.stats.str)>=3?1:0))*(titan?2:1);
   while(moved<far){
     const tx=e.x+dx,ty=e.y+dy;
     if(pitAt(tx,ty)&&!enemyAt(tx,ty)){const bx=e.x,by=e.y;e.x=tx;e.y=ty;dropInPit(e,bx,by);moved=far;break;}
@@ -1437,7 +1437,7 @@ function tryMove(dx,dy,paid){
   if(dr&&dr.pz&&tryDoor2(dr))return;
   if(dr){
     if(FIGHT){if(FIGHT.move<1){msg('No movement left.','sys');return;}FIGHT.move--;}
-    dr.open=true;sfx('door');
+    dr.open=true;did('door');sfx('door');
     msg('You shove the heavy door open.','sys');
     shake=Math.max(shake,3);
     VIS=computeFOV(G.x,G.y);
@@ -1448,6 +1448,7 @@ function tryMove(dx,dy,paid){
   if(FIGHT&&!paid){
     const c=stepCost(nx,ny);
     if(FIGHT.move<c){msg(FIGHT.move?'The oil is too slow to cross with what movement is left.':'No movement left. Space ends your turn.','sys');spawnText(G.x,G.y-.5,'no movement','#a8998a',13);return;}
+    if(VIEW.tele.has(K(G.x,G.y))&&!VIEW.tele.has(K(nx,ny)))did('step');
     provoke(nx,ny,()=>{if(!FIGHT||FIGHT.over)return;FIGHT.move-=c;tryMove(dx,dy,true);});
     return;
   }
@@ -2433,6 +2434,7 @@ function shortRest(){
   if(FIGHT){msg('No rest in the middle of a fight.','warn');return;}
   if((G.rests??2)<=0){msg('You have rested all you can on this floor. The merchant camps by the stairs.','warn');return;}
   if(ENEMIES.some(e=>!e.dead&&VIS[e.y]&&VIS[e.y][e.x]&&dist(e,G)<=5)){msg('Too dangerous to rest — enemies near!','warn');return;}
+  did('rest');
   if(G.hp>=G.maxHp&&G.slots>=G.maxSlots&&!(G.activeFeats||[]).some(f=>f==='rage'?G.ragesUsed:f==='volley'?G.volleyUsed:featUsed(f))&&!Object.keys(G.used||{}).length){msg('You are already rested.','sys');return;}
   G.rests=(G.rests??2)-1;
   let h=Math.max(1,roll('1d'+G.hd)+mod(G.stats.con)+Math.floor(G.maxHp*0.4));
@@ -2572,7 +2574,7 @@ function useItem(name){
   if(it.use==='scroll'||it.use==='throw'){closeGeneric();setAim({kind:'item',name});msg(`Choose where to ${it.use==='throw'?'throw':'aim'} the ${name}.`,'sys');return;}
   // consumable
   if(FIGHT&&!FIGHT.bonus){closeGeneric();spend('bonus');return;}
-  if(FIGHT)FIGHT.bonus=false;
+  if(FIGHT){FIGHT.bonus=false;if(it.use==='heal')did('potion');did('spare');}
   G.inv[name]--;closeGeneric();busy=true;
   if(it.use==='heal'){let h=roll(it.val)*(it.type==='Potion'&&cursed('famine')?2:1);heal(G,h);msg(`${name}: restored ${h} HP.`,'heal');}
   else if(it.use==='cure'){G.poisonT=0;removeCond('Poisoned');removeCond('Frightened');msg('Cured of ailments!','heal');spawnParticle(G.x,G.y,'#27ae60',12);}
@@ -2691,6 +2693,7 @@ function openSettings(){
         <input id="opt-sfx" type="range" min="0" max="100" value="${Math.round(OPTS.sfx/0.9*100)}" style="flex:1"><span id="opt-sfx-v" style="width:38px;text-align:right">${Math.round(OPTS.sfx/0.9*100)}%</span></label>
     </div>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-dice" type="checkbox" ${OPTS.fullDice?'checked':''}> <span><b>Big dice for every attack</b><br>Slower, but you see each roll. Off, they appear only for skill checks.</span></label>
+    <label class="opt-low" style="margin-bottom:14px"><input id="opt-tips" type="checkbox" ${tipsOn()?'checked':''}> <span><b>Tips</b><br>Short notes the first time something useful comes up. <button class="btn-link" id="opt-tips-again" type="button">Show tips again</button></span></label>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-shake" type="checkbox" ${calm()?'':'checked'}> <span><b>Screen shake and flashes</b><br>Turn off if they bother you.</span></label>
     <label class="opt-low"><input id="opt-low" type="checkbox" ${OPTS.low?'checked':''}> <span><b>Low effects</b><br>Simpler light and fewer particles, for older phones.</span></label>
     <div class="panel-actions"><button class="btn btn-sm" id="opt-close">Done</button></div>`;
@@ -2699,6 +2702,8 @@ function openSettings(){
   mu.oninput=()=>{OPTS.music=mu.value/100*0.4;document.getElementById('opt-music-v').textContent=mu.value+'%';optsSave();applyVolumes();};
   sf.oninput=()=>{OPTS.sfx=sf.value/100*0.9;document.getElementById('opt-sfx-v').textContent=sf.value+'%';optsSave();applyVolumes();sfx('click');};
   document.getElementById('opt-dice').onchange=e=>{OPTS.fullDice=e.target.checked;optsSave();};
+  document.getElementById('opt-tips').onchange=e=>{OPTS.tips=e.target.checked;optsSave();if(!OPTS.tips)hideTip();};
+  document.getElementById('opt-tips-again').onclick=e=>{e.preventDefault();e.stopPropagation();resetTips();document.getElementById('opt-tips').checked=true;e.target.textContent='Done. They will start over.';};
   document.getElementById('opt-shake').onchange=e=>{OPTS.shake=e.target.checked;optsSave();};
   document.getElementById('opt-low').onchange=e=>{OPTS.low=e.target.checked;optsSave();if(canvas)resizeCanvas();};
   document.getElementById('opt-close').onclick=closeGeneric;
@@ -3226,14 +3231,11 @@ document.getElementById('hero-name').addEventListener('input',updateSummary);
 document.getElementById('btn-hall').onclick=openHall;
 document.getElementById('btn-opts').onclick=()=>{initAudio();openSettings();};
 document.getElementById('dlg-box').addEventListener('click',ev=>{ev.stopPropagation();advanceDialogue();});
-// controls legend: shown at run start, folds into a chip after 14s; chip toggles it
+// the list of keys, behind its button
 const hintBox=document.getElementById('hint-box');
 document.getElementById('hint-chip').addEventListener('click',ev=>{ev.stopPropagation();hintBox.classList.toggle('hidden');});
-let hintTimer=null;
 function armHintAutoHide(){
-  hintBox.classList.remove('hidden');
-  clearTimeout(hintTimer);
-  hintTimer=setTimeout(()=>hintBox.classList.add('hidden'),14000);
+  hintBox.classList.add('hidden'); // the tips do the telling now; the list waits behind its button
 }
 const contBtn=document.getElementById('btn-continue');
 (function refreshContinue(){

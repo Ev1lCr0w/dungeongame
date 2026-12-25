@@ -11,7 +11,7 @@ const CHANGED = new Set([
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
   'makeVariant', 'upgradedName',
-  'enemyTrapCheck', 'damagePlayer', 'makeElite', 'isUpgrade', 'spellSlotsFor', 'computeFOV', 'dropItem', 'startNewGamePlus', 'lichAct', 'openLevelUp', 'openSpellMenu', 'checkSecrets', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
+  'enemyTrapCheck', 'damagePlayer', 'makeElite', 'isUpgrade', 'spellSlotsFor', 'computeFOV', 'dropItem', 'startNewGamePlus', 'lichAct', 'openLevelUp', 'openSpellMenu', 'checkSecrets', 'armHintAutoHide', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -580,6 +580,28 @@ const checks = {
       const h = L.hp; damageEnemy(copies()[0], 5, 'physical'); ok('a copy bursts, and mends him', copies().length === 1 && L.hp > h); endTurn(); await settled(); ok('the fight goes on', FIGHT && !won); damageEnemy(L, 9999, 'physical'); ok('all gone with him', L.dead && !copies().length);
       L = start(); useTool('lantern', copies()[0], copies()[0]); await settled(); ok('lantern', !copies().length && !L.dead); damageEnemy(L, 10, 'physical'); ok('once only', !copies().length); G.ng = 0; L = start.call(null); G.ng = 0; return done();
     });
+  },
+  async 'each tip comes at its moment, and only then'({ open }) {
+    const p = await arena(open, 0);
+    const n = await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), shown = [], real = drawTip; drawTip = () => {}; let now = 1e6; const FLASK = "Alchemist's Fire";
+      const base = (o = {}) => { closeGeneric(); while (DLG) endDialogue(); FIGHT && endFight(); hideTip(); ENEMIES = []; DECOR = []; DOORS = []; SURF = {}; PITS = new Set(); busy = TURN_PENDING = false; AIM = null; Object.assign(G, { x: 24, y: 16, hp: 900, maxHp: 900, inv: {}, floor: 5, rests: 2, disengaged: false, powers: [], turnT: {}, xp: -1e9 }, o); VIS = computeFOV(24, 16); OPTS.tips = undefined; OPTS.tipsDone = {}; tipLast = -99; tipTurnN = 50; tipFloor = { f: 0, n: 0 }; };
+      const see = (id, why) => { for (const t of TIPS) if (t.id !== id) OPTS.tipsDone[t.id] = 2; tipCheck(now += 300); ok(`${id}: ${why || 'shown'}`, TIP && TIP.id === id && document.getElementById('tip-note').textContent.length > 12 && !/undefined|null/.test(document.getElementById('tip-note').textContent)); shown.push(id); }, not = (id, why) => { hideTip(); tipLast = -99; tipCheck(now += 300); ok(`${id}: ${why}`, !TIP); }, gone2 = id => ok(id + ': learned by doing', !TIP && tipSeen(id) === 2);
+      const fight = (id, dx, dy) => { const e = foe(id, dx, dy); beginFight(false, e); e.plan = { k: 'melee' }; refreshView(); return e; }; let e;
+      base({ floor: 1 }); DOORS = [{ x: 26, y: 16, open: false }]; see('door'); ok('beside the door', TIP.at === DOORS[0]); tryMove(1, 0); await settled(); tryMove(1, 0); await settled(); gone2('door');
+      base(); e = foe('ogre', 5, 0); see('ambush'); beginFight(true, e); gone2('ambush'); base(); foe('ogre', 9, 0); for (const t of TIPS) if (t.id !== 'ambush') OPTS.tipsDone[t.id] = 2; not('ambush', 'too far to matter');
+      base(); fight('ogre', 4, 0); see('plan'); base(); e = fight('ogre', 2, 0); e.plan = { k: 'smash', dmg: '3d8+6', tiles: around(G, 1) }; refreshView(); see('step'); tryMove(-1, 0); await settled(); tryMove(-1, 0); await settled(); gone2('step');
+      base({ inv: { 'Health Potion': 1 }, hp: 300 }); fight('ogre', 4, 0); see('potion'); useItem('Health Potion'); await settled(); gone2('potion'); base({ hp: 300 }); fight('ogre', 4, 0); for (const t of TIPS) if (t.id !== 'potion') OPTS.tipsDone[t.id] = 2; not('potion', 'none to drink');
+      base(); e = fight('orc', 1, 0); SURF[K(26, 16)] = { k: 'fire', t: 9 }; see('shove'); tryShove(1, 0); await settled(); gone2('shove'); base(); fight('orc', 1, 0); for (const t of TIPS) if (t.id !== 'shove') OPTS.tipsDone[t.id] = 2; not('shove', 'nothing behind it');
+      base({ inv: { [FLASK]: 1 } }); e = fight('orc', 4, 0); foe('orc', 5, 0).aware = true; see('flask'); throwItem(FLASK, e); await settled(); gone2('flask'); base(); fight('orc', 4, 0); foe('orc', 5, 0).aware = true; for (const t of TIPS) if (t.id !== 'flask') OPTS.tipsDone[t.id] = 2; not('flask', 'none to throw');
+      base({ inv: { [FLASK]: 1 } }); e = fight('orc', 4, 0); SURF[K(28, 16)] = { k: 'oil' }; see('oil'); elementAt(28, 16, 'fire'); gone2('oil'); base({ inv: { [FLASK]: 1 } }); fight('orc', 4, 0); SURF[K(28, 16)] = SURF[K(24, 16)] = { k: 'oil' }; for (const t of TIPS) if (t.id !== 'oil') OPTS.tipsDone[t.id] = 2; not('oil', 'not while you stand in it');
+      base({ inv: { 'Scroll of Lightning': 1 } }); fight('orc', 4, 0); SURF[K(28, 16)] = { k: 'water' }; see('water'); elementAt(28, 16, 'lightning'); gone2('water');
+      base(); e = fight('orc', 1, 0); FIGHT.action = false; see('leave'); e.asleep = true; not('leave', 'not from the helpless'); base(); fight('orc', 4, 0); FIGHT.action = false; see('spare'); base({ hp: 300 }); see('rest'); shortRest(); await settled(); gone2('rest');
+      ok('all twelve: ' + TIPS.map(t => t.id).filter(i => !shown.includes(i)), TIPS.every(t => shown.includes(t.id)));
+      base({ hp: 300 }); const only = () => TIPS.forEach(t => { if (t.id !== 'rest') OPTS.tipsDone[t.id] = 2; }); only(); tipCheck(now += 300); tipCheck(now += 9000); ok('stays two turns', TIP); tipTurnN += 2; tipCheck(now += 300); ok('then goes', !TIP && tipSeen('rest') === 1); tipCheck(now += 300); ok('with room between', !TIP); tipTurnN += 19; tipCheck(now += 300); ok('and comes back once', TIP); tipTurnN += 2; tipCheck(now += 9000); tipTurnN += 19; tipCheck(now += 300); ok('no nagging', !TIP && tipSeen('rest') === 2);
+      base({ hp: 300 }); only(); tipFloor = { f: '5/0', n: 2 }; tipCheck(now += 300); ok('two plain ones a floor', !TIP); G.floor = 6; tipCheck(now += 300); ok('and more on the next', TIP);
+      base({ hp: 300 }); localStorage.setItem('dnd_achv', JSON.stringify({ lichslayer: 'x' })); tipCheck(now += 300); ok('none for a winner', !TIP); resetTips(); tipCheck(now += 300); ok('unless asked for', TIP); OPTS.tips = false; tipCheck(now += 300); ok('off is off', !TIP); localStorage.removeItem('dnd_achv'); drawTip = real; done(); return shown.length;
+    }); assert(await p.evaluate(() => getComputedStyle(document.getElementById('tip-note')).pointerEvents === 'none' && document.getElementById('hint-box').classList.contains('hidden'))); return n + ' moments';
   },
   async 'panels own the keyboard'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.keyboard.press('e');

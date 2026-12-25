@@ -226,3 +226,7 @@ body.mobile.infight .msg:nth-child(n+3){display:none}body.mobile #boss-bar{top:1
 .pcard:focus-visible,.choice:focus-visible{outline:2px solid var(--witch);outline-offset:3px}
 .choice .pi{display:inline-flex;margin-right:8px;vertical-align:middle}
 .choice .boon{color:#8fe3b0}
+/* a tip: beside its subject, never in the way */
+#tip-note{position:absolute;left:0;top:0;z-index:11;pointer-events:none;width:max-content;max-width:230px;background:rgba(34,22,10,.95);border:1px solid var(--gold2);padding:7px 12px 8px;color:#ffe9b8;font-size:1.06rem;line-height:1.28;opacity:0;transition:opacity .25s}
+#tip-note.on{opacity:1}body.mobile #tip-note{max-width:200px}
+.btn-link{appearance:none;background:none;border:0;padding:0;color:var(--gold2);font:inherit;text-decoration:underline;cursor:pointer}
