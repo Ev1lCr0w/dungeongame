@@ -482,6 +482,7 @@ function makeVariant(base,rarity){
     if(b.ac)v.ac=b.ac+m;
     if(b.slot==='weapon')v.atk=(b.atk||0)+m;
     if(b.maxhp)v.maxhp=b.maxhp+5*m;
+    if(name.endsWith('Ring of Regeneration'))v.maxhp=5*m; // its healing only grows at legendary, so rare needs something of its own
     if(b.dodge)v.dodge=+(b.dodge+0.05*m).toFixed(2);
     if(b.regen&&rarity==='legendary')v.regen=b.regen+1;
     if(b.save&&rarity==='legendary')v.save=b.save+1;
