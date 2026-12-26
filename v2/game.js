@@ -817,7 +817,7 @@ function triggerTrap(t){
   const twist=rollSavePlayer('dex',12+Math.floor(G.floor/2));d=saveForHalf(d,twist);
   if(twist){msg(`${def.msg} — you twist aside! ${d} damage.`,'warn');}
   else msg(`${def.msg} — ${d} damage!`,'warn');
-  if(def.dtype==='fire'&&G.fireResist)d=Math.floor(d/2);
+  if(def.dtype==='fire')d=fireproof()?0:G.fireResist?Math.floor(d/2):d;
   sfx('hit',trapSound(t));shake=Math.max(shake,7);
   spawnExplosion(t.x,t.y,1,def.col);
   LAST_HIT=`a ${t.type} trap`;
@@ -1134,6 +1134,7 @@ function killEnemy(e){
   else if(RAND()<.25){dropItem(e.x,e.y,RAND()<.5?'Health Potion':'Scroll of Healing');}
   if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
   if(e.finalBoss){ENEMIES=ENEMIES.filter(q=>!q.decoy);setTimeout(()=>victory(),900);return;}
+  toll(e);
   if(e.mini)miniDown(e);if(G.ng)ngSpoils(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
@@ -1147,7 +1148,7 @@ const grow=(dice,every)=>{const [n,d]=dice.split('d').map(Number);return (n+Math
 const cantrip=dice=>{const [n,d]=dice.split('d').map(Number);return (n+(G.level>=5)+(G.level>=8)+(G.level>=11)+(G.level>=14)+(G.level>=17))+'d'+d;};
 // seasoned casters turn magic aside
 const ward=d=>hasFeat('empowered_evocation')||hasFeat('potent_spellcasting')?Math.ceil(d/2):hasFeat('aura')?Math.ceil(d*.65):d;
-const spellPower=()=>2*(G.soulPower||0)+(onPath('evoker')?Math.ceil(G.level*(capped('evoker')?1.5:.5)):0)+(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
+const spellPower=()=>2*(G.soulPower||0)+crownBonus()+(onPath('evoker')?Math.ceil(G.level*(capped('evoker')?1.5:.5)):0)+(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
 function spellAttack(c,e,dmgDice,type){
   let atk=mod(c.stats[c.sAbil])+profBonus(c.level);
   let d20=rnd(20);if(advantageOn(e,false)){d20=Math.max(d20,rnd(20));e.guided=false;}
@@ -1232,14 +1233,14 @@ function lichBolt(e,cb,dice){
       msg(`Vol'tharix's dread bolt misses (${atk} vs AC ${ac}).`,'sys');
       spawnText(G.x,G.y,'miss','#9b8870',14);cb();return;
     }
-    const d=soften(ward(roll(dice)+Math.floor((e.bonusDmg||0)/2)),e);
+    const sent=roll(dice)+Math.floor((e.bonusDmg||0)/2),d=mirror(e,soften(ward(sent),e),sent);
     hear('necrotic-hit');msg(`A dread bolt sears ${G.name} for ${d} necrotic!`,'hit');
     spawnParticle(G.x,G.y,'#a569bd',14,2);
     LAST_HIT="Vol'tharix's dread bolt";
     damagePlayer(d);
     const drink=e.lit?0:Math.floor(d/2);
     e.hp=Math.min(e.maxHp,e.hp+drink);spawnText(e.x,e.y,'+'+drink,'#c0392b',13);
-    cb();
+    sendBack();cb();
   });
 }
 function lichSummon(e,n){
@@ -1292,7 +1293,7 @@ function enemyAttack(e,cb){
   // elite elemental riders
   if(G.hp>0&&(trait(e,'blazing')||trait(e,'frozen'))){
     const el=trait(e,'blazing')?'fire':'frost';
-    let x=roll('1d4');if(el==='fire'&&G.fireResist)x=Math.floor(x/2);
+    let x=roll('1d4');if(el==='fire')x=fireproof()?0:G.fireResist?Math.floor(x/2):x;
     if(x>0){msg(`${el==='fire'?'Searing heat':'Biting frost'} burns for ${x} more!`,'hit');spawnParticle(G.x,G.y,ELEM_COL[el],8);damagePlayer(x);}
   }
   if(e.lifeSteal&&!e.lit&&e.hp>0&&e.hp<e.maxHp){e.hp=Math.min(e.maxHp,e.hp+Math.floor(dmg/2));spawnText(e.x,e.y,`+${Math.floor(dmg/2)}`,'#c0392b',13);}
@@ -1368,7 +1369,7 @@ function startPlayerTurn(){
   busy=false;
   updateSidebar();
   if(G.hp<=0)return;
-  saveGame(); // checkpoint once per full round
+  saveGame();markTurn(); // checkpoint once per full round
   if(G.stunnedT>0){ // the lost turn passes by itself
     G.stunnedT--;msg(`${G.name} is stunned and loses a turn!`,'warn');spawnText(G.x,G.y-0.4,'stunned','#aed6f1',15);
     removeCondIf('Stunned',G.stunnedT<=0);
@@ -1435,7 +1436,7 @@ function tryShove(dx,dy){
 function tryMove(dx,dy,paid){
   if(busy||gameOver||DLG)return;
   const nx=G.x+dx,ny=G.y+dy;
-  const e=enemyAt(nx,ny);
+  const e=ghosting()&&WALK&&WALK.path.length?null:enemyAt(nx,ny); // in the Wayfarer's Boots, on through
   if(e&&gone(e)){msg(e.walled?'It is inside the wall.':'Weapons pass through mist.','sys');return;}
   if(e&&e.aloft){msg(`The ${e.name} is in the air, out of reach.`,'sys');return;}
   if(e){const more=readyStrike(e);if(more<0)return;busy=true;playerMeleeAttack(e,more);return;}
@@ -1579,7 +1580,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
   dealDaily(floor);
-  G.floor=floor;G.rests=restsPerFloor();G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
+  PAST=[];G.floor=floor;G.rests=restsPerFloor();G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
   EXPLORED=Array.from({length:MH},()=>Array(MW).fill(false));
@@ -2131,6 +2132,7 @@ function showShop(cb){
   // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
   if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
   if(inBlood())stock.splice(0,stock.length,...bloodStock(stock));
+  relicOffer();
   freeDice();drawShop(stock,cb); // see shop.js
 }
 
@@ -2519,22 +2521,19 @@ const SAVE_KEY='dreadlich_v2_save'; // v1 and v2 runs never touch each other
 const WON_KEY='dreadlich_v2_won'; // the last hero to win waits here, apart from the run in progress
 function saveGame(key=slotKey()){
   if(gameOver||!G.cls||(STALE&&key!==WON_KEY))return;
-  try{
+  try{localStorage.setItem(key,JSON.stringify(packGame()));}catch(e){saveFailed();}
+}
+function packGame(){ // the whole run, as it is kept
     const extra={};
     for(const k in ITEMS)if(!BASE_ITEM_KEYS.has(k))extra[k]=ITEMS[k];
-    const data={v:1,tab:TAB,
+    return {v:1,tab:TAB,
       g:{...G,race:G.race.id,cls:G.cls.id,lunge:null},
       map:MAP,rooms:ROOMS,explored:EXPLORED,
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null,trail:null,trailEnd:0})),
       items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
-    localStorage.setItem(key,JSON.stringify(data));
-  }catch(e){saveFailed();}
 }
 function clearSave(key=slotKey()){if(STALE)return;try{localStorage.removeItem(key);}catch(e){}}
-function loadGame(key=SAVE_KEY){
-  try{
-    const data=JSON.parse(localStorage.getItem(key)||'null');
-    if(!data||!data.g)return false;
+function takeUp(data){ // and set out again
     Object.assign(ITEMS,data.extraItems||{});
     for(const k in data.extraItems||{})if(ITEMS[k].slot)ITEMS[k].desc=gearDesc(ITEMS[k],k); // older saves carried stale text
     G=data.g;
@@ -2547,6 +2546,12 @@ function loadGame(key=SAVE_KEY){
     PARTICLES=[];FLOATERS=[];ANIMS=[];GHOSTS=[];
     THEME=themeFor(G.floor);initMotes();buildWallDeco();initFog();
     gameOver=false;busy=false;TURN_PENDING=false;QUEUED=null;AIM=null;WALK=null;FIGHT=data.fight||null;SURF=data.surf||{};PZ=data.pz||[];PITS=new Set(data.pits||[]);BOMBS=data.bombs||[];if(!G.tools)G.tools={};if(FIGHT)FIGHT.over=false;
+}
+function loadGame(key=SAVE_KEY){
+  try{
+    const data=JSON.parse(localStorage.getItem(key)||'null');
+    if(!data||!data.g)return false;
+    takeUp(data);PAST=[];
     document.getElementById('s-title').style.display='none';
     document.getElementById('s-create').style.display='none';
     document.getElementById('s-game').style.display='flex';

@@ -170,6 +170,7 @@ function slots(){
   Object.keys(G.inv).filter(n=>G.inv[n]>0&&ITEMS[n]&&(ITEMS[n].use==='throw'||ITEMS[n].use==='scroll')).forEach(n=>add('it-'+n,`⟦${n}⟧`,n,ITEMS[n].use==='throw'?flaskCost():'action',!!AIM&&AIM.name===n,()=>useItem(n),ITEMS[n].desc,false,G.inv[n]));
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
   for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,t==='bombs'?flaskCost():Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
+  if(relic('hourglass'))add('rl-glass','⟦Drowned Hourglass⟧','Hourglass','',false,turnGlass,glassSpent()?'Its sand is spent on this floor.':'Take back your whole last turn, and everything that followed. Once a floor, in a fight.',!FIGHT||glassSpent()||!PAST.length);
   add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)'+(packUpgrade()?'. Something in it beats what you wear.':''));L.at(-1).up=packUpgrade();
   if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. '+(restsPerFloor()>1?'Two':'One')+' per floor.',(G.rests??2)<=0,G.rests??2);
   return L;
@@ -188,7 +189,7 @@ function renderActions(){
 const BAR_MAX=10,OWN_PLACE=['pack','rest'];let BAR=[]; // the pack and rest are always on the bar, outside the ten
 function barRank(s,d){ // lower is kept first
   if(d&&s.id==='sp-'+d.name)return 0;if(s.id==='weapon')return d?6:0;if(s.id==='potion')return 1;
-  const n=s.id.slice(3);if((G.powers||[]).includes(n))return 2;if(/^ft-|^breath/.test(s.id))return 3;if(/^sp-/.test(s.id))return /^(Toll the Dead|Bless|Sleep)$/.test(n)?4.5:4;if(/^tl-/.test(s.id))return 5;if(s.id==='shove')return 5.5;return 7;
+  const n=s.id.slice(3);if((G.powers||[]).includes(n))return 2;if(/^ft-|^breath/.test(s.id))return 3;if(/^sp-/.test(s.id))return /^(Toll the Dead|Bless|Sleep)$/.test(n)?4.5:4;if(/^tl-/.test(s.id))return 5;if(s.id==='rl-glass')return 1.5;if(s.id==='shove')return 5.5;return 7;
 }
 function barSlots(){ // → places in SLOTS, in their usual order
   const L=SLOTS.map((s,i)=>i).filter(i=>!OWN_PLACE.includes(SLOTS[i].id)),{pack,...P}=G.bar||{}; // older saves may have sent the pack away

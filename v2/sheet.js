@@ -35,6 +35,7 @@ function drawSheet(){
       ${noted('Powers',(G.powers||[]).join(', '))}
       ${noted('Spells',(G.spells||[]).join(', '))}
       ${PET?noted(PET.name,PET.downed?'Your wolf is down':`Your wolf, ${PET.hp} of ${PET.maxHp} health`):''}
+      ${noted('Relics',(G.relicsOn||[]).map(id=>`<b>${RELICS[id].name}:</b> ${relicAbout(id)}`).join('<br>'))}
       ${G.ng?noted(`New Game+${G.ng}`,(G.curses||[]).map(c=>`<b>${CURSES[c][0]}:</b> ${CURSES[c][2]} ${CURSES[c][3]}`).join('<br>')||'No curses'):''}
       </div>
       <div class="worn">${DOLL_ORDER.map(s=>{const n=wornIn(s),it=ITEMS[n];return `<div class="${n?'':'none'}"><span class="ic">${it&&it.sym||SLOT_ICONS[s]}</span><span style="${it&&it.rarity?`color:${it.col}`:''}">${n||`no ${s}`}</span></div>`;}).join('')}</div>

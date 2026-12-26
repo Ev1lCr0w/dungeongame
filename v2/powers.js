@@ -137,7 +137,7 @@ function moreSwings(){ // beyond the usual, once a turn
 }
 const powerSpan=e=>{ // what a preview can promise
   let s=[0,0];const add=(a,b)=>{s=[s[0]+a,s[1]+b];},t=pTurn();
-  if(G.soulPower)add(2*G.soulPower,2*G.soulPower);
+  if(G.soulPower)add(2*G.soulPower,2*G.soulPower);{const c=crownBonus();if(c)add(c,c);}
   if(pw('Blood Fury')){const f=fury();add(f,f);}if(onPath('hunter')&&G.weapon.ranged){const h=Math.ceil(G.level*.4);add(h,h);}if(onPath('vengeance'))add(2,16);if(t.charge)add(...(capped('vengeance')?[5,40]:[2,16]));
   if(FIGHT&&!FIGHT.action&&!FIGHT.strikes&&warReady())add(...(capped('war')?[8,64]:[4,32]));
   if(onPath('battlemaster')&&!t.trip){if(capped('battlemaster'))add(3,24);else if(e.big||e.boss)add(2,16);}
@@ -145,7 +145,7 @@ const powerSpan=e=>{ // what a preview can promise
 };
 const fury=()=>Math.floor((1-G.hp/G.maxHp)*(3+G.level*.6));
 function blowBonus(e,crit){ // added before the blow lands
-  let d=2*(G.soulPower||0);const t=pTurn();
+  let d=2*(G.soulPower||0)+crownBonus();const t=pTurn();
   if(pw('Blood Fury'))d+=fury();if(onPath('hunter')&&G.weapon.ranged)d+=Math.ceil(G.level*.4);
   if(onPath('vengeance')){d+=roll('2d8');if(t.charge){d+=roll(capped('vengeance')?'5d8':'2d8');t.charge=false;if(capped('vengeance'))e.prone=true;}}
   if(G.warNow){const w=roll(capped('war')?'8d8':'4d8');d+=w;G.warNow=false;heal(G,Math.ceil(w/2));}

@@ -664,6 +664,52 @@ const checks = {
     assert.deepStrictEqual(await p.evaluate(() => [G.name, G.floor, G.ng, G.gold, G.curses.length, busy, !!winner()]), ['Mira', 6, 1, 777, 1, false, false]); await back(); await p.click('#btn-continue'); assert.deepStrictEqual(await p.evaluate(() => [G.name, G.floor, G.ng]), ['Mira', 6, 1]);
     await p.evaluate(() => { while (DLG) endDialogue(); G.floor = 10; ENEMIES = []; FIGHT = null; saveGame(); }); await back(); await p.click('#btn-continue'); await p.waitForSelector('#vic-ng'); assert(await p.evaluate(() => !!winner()), 'closed in the last second');
   },
+  async 'every relic does what it says'({ open }) {
+    const p = await arena(open, 0);
+    await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), wait = t => new Promise(r => setTimeout(r, t)), wear = (...L) => { G.relics = [...new Set([...(G.relics || []), ...L])]; G.relicsOn = L; }, clear = () => { ENEMIES = []; FIGHT = null; SURF = {}; BOMBS = []; WALK = null; AIM = null; busy = false; TURN_PENDING = false; G.x = G.rx = 24; G.y = G.ry = 16; G.hp = G.maxHp; G.stunnedT = 0; VIS = computeFOV(G.x, G.y); };
+      G.ng = 1; G.level = 17; G.tools = { lantern: 1, bombs: 1, hook: 1 };
+      // crown
+      G.gold = 1600; wear(); const w0 = weaponSpan({ hp: 9, maxHp: 9, aware: true }, true)[0], s0 = spellPower(); wear('crown'); ok('crown hits', weaponSpan({ hp: 9, maxHp: 9, aware: true }, true)[0] === w0 + 6 && spellPower() === s0 + 6); G.gold = 99999; ok('crown stops', crownBonus() === 20);
+      // ember heart
+      wear('ember'); SURF[K(G.x, G.y)] = { k: 'fire', t: 5 }; G.hp = 500; footing(G, true); ok('fire does not burn', G.hp === 500); footing(G, false); ok('fire mends', G.hp === 554); G.relicsOn = []; footing(G, false); ok('without it, fire burns', G.hp < 554); clear();
+      // boots
+      wear('boots'); let e = foe('orc', 1, 0); foe('orc', 1, 1); foe('orc', 1, -1); beginFight(false, e); ok('boots move', FIGHT.move === 10); refreshView(); ok('through', VIEW.reach.get(K(26, 16)) && VIEW.reach.get(K(26, 16)).r === 2); ok('never a place to stop', [...VIEW.reach].filter(([k, v]) => v.thru).every(([k]) => enemyAt(...XY(k))));
+      const hp = G.hp; WALK = { path: routeTo(VIEW.reach, K(26, 16)) }; for (let i = 0; i < 40 && WALK; i++) { if (!busy) walkTick(); await wait(30); } ok('came out the far side unhurt', G.x === 26 && G.y === 16 && G.hp === hp); fightRound(); ok('one turn only', FIGHT.move <= 8 && !ghosting()); clear();
+      // satchel
+      wear('satchel'); G.bombs = 0; e = foe('orc', 3, 0); beginFight(false, e); ok('bombs back', G.bombs === 3); G.hp = 500; blowUp({ x: G.x, y: G.y }); ok('no harm from bombs', G.hp === 500); clear();
+      // bell
+      wear('bell'); e = foe('orc', 3, 0); const near = foe('orc', 4, 0), far = foe('orc', 8, 0); beginFight(false, e); damageEnemy(e, 9999, 'physical'); ok('bell', near.hp < 400 && far.hp === 400); clear();
+      // chain
+      wear('chain'); e = foe('orc', 9, 0); e.hp = e.maxHp = 4000; beginFight(false, e); AIM = { kind: 'tool', name: 'hook' }; let I = toolIntent({ x: e.x, y: e.y }, e, { ok: true, notes: [] }); ok('reaches nine', I.ok); G.relicsOn = []; ok('not without', !toolIntent({ x: e.x, y: e.y }, e, { ok: true, notes: [] }).ok); wear('chain'); useTool('hook', { x: e.x, y: e.y }, e); ok('strikes', e.hp < 4000 && dist(e, G) === 1); await wait(400); clear();
+      // mirror
+      wear('mirror'); const r = rollSavePlayer; rollSavePlayer = () => false; e = foe('reddragon', 3, 0); e.hp = e.maxHp = 9000; e.fireResist = false; beginFight(false, e); const go = () => new Promise(res => areaAttack(e, { k: 'breath', el: 'acid', dmg: '0d6+100', tiles: [K(G.x, G.y)] }, res));
+      const roll0 = roll; roll = d => d === '0d6+100' ? 100 : roll0(d); G.hp = G.maxHp = 900; e.bonusDmg = 0; await go(); const first = 900 - G.hp; ok('sent back in full: ' + e.hp, e.hp <= 8900); const left = e.hp; G.hp = 900; await go(); ok('half, once a fight: ' + first + ' of ' + (900 - G.hp), Math.abs((900 - G.hp) / 2 - first) <= 1 && e.hp === left); roll = roll0; rollSavePlayer = r; clear();
+      done();
+    });
+  },
+  async 'the hourglass takes back a whole turn'({ open }) {
+    const p = await arena(open, 0);
+    await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); G.ng = 1; G.floor = 6; G.relics = G.relicsOn = ['hourglass']; G.inv['Health Potion'] = 2; const e = foe('orc', 2, 0), o = foe('orc', 6, 3); e.atk = o.atk = 40; e.hp = 300; beginFight(false, e); await settled();
+      ok('ready', PAST.length === 1); const look = () => JSON.stringify([G.hp, G.x, G.y, G.gold, G.xp, G.inv['Health Potion'], FIGHT.round, FIGHT.move, FIGHT.action, FIGHT.bonus, ENEMIES.map(e => [e.id, e.x, e.y, e.hp, e.aware]), Object.keys(SURF).length, EXPLORED.flat().filter(Boolean).length]), was = look();
+      tryMove(0, 1); await settled(); SURF[K(20, 12)] = { k: 'oil' }; damageEnemy(e, 9999, 'physical'); G.hp -= 100; useItem('Health Potion'); await settled(); endTurn(); for (let i = 0; i < 100 && (FIGHT.round < 2 || busy); i++) await new Promise(r => setTimeout(r, 40));
+      ok('things changed', look() !== was && G.hp < 900); SLOTS = slots(); const s = SLOTS.find(s => s.id === 'rl-glass'); ok('on the bar', s && !s.off); s.run(); ok('all as it was:\n' + was + '\n' + look(), look() === was); ok('and you can act', !busy && !FIGHT.over && G.race.id && G.cls.id && VIEW.reach.size > 5);
+      ok('spent', slots().find(s => s.id === 'rl-glass').off); const x = G.x; tryMove(-1, 0); await settled(); ok('the fight goes on', G.x === x - 1); G.floor = 7; ok('a new floor fills it', !glassSpent()); done();
+    });
+    await p.evaluate(() => { G.floor = 6; saveGame(); loadGame(); }); assert.deepStrictEqual(await p.evaluate(() => [G.relicsOn[0], glassSpent(), PAST.length]), ['hourglass', true, 0]);
+  },
+  async 'relics are bought once, worn two at a time, and kept'({ open }) {
+    const p = await open('v2.html', { ...devices['iPhone 13'], defaultBrowserType: undefined }); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; G.metMerchant = true; G.gold = 9000; busy = false; showShop(() => {}); });
+    assert.strictEqual(await p.locator('[data-tab="relics"]').count(), 0, 'not the first time round'); await p.evaluate(() => { closeGeneric(); G.ng = 1; G.floor = 6; G.tools = { lantern: 1, bombs: 1, hook: 1 }; G.curses = ['blood']; showShop(() => {}); });
+    await p.tap('[data-tab="relics"]'); const L = await p.$$eval('[data-relic]', E => E.map(e => e.dataset.relic)); assert.strictEqual(L.length, 3); assert.deepStrictEqual(await p.evaluate(L => L.map(relicPrice), L), [1500, 2500, 4000]);
+    for (const id of L) { await p.tap(`[data-relic="${id}"]`); await p.waitForTimeout(450); await p.tap('#pk-do'); await p.waitForTimeout(60); }
+    assert.deepStrictEqual(await p.evaluate(() => [G.relics, G.relicsOn.length, G.gold, G.hp === G.maxHp]), [L, 2, 1000, true]); assert.strictEqual(await p.evaluate(() => { const q = document.querySelector('#generic-panel'); return q.scrollWidth <= q.clientWidth && [...q.querySelectorAll('.pk-tab')].every(t => t.scrollWidth <= t.clientWidth + 1); }), true, 'too wide');
+    await p.evaluate(() => { closeGeneric(); busy = false; showShop(() => {}); }); await p.tap('[data-tab="relics"]'); assert.deepStrictEqual(await p.$$eval('[data-relic]', E => E.map(e => e.dataset.relic)), L, 'the same three');
+    await p.evaluate(() => { closeGeneric(); busy = false; openInventory(); }); await p.tap('[data-tab="relics"]'); await p.tap(`[data-relic="${L[2]}"]`); assert(await p.isDisabled('#pk-do')); await p.tap(`[data-relic="${L[0]}"]`); await p.tap('#pk-do'); await p.tap(`[data-relic="${L[2]}"]`); await p.tap('#pk-do');
+    assert.deepStrictEqual(await p.evaluate(() => [...G.relicsOn].sort()), [L[1], L[2]].sort()); await p.evaluate(() => { closeGeneric(); saveGame(); }); await p.reload(); await p.waitForTimeout(400);
+    const next = await p.evaluate(() => { loadGame(); const kept = G.relics.length; G.ng = 2; return [kept, relicOffer()]; }); assert.strictEqual(next[0], 3); assert.strictEqual(next[1].length, 3); assert(!next[1].some(id => L.includes(id)), 'offered again');
+  },
   async 'every curse bites, and pays'({ open }) {
     const p = await arena(open, 0);
     return p.evaluate(async () => {
