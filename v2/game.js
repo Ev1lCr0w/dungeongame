@@ -2729,7 +2729,7 @@ function openCharSheet(){
 
 function doom(){
   if(gameOver)return;gameOver=true;sfx('death',{id:'death',wait:.5});hear(heroVoice('die'));
-  saveRun('died');clearSave();
+  saveRun('died');rememberFallen();clearSave();
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.innerHTML=`<h2 style="color:#e74c3c">☠ You Have Fallen ☠</h2>
     <div class="psub">${G.name} the ${G.race.name} ${G.cls.name} was slain by ${G.diedTo||LAST_HIT} on Floor ${G.floor}.</div>

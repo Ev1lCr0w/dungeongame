@@ -924,6 +924,40 @@ const checks = {
     const p = await open('v2.html'); await p.route('**/v2/audio/**', r => r.abort()); await p.mouse.click(5, 5); await p.waitForTimeout(600);
     const n = await p.evaluate(() => { let n = 0; const t = tone; tone = (...a) => { n++; return t(...a); }; sfx('click'); sfx('spell', { id: 'frost-cast' }); hear('kill'); return n; }); assert(n >= 2, 'beeps: ' + n);
   },
+  // ── THE FALLEN ──
+  async 'fallen: a death is kept with its gear'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 1, 2);
+    const r = await p.evaluate(CLEAR).then(() => p.evaluate(() => {
+      const sh = makeVariant('Tower Shield', 'legendary'), start = G.weapon.name; G.name = 'Bram'; G.floor = 4; G.equip.helm = 'Iron Helm'; G.equip.shield = sh; LAST_HIT = 'an Ogre'; doom();
+      const f = fallenOn(4); return { f, sh, start, race: G.race.id, cls: G.cls.id, sex: G.gender, diff: G.diff };
+    }));
+    assert(r.f); const f = r.f; assert.deepStrictEqual([f.name, f.race, f.cls, f.sex, f.diff, f.floor, f.by], ['Bram', r.race, r.cls, r.sex, r.diff, 4, 'an Ogre']);
+    assert.deepStrictEqual(f.prizes, [r.sh, 'Iron Helm']); assert.strictEqual(f.look.shield, r.sh); assert.strictEqual(f.look.helm, 'Iron Helm'); assert.strictEqual(f.look.weapon, r.start);
+    assert.strictEqual(f.items[r.sh].rarity, 'legendary'); assert.strictEqual(f.items['Iron Helm'].slot, 'helm');
+  },
+  async 'fallen: floor 10 waits on 9'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); G.floor = 10; doom(); return [!!fallenOn(9), fallenOn(9).floor, fallenOn(10)]; }), [true, 9, null]);
+  },
+  async 'fallen: a newer death takes over'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    const f = await p.evaluate(() => {
+      while (DLG) endDialogue(); const die = (n, eq) => { gameOver = false; G.name = n; G.floor = 3; G.equip = { weapon: G.weapon.name, ...eq }; doom(); };
+      die('First', { helm: makeVariant('Iron Helm', 'legendary'), shield: 'Wooden Shield' }); die('Second', { boots: makeVariant('Elven Boots', 'rare'), shield: upgradedName('Wooden Shield') }); return fallenOn(3);
+    });
+    assert.strictEqual(f.name, 'Second'); assert.deepStrictEqual(f.prizes, ['Legendary Iron Helm', 'Rare Elven Boots', 'Wooden Shield +1']); assert.deepStrictEqual(Object.keys(f.items).sort(), [...f.prizes].sort());
+  },
+  async 'fallen: bad records do no harm'({ open }) {
+    const p = await open('v2.html');
+    for (const bad of ['{', '[]', 'null', '7', '{"3":{}}', '{"3":{"cls":"nobody"}}', '{"3":{"id":"a","name":"X","race":"human","cls":"fighter","floor":3,"look":{},"prizes":["Nothing Real"],"items":{}}}']) {
+      await p.evaluate(b => localStorage.setItem('dreadlich_v2_fallen', b), bad); await p.reload(); await p.waitForTimeout(300); await newHero(p);
+      assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); const was = fallenOn(3); G.floor = 3; doom(); return [was, G.floor, !!fallenOn(3)]; }), [null, 3, true], bad); await p.evaluate(() => localStorage.clear());
+    }
+  },
+  async 'fallen: not from an overtaken tab'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); STALE = { name: 'x' }; doom(); return [localStorage.getItem('dreadlich_v2_fallen'), rememberFallen()]; }), [null, null]);
+  },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(500); await newHero(p);

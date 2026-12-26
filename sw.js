@@ -6,7 +6,7 @@ const RECORDINGS = [...Object.entries(SOUNDS.fx).flatMap(([id, n]) => Array.from
   ...SOUNDS.beds.map(b => 'bed-' + b), ...SOUNDS.music.map(m => 'music-' + m)].map(f => `./v2/audio/${f}.mp3`);
 const ASSETS = ['./', './index.html', './Main.html', './tiles.png', './manifest.json', './icon-192.png', './icon-512.png',
   './v2.html', './manifest-v2.json', './icon-v2-192.png', './icon-v2-512.png', './v2/style.css',
-  ...['paint', 'sculpt', 'puppet', 'kit', 'folk', 'faces', 'cast', 'wild', 'wyrms', 'gear', 'things', 'ground', 'halls', 'masonry', 'props', 'world', 'air', 'render', 'combat', 'puzzles', 'bosses', 'deep', 'battlefield', 'stick', 'tips', 'sounds', 'sound', 'voices', 'game', 'pack', 'shop', 'sheet', 'powers', 'again', 'runs', 'ahead', 'keys'].map(f => `./v2/${f}.js`),
+  ...['paint', 'sculpt', 'puppet', 'kit', 'folk', 'faces', 'cast', 'wild', 'wyrms', 'gear', 'things', 'ground', 'halls', 'masonry', 'props', 'world', 'air', 'render', 'combat', 'puzzles', 'bosses', 'deep', 'battlefield', 'stick', 'tips', 'sounds', 'sound', 'voices', 'game', 'pack', 'shop', 'sheet', 'powers', 'again', 'runs', 'fallen', 'ahead', 'keys'].map(f => `./v2/${f}.js`),
   ...['alegreya-latin-400-normal', 'alegreya-latin-400-italic', 'alegreya-latin-700-normal', 'alegreya-sc-latin-500-normal',
     'alegreya-sc-latin-700-normal', 'grenze-gotisch-latin-500-normal', 'grenze-gotisch-latin-700-normal'].map(f => `./v2/fonts/${f}.woff2`)];
 
