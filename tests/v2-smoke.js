@@ -1001,6 +1001,7 @@ const checks = {
     const r = await p.evaluate(async () => {
       const { ok, done, settled, foe } = kit(), heard = [], play = SND.play; SND.play = (id, o) => { heard.push([id, o || {}]); return play(id, o); };
       const got = id => heard.find(h => h[0] === id), wait = t => new Promise(r => setTimeout(r, t));
+      WALK = null; await settled(); G.x = G.rx = 24; G.y = G.ry = 16; VIS = computeFOV(24, 16); // the click that woke the sound also sent the hero walking
       soundtrack(); ok('explore: ' + SND.state().theme, SND.state().theme === 'stone' && SND.state().bed === 'stone');
       const real = rnd; tryMove(1, 0); await settled(); ok('step', got('step-stone'));
       G.stats.dex = 10; const e = foe('skeleton', -4, 0); e.aware = false; noticeCheck(); await wait(50); ok('notice', got('skeleton-notice') && got('skeleton-notice')[1].pan < 0); ok('alarm', got('alarm'));
