@@ -178,6 +178,6 @@ function bake(key,w,h,ox,oy,paint,o={}){
   // copy to a plain canvas so the browser can keep it on the GPU
   const c=newCanvas(P.c.width,P.c.height);c.getContext('2d').drawImage(P.c,0,0);
   b={c,ox,oy,s,w,h,glows:P.glows};BAKED.set(k,b);
-  if(BAKED.size>420)BAKED.delete(BAKED.keys().next().value);
+  if(BAKED.size>560)BAKED.delete(BAKED.keys().next().value);
   return b;
 }

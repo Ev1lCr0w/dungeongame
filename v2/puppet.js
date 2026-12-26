@@ -83,7 +83,7 @@ function stillOf(D,pose=D.rest,name='rest',s=ART_SCALE){
   const k='still|'+D.key+'|'+name+'@'+s.toFixed(2);let b=BAKED.get(k);if(b){BAKED.delete(k);BAKED.set(k,b);return b;}
   const p=puppetOf(D,s),[w,h,ox,oy]=D.box,at=D.rig(pose),c=newCanvas(Math.ceil(w*s),Math.ceil(h*s)),g=c.getContext('2d'),glows=[];
   g.scale(s,s);g.translate(ox,oy);drawParts(g,p,at,null);partGlows(p,at,q=>glows.push(q));
-  b={c,ox,oy,s,w,h,glows,cast:1};if(snap(s)!==snap(ART_SCALE))forget(D);BAKED.set(k,b);if(BAKED.size>420)BAKED.delete(BAKED.keys().next().value);return b;
+  b={c,ox,oy,s,w,h,glows,cast:1};if(snap(s)!==snap(ART_SCALE))forget(D);BAKED.set(k,b);if(BAKED.size>560)BAKED.delete(BAKED.keys().next().value);return b;
 }
 
 // ── STRIDE, SWING AND WEIGHT ── kept beside the game, never in the save

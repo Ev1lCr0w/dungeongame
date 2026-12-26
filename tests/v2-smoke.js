@@ -77,11 +77,20 @@ const checks = {
       for (const n of Object.keys(ITEMS)) { tryIt(n, () => bakeItem(n)); if (ITEMS[n].slot) tryIt('legendary ' + n, () => bakeItem(upgradedName(makeVariant(n, 'legendary')) || n)); }
       for (const t of [...PROP_KEYS, 'shrine', 'altar', 'idol', 'prisoner', 'wolfcage', 'oilbarrel', 'block', 'reset', 'torch', 'boulder', 'post', 'pedestal']) tryIt(t, () => bakeProp(t));
       for (const t in TRAP_TYPES) { THEME = THEMES[0]; tryIt(t, () => bakeTrap(t)); }
+      const at = G.floor;
+      for (const f of [1, 4, 7, 10]) { // every kind of stone, with all that hangs on its walls and lies on its floors
+        G.floor = f; THEME = themeFor(f); B = BIOMES[THEME.name]; TEX = buildTextures(THEME.name);
+        for (const k of [...Object.keys(WALLS[B.kind]), 'sconce']) tryIt(B.kind + ' wall ' + k, () => bakeWall(k));
+        for (const k in INLAY[B.kind]) tryIt(B.kind + ' floor ' + k, () => inlayBake(k));
+        for (const side of ['front', 'side']) for (const wide of [0, 1]) for (const open of [0, 1]) tryIt(B.kind + ' door', () => bakeDoor(side, wide, open));
+        tryIt(B.kind + ' stairs', () => bakeStairs());
+      }
+      G.floor = at; THEME = THEMES[0]; B = BIOMES[THEME.name]; TEX = buildTextures(THEME.name);
       // furniture glyphs in PROPS are data, never shown: the map draws paintings instead
       const hidden = new Set([...Object.values(PROPS).map(q => q.glyph), '🟫']), src = await (await fetch('v2/game.js')).text();
       for (const t of new Set(src.match(EMOJI_RE))) if (t[0] !== '⟦' && !hidden.has(t)) tryIt('icon ' + t, () => iconCanvas(t));
       if (bad.length) throw new Error(bad.join(', '));
-      return 'monsters, items, props, traps, icons';
+      return 'monsters, items, props, traps, walls, floors, doors, icons';
     });
   },
   async 'all ten floors render'({ open }) {

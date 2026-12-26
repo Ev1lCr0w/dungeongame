@@ -9,16 +9,15 @@ let NOW=null,NOWKEY='',VIEWN=0; // the intent under the pointer, and what it was
 
 // ── ON THE FLOOR (painted before anyone stands on it) ──
 function surfPath(keys,r){ // one soft shape for a whole pool
-  ctx.beginPath();for(const k of keys){const [x,y]=XY(k),X=x*TS+TS/2,Y=y*TS+TS/2;ctx.moveTo(X+r,Y);ctx.arc(X,Y,r,0,6.29);for(const [a,b] of[[1,0],[0,1]])if(keys.has(K(x+a,y+b)))a?ctx.rect(X,Y-r*.86,TS,r*1.72):ctx.rect(X-r*.86,Y,r*1.72,TS);if(keys.has(K(x+1,y))&&keys.has(K(x,y+1))&&keys.has(K(x+1,y+1)))ctx.rect(X,Y,TS,TS);}
+  ctx.beginPath();for(const k of keys){const [x,y]=XY(k),X=x*TS+TS/2,Y=y*TS+TS/2;ctx.moveTo(X+r,Y);ctx.arc(X,Y,r,0,6.29);for(let i=0;i<3;i++){const h=tileHash(x*3+i,y*5+i)*6.28,q=r*.5;ctx.moveTo(X+Math.cos(h)*r*.66+q,Y+Math.sin(h)*r*.66);ctx.arc(X+Math.cos(h)*r*.66,Y+Math.sin(h)*r*.66,q,0,6.29);}for(const [a,b] of[[1,0],[0,1]])if(keys.has(K(x+a,y+b)))a?ctx.rect(X,Y-r*.86,TS,r*1.72):ctx.rect(X-r*.86,Y,r*1.72,TS);if(keys.has(K(x+1,y))&&keys.has(K(x,y+1))&&keys.has(K(x+1,y+1)))ctx.rect(X,Y,TS,TS);}
 }
 function drawSurfaces(){
   const S={oil:new Set(),ice:new Set(),water:new Set(),fire:new Set()};
   for(const k in SURF){const [x,y]=XY(k);if(seen(x,y)&&S[SURF[k].k])S[SURF[k].k].add(k);}
   const t=torchPhase;
-  if(S.water.size){surfPath(S.water,TS*.55);ctx.fillStyle='rgba(120,170,190,.30)';ctx.fill();surfPath(S.water,TS*.5);ctx.fillStyle='rgba(16,44,62,.72)';ctx.fill();
-    ctx.strokeStyle='rgba(190,228,240,.5)';ctx.lineWidth=1.4;S.water.forEach(k=>{const [x,y]=XY(k),h=tileHash(x,y),w=Math.sin(t*.9+h*9);ctx.beginPath();ctx.ellipse(x*TS+14+h*22,y*TS+18+h*16,9+w*2,3,0,3.3,5.9);ctx.ellipse(x*TS+34-h*18,y*TS+38-h*8,7-w*2,2.4,0,3.5,5.7);ctx.stroke();});}
-  if(S.oil.size){surfPath(S.oil,TS*.54);ctx.fillStyle='rgba(120,84,40,.42)';ctx.fill();surfPath(S.oil,TS*.49);ctx.fillStyle='rgba(12,7,12,.86)';ctx.fill();
-    ctx.lineWidth=2.2;S.oil.forEach(k=>{const [x,y]=XY(k),h=tileHash(x,y);[['rgba(196,150,74,.75)',0],['rgba(142,100,176,.6)',4]].forEach(([c,o])=>{ctx.strokeStyle=c;ctx.beginPath();ctx.ellipse(x*TS+16+h*20+o,y*TS+20+h*12+o,11-o,4.6,h*2,3.4,5.7);ctx.stroke();});});}
+  if(S.water.size)drawPool(S.water,'water');
+  if(S.oil.size){drawPool(S.oil,'oil');ctx.globalCompositeOperation='lighter'; // a slick of colour, and a wet shine: the signs of oil
+    S.oil.forEach(k=>{const [x,y]=XY(k),h=tileHash(x,y),X=x*TS+TS/2,Y=y*TS+TS/2;[['#c98a3a',-9,-3],['#7a4ab0',5,3],['#2f7f8a',12,-5]].forEach(([c,a,b],i)=>{ctx.globalAlpha=.46+.1*Math.sin(t*.5+h*9+i*2);ctx.save();ctx.translate(X+a+h*10-5,Y+b+h*14-7);ctx.rotate(-.5+h);ctx.drawImage(stamp(c),-20,-8,40,16);ctx.restore();});ctx.globalAlpha=.5;ctx.drawImage(stamp('#fff0d8'),X-14+h*16,Y-13+h*8,15,4.6);});ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
   if(S.ice.size){surfPath(S.ice,TS*.55);ctx.fillStyle='rgba(236,250,255,.75)';ctx.fill();surfPath(S.ice,TS*.5);ctx.fillStyle='rgba(132,190,220,.92)';ctx.fill();
     S.ice.forEach(k=>{const [x,y]=XY(k),h=tileHash(x,y),X=x*TS,Y=y*TS;ctx.fillStyle='rgba(240,252,255,.45)';ctx.beginPath();ctx.moveTo(X+6+h*10,Y+30);ctx.lineTo(X+22+h*10,Y+8);ctx.lineTo(X+30+h*10,Y+8);ctx.lineTo(X+14+h*10,Y+30);ctx.fill();
       ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(X+8,Y+38-h*18);ctx.lineTo(X+24,Y+28);ctx.lineTo(X+44,Y+36-h*14);ctx.moveTo(X+24,Y+28);ctx.lineTo(X+20+h*12,Y+46);ctx.stroke();});}

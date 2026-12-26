@@ -15,6 +15,7 @@ function resizeCanvas(){
   const stage=document.getElementById('stage'),w=stage.clientWidth||1,h=stage.clientHeight||1;
   ZOOM=Math.max(.86,Math.min(2.2,Math.min(w/900,h/640)));
   DPR=Math.min(LOW()?1:2.5,window.devicePixelRatio||1)*AUTOQ;
+  ZOOM=Math.round(TS*ZOOM*DPR)/(TS*DPR); // a tile is a whole number of pixels, so the still parts of the scene are copied, not resampled
   canvas.width=Math.round(w*DPR);canvas.height=Math.round(h*DPR);
   VW=w/ZOOM;VH=h/ZOOM;
   ART_SCALE=Math.max(1,Math.ceil(ZOOM*DPR*4)/4);
@@ -27,7 +28,7 @@ function updateCamera(){tCamX=G.x*TS+TS/2-VW/2;tCamY=G.y*TS+TS/2-VH/2-8+(MOBILE?
   tCamX+=lean(mid('x')*TS,VW*.27);tCamY+=lean(mid('y')*TS,VH*.16);
 }
 function enterFloor(){ // called whenever a floor is loaded or restored
-  useBiome();resetUnknown();RINGS=[];updateCamera();camX=tCamX;camY=tCamY;castList();
+  useBiome();resetUnknown();RINGS=[];updateCamera();camX=tCamX;camY=tCamY;castList();planCarving();
 }
 
 // draw a baked painting with its origin at (x,y)
@@ -156,15 +157,17 @@ function drawPet(){
 }
 function drawProp(d){
   const vis=VIS[d.y]&&VIS[d.y][d.x],x=d.x*TS+TS/2,y=d.y*TS+TS*(d.flat?.72:.86);
-  if(!d.flat&&d.type!=='candle')castShadow(x,y,d.type==='pillar'||d.type==='statue'?21:24);
-  const b=bakeProp(d.type);blit(b,x,y,d.flat&&tileHash(d.x,d.y)>.5?{flip:1}:undefined);
-  if(!vis)return;
+  const b=bakeProp(d.type);
+  if(!d.flat&&d.type!=='candle'){if(b.lit&&vis&&!LOW()){ctx.drawImage(SHADOW,x-23,y-9,46,17);throwShadow(b,x,y);}else castShadow(x,y,24);}
+  blit(b,x,y,d.flat&&tileHash(d.x,d.y)>.5?{flip:1}:undefined);
+  if(!vis)return;if(b.lit)lightOn(b,x,y,torchOnProp(d));
   queueGlows(b,x,y,{},.75+.25*Math.sin(torchPhase*1.7+d.x));
   if(d.type==='torch'&&d.t>0){const r=roomOf(d.x,d.y),k=r&&!r.solved?.55+.75*Math.min(1,d.t/r.limit):1.2;drawFlame(x,y-43,k,'#ffa23a',d.x*3);}
   if(d.type==='pedestal'){drawIconAt(TOOLS[d.tool].icon,x,y-48+Math.sin(torchPhase*1.6)*3,38);GLOWQ.push({beam:1,x,y:y-20,h:130,w:22,col:'#ffd66a',a:.4});}
   if(d.prize)GLOWQ.push({beam:1,x,y:y-8,h:110,w:20,col:'#ffd66a',a:.34});
   if(d.soul)drawJarLight(d,x,y);if(d.lair)drawLair(d,x,y);
-  const F=FLAMES[d.type];if(F)F.forEach(([fx2,fy,k],i)=>drawFlame(x+fx2,y+fy,k,d.type==='brazier'?B.fire:'#ffc25a',d.x*2+i));
+  const F=FLAMES[d.type];if(F)F.forEach(([fx2,fy,k],i)=>drawFlame(x+fx2,y+fy,k,d.type==='brazier'||B.kind==='marble'?B.fire:'#ffc25a',d.x*2+i));
+  if(d.type==='brazier'){GLOWQ.push({x,y:y-36,r:104,col:B.fire,a:.2});if(R0()<.08)PARTICLES.push({x:x+(R0()-.5)*16,y:y-44,vx:(R0()-.5)*.4,vy:-.9-R0()*.6,life:.9,col:light(B.fire,.3),r:1.3,k:'mote'});}
   if(d.type==='oilbarrel'&&R0()<.02)PARTICLES.push({x:x+(R0()-.5)*20,y:y-20,vx:0,vy:.3,life:.5,col:'#c9964a',r:2,k:'mote'});
   if(d.type==='cauldron'&&R0()<.05)PARTICLES.push({x:x+(R0()-.5)*22,y:y-26,vx:0,vy:-.35,life:.8,col:'#8dffa0',r:3,k:'mote'});
   if(d.type==='shrine'&&R0()<.06)PARTICLES.push({x:x+(R0()-.5)*40,y:y-R0()*30,vx:0,vy:-.4,life:.9,col:'#c9b0ff',r:2.4,k:'mote'});
@@ -202,7 +205,6 @@ function render(ts){
   let sx=0,sy=0;if(shake>0){sx=(R0()-.5)*shake*1.5;sy=(R0()-.5)*shake*1.5;shake*=Math.pow(.86,F);if(shake<.3)shake=0;}
   const S=ZOOM*DPR,X0=camX-sx,Y0=camY-sy;
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(S,0,0,S,Math.round(-X0*S),Math.round(-Y0*S));
   ENEMIES.forEach(e=>{glide(e);if(e.lunge){e.lunge.t-=.11*F;if(e.lunge.t<=0)e.lunge=null;}if(e.hitShake>0){e.hitShake*=Math.pow(.8,F);if(e.hitShake<.5)e.hitShake=0;}if(e.flash>0)e.flash-=.12*F;});
   if(PET)glide(PET);
@@ -213,12 +215,10 @@ function render(ts){
   GLOWQ=[];BARS=[];
   const x0=Math.max(0,Math.floor(X0/TS)),x1=Math.min(MW-1,Math.floor((X0+VW)/TS)),y0=Math.max(0,Math.floor(Y0/TS)),y1=Math.min(MH-1,Math.floor((Y0+VH)/TS)+2);
   // ground
-  drawGround(x0,x1,y0,y1);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(EXPLORED[y][x]&&MAP[y][x]!==T.WALL)drawFloorTile(x,y);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(EXPLORED[y][x]&&MAP[y][x]!==T.WALL)drawFloorShade(x,y);
+  drawHalls(X0,Y0,S);
   STAINS.forEach(s=>{if(!seen(s.x,s.y))return;const b=bake('blood'+((s.h*4)|0),64,48,32,24,P=>{for(let i=0;i<9;i++){const a=PX.rnd()*6.28,r=PX.rnd()*17;P.fill(oval(Math.cos(a)*r,Math.sin(a)*r*.6,2+PX.rnd()*6,1.4+PX.rnd()*3.6,PX.rnd()),i&1?'#4a0c10':'#330709',.8);}P.fill(oval(-3,-1,5,1.4),'#a33a3a',.3);},{raw:1});ctx.globalAlpha=.8;blit(b,s.x*TS+TS/2,s.y*TS+TS*.7);ctx.globalAlpha=1;});
   TRAPS.forEach(t=>{if(!t.revealed||t.disarmed||!seen(t.x,t.y))return;const b=bakeTrap(t.type),x=t.x*TS+TS/2,y=t.y*TS+TS*.55;blit(b,x,y);if(VIS[t.y][t.x])queueGlows(b,x,y,{},.7+.3*Math.sin(torchPhase*3+t.x));});
-  drawBattleFloor();
+  drawCrawlers(F);drawBattleFloor();
   // everything that stands, back to front
   const rows={},add=(y,fn)=>(rows[y]||(rows[y]=[])).push(fn);
   // a frame stands mid-tile, so whoever is in the doorway is in front of it and whoever is north of it is behind
@@ -227,12 +227,13 @@ function render(ts){
   ITEMS_ON.forEach(i=>{if(VIS[i.y]&&VIS[i.y][i.x])add(i.y-.2,()=>drawItem(i));});
   GHOSTS=GHOSTS.filter(g=>{g.t-=.022*F;if(g.t<=0)return false;if(g.e)add(g.y,()=>drawGhost(g));return true;});
   ENEMIES.forEach(e=>{if(!e.dead&&VIS[e.y]&&VIS[e.y][e.x])add(e.ry,()=>drawEnemy(e));});
-  fireRows(add);
+  fireRows(add);wallLife(add,x0,x1,y0,y1);
   if(PET)add((PET.ry??PET.y)+.01,drawPet);
   add((G.ry??G.y)+.02,drawPlayer);
   const keys=Object.keys(rows).map(Number).sort((a,b)=>a-b);let ki=0;
   for(let y=y0-1;y<=y1+1;y++){
-    if(y>=0&&y<MH)for(let x=x0;x<=x1;x++)if(EXPLORED[y][x]){if(MAP[y][x]===T.WALL)drawWallTile(x,y);else if(MAP[y][x]===T.STAIR)drawStair(x,y);}
+    if(y>=0&&y<MH)for(let x=x0;x<=x1;x++)if(EXPLORED[y][x]&&MAP[y][x]===T.STAIR)drawStair(x,y);
+    if(y>=0&&y<MH)overlapRow(y,x0,x1);
     while(ki<keys.length&&keys[ki]<y+.5){rows[keys[ki]].forEach(f=>f());ki++;}
   }
   // light
@@ -242,10 +243,10 @@ function render(ts){
   // all that shines
   ctx.globalCompositeOperation='lighter';
   for(const g of GLOWQ){if(g.beam){ctx.globalAlpha=g.a*(.85+.15*Math.sin(torchPhase*2+g.x));const c=stamp(g.col);ctx.drawImage(c,0,0,64,32,g.x-g.w,g.y-g.h,g.w*2,g.h);}else glowAt(g.x,g.y,g.r,g.col,g.a);}
-  drawAnims(F);drawParticles(F);drawRings(F);drawMotes(dt);
+  drawAnims(F);drawParticles(F);drawRings(F);drawMotes(dt);drawAir(F);
   lookAt();drawBattleMarks();
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-  if(!LOW())drawFog(dt);
+  if(!LOW())drawMist(dt);
   BARS.forEach(b=>{if(b.icon)drawIconAt(b.icon,b.x,b.y,20);else bar(b.x,b.y,b.w,4.6,b.f,b.c);});
   drawPuzzleTop();drawPlanTags();
   drawFloaters(F);
@@ -259,7 +260,7 @@ function render(ts){
   if(--miniT<=0){miniT=8;drawMinimap();}
   if(QUEUED&&!busy){const q=QUEUED;QUEUED=null;if(performance.now()-q.at<160)q.act(q.dx,q.dy);}
   if(WALK&&!busy&&!DLG&&!overlayOpen()&&strideLeft(G)<2)walkTick();
-  warmCast(LOW()?3:5);stickTick(performance.now());drawTip(performance.now());
+  if(WARM.length)warmCast(LOW()?3:5);else carveAhead(3);stickTick(performance.now());drawTip(performance.now());
   if(NOW&&Math.abs(camX-tCamX)+Math.abs(camY-tCamY)>.5)placeForecast();
   if(AUTO&&!busy&&!DLG&&!gameOver&&ts>autoNextT){autoNextT=ts+90;autoStep();}
   requestAnimationFrame(render);
@@ -331,13 +332,6 @@ function drawMotes(dt){
     if(p.x<camX-40||p.x>camX+VW+40||p.y<camY-40||p.y>camY+VH+40){p.x=camX+R0()*VW;p.y=camY+R0()*VH;} // keep them where they can be seen
     const x=Math.floor(p.x/TS),y=Math.floor(p.y/TS);if(!VIS[y]||!VIS[y][x])return;
     glowAt(p.x,p.y,p.s*m.r*2.3*k,m.col,(m.glow?.5:.3)+.22*Math.sin(torchPhase*1.6+p.ph));});
-}
-function drawFog(dt){
-  const col={slab:'#8c8aa4',cobble:'#7fae92',basalt:'#a8705c',marble:'#9a7cc8'}[B.kind];
-  FOGS.forEach(f=>{f.x+=f.vx*dt*.2;if(f.x<-f.r*2)f.x=MW*TS+f.r;if(f.x>MW*TS+f.r*2)f.x=-f.r;
-    if(!VIS[Math.floor(f.y/TS)]||!VIS[Math.floor(f.y/TS)][Math.floor(f.x/TS)])return;
-    const r=f.r*1.9*(1+Math.sin(torchPhase*.5+f.ph)*.1);ctx.globalAlpha=f.a*1.5;ctx.drawImage(stamp(col),f.x-r,f.y-r*.5,r*2,r);});
-  ctx.globalAlpha=1;
 }
 let VIG=null;
 function vignette(){if(VIG)return VIG;VIG=newCanvas(256,256);const x=VIG.getContext('2d'),g=x.createRadialGradient(128,128,70,128,128,186);g.addColorStop(0,'rgba(6,2,10,0)');g.addColorStop(1,'rgba(6,2,10,.72)');x.fillStyle=g;x.fillRect(0,0,256,256);return VIG;}

@@ -147,10 +147,6 @@ function bossNotes(I,e,how){ // what the preview may say about an opening
 const jarArt=(P,k=1,glow=true)=>{P.part(curve([[-7,-40],[-14,-30],[-13,-12],[-8,-1],[8,-1],[13,-12],[14,-30],[7,-40]]),'#4b3a5e',{vol:4});P.line(curve([[-13,-26],[0,-22],[13,-26]],false),GOLD,2);P.line(curve([[-13,-13],[0,-9],[13,-13]],false),GOLD,2);
   P.part(curve([[-9,-40],[-10,-47],[-4,-54],[4,-54],[10,-47],[9,-40]]),'#6a5680',{vol:2.4});P.fill(oval(-3.4,-47,1.8,2.2),'#0c0712');P.fill(oval(3.4,-47,1.8,2.2),'#0c0712');
   if(glow){P.glow(-3.4,-47,4,'#8dffb8',.9);P.glow(3.4,-47,4,'#8dffb8',.9);}};
-Object.assign(PROP_ART,{
-  jar:P=>jarArt(P,1,false),
-  jarstone:P=>{const c=mix(B.wall,'#7a7068',.35);P.part(curve([[-25,-2],[-27,-22],[-16,-46],[6,-52],[23,-34],[27,-10],[17,2],[-12,3]]),c,{vol:6});P.fill(curve([[-10,-8],[-13,-26],[-5,-44],[8,-40],[13,-20],[7,-6]]),'#0b0710',.9);P.at(0,-4,0,.72,()=>jarArt(P));P.line(curve([[-20,-30],[-13,-22],[-17,-10]],false),'#0d0a10',2,.8);P.glow(0,-26,24,'#8dffb8',.5);},
-});
 ICON_OF['🏺']=P=>P.at(0,15,0,.56,()=>jarArt(P));
 Object.assign(SIGN,{jarfalse:'🏺',jarstone:'🏺',jarpit:'🏺'});
 function drawJarLight(d,x,y){ // only a lantern tells a true jar from a false one

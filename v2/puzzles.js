@@ -384,14 +384,6 @@ function tryDoor2(d){ // true if this door will not simply open
 }
 
 // ── PAINTING ──
-Object.assign(PROP_ART,{
-  block:P=>{const c=mix(B.wall,'#8a7f78',.4);P.part(box(-22,-40,44,41,3),dark(c,.1),{vol:4});P.part(box(-22,-46,44,34,3),c,{vol:3.4});P.line(box(-16,-41,32,24,2),dark(c,.5),1.6,.8);P.part(poly([[0,-38],[10,-29],[0,-20],[-10,-29]]),mix(c,GOLD,.45),{vol:1.6});},
-  reset:P=>{P.part(box(-12,-9,24,10,2),'#5b5764',{vol:2});P.part(limb([[0,-8,1.8],[8,-26,1.5]]),'#8a8f98',{vol:.9});P.part(oval(9,-28,4.2),'#b5443a',{vol:1.6});},
-  torch:P=>{P.part(box(-10,-6,20,7,1.6),'#4c4853',{vol:1.6});P.part(limb([[0,-5,2.6],[0,-34,2.2]]),'#5f5a66',{vol:1.4});P.part(curve([[-10,-42],[10,-42],[6,-31],[-6,-31]]),'#77717e',{vol:2});P.part(oval(0,-42,10,3),'#241c1e',{vol:.9});},
-  boulder:P=>{const c=mix(B.wall,'#7a7068',.4);P.part(curve([[-21,-3],[-23,-19],[-12,-35],[6,-38],[20,-27],[23,-9],[14,2],[-10,3]]),c,{vol:6});P.line(curve([[-6,-35],[-1,-24],[-8,-15],[1,-6]],false),'#0d0a10',2,.85);P.line(curve([[-1,-24],[10,-20],[14,-10]],false),'#0d0a10',1.5,.75);},
-  post:P=>{P.part(box(-11,-7,22,8,2),'#4d4a55',{vol:1.8});P.part(limb([[0,-5,5],[0,-38,4.4]]),'#737986',{vol:2.4});P.part(oval(0,-41,7,5),'#8d94a2',{vol:2});for(const y of[-14,-26])P.line(poly([[-6,y],[6,y]]),'#2a2830',2);P.line(oval(0,-33,8.6,3.4),GOLD,2);},
-  pedestal:P=>{const c='#8a8494';P.part(box(-17,-7,34,8,2),dark(c,.12),{vol:2});P.part(curve([[-9,-7],[-7,-24],[7,-24],[9,-7]]),c,{vol:2.6});P.part(box(-14,-29,28,6,2),light(c,.1),{vol:1.6});P.glow(0,-42,26,'#ffd66a',.6);},
-});
 ITEM_ART['Small Key']=P=>{const r=oval(-6,-6,5.4);P.line(r,'#2a1a08',5.4);P.line(r,'#e0b64a',3.4);P.part(poly([[-3,-1],[-1,-3],[12,10],[10,12]]),'#e0b64a',{vol:1});P.part(poly([[6,8],[9,5],[12,8],[9,11]]),'#e0b64a',{vol:.8});P.glow(0,0,12,'#ffe08a',.5);};
 Object.assign(ICON_OF,{
   '🏮':P=>{P.line(curve([[-5,-9],[0,-16],[5,-9]],false),'#c9a55a',2);P.part(box(-7,-10,14,4,1),'#8d6c36',{vol:1});P.part(box(-8,-6,16,16,2),'#ffcf6a',{vol:2.4,hi:'#fff'});P.part(curve([[0,-4],[3.6,2],[2.6,7],[-2.6,7],[-3.6,2]]),'#ff8a2e',{vol:1});for(const x of[-8,-1,6])P.fill(box(x,-6,2,16,.4),'#6d4d22');P.part(box(-9,10,18,4,1),'#8d6c36',{vol:1});P.glow(0,2,14,'#ffb84a',.5);},
@@ -406,15 +398,13 @@ function drawPits(){
   PITS.forEach(k=>{const [x,y]=XY(k);if(seen(x,y))S.push([x,y,false]);});
   PZ.forEach(r=>{if(r.kind==='bridge'&&!r.solved)r.bridge.forEach(k=>{const [x,y]=XY(k);if(seen(x,y))S.push([x,y,true]);});});
   if(!S.length)return;const dark2=new Set(S.map(([x,y])=>K(x,y)));
-  S.forEach(([x,y,b])=>{const X=x*TS,Y=y*TS;ctx.fillStyle='#030206';ctx.fillRect(X,Y,TS+.6,TS+.6);
-    if(!dark2.has(K(x,y-1))){const t=TEX.t;ctx.drawImage(TEX.wall,(x%TT)*t,0,t,TEX.wh,X,Y,TS+.6,TS*.86);const g=ctx.createLinearGradient(0,Y,0,Y+TS*.9);g.addColorStop(0,'rgba(3,2,6,.12)');g.addColorStop(.45,'rgba(3,2,6,.62)');g.addColorStop(1,'#030206');ctx.fillStyle=g;ctx.fillRect(X,Y,TS+.6,TS*.9);}
-    ctx.fillStyle=rgba(light(B.wall,.4),.9);if(!dark2.has(K(x,y-1)))ctx.fillRect(X,Y-1,TS+.6,2.4);if(!dark2.has(K(x-1,y)))ctx.fillRect(X-1,Y,2.4,TS);if(!dark2.has(K(x+1,y)))ctx.fillRect(X+TS-1,Y,2.4,TS);if(!dark2.has(K(x,y+1)))ctx.fillRect(X,Y+TS-1.4,TS+.6,2.8);
+  S.forEach(([x,y,b])=>{const X=x*TS,Y=y*TS;pitTile(x,y,(i,j)=>dark2.has(K(x+i,y+j)));
     if(b&&lamp){const d=Math.hypot(x-(G.rx??G.x),y-(G.ry??G.y)),a=Math.max(0,Math.min(1,2.9-d));if(a>0){ctx.globalAlpha=a*(.72+.14*Math.sin(torchPhase*2+x));ctx.fillStyle='#5f86a8';ctx.fillRect(X+3,Y+3,TS-6,TS-6);ctx.strokeStyle='#cfeaff';ctx.lineWidth=1.6;ctx.strokeRect(X+3,Y+3,TS-6,TS-6);ctx.beginPath();ctx.moveTo(X+3,Y+TS/2);ctx.lineTo(X+TS-3,Y+TS/2);ctx.stroke();ctx.globalAlpha=1;}}
   });
 }
 function drawPuzzleFloor(){
   drawPits();
-  PZ.forEach(r=>{if(r.plates)r.plates.forEach(([x,y])=>{if(!seen(x,y))return;const on=DECOR.some(d=>d.type==='block'&&d.x===x&&d.y===y),X=x*TS,Y=y*TS;ctx.fillStyle='rgba(10,6,12,.6)';ctx.fillRect(X+5,Y+5,TS-10,TS-10);ctx.strokeStyle=on?'#8fe3b0':'#d9a94a';ctx.lineWidth=3;ctx.strokeRect(X+8,Y+8,TS-16,TS-16);ctx.beginPath();ctx.moveTo(X+TS/2,Y+15);ctx.lineTo(X+TS-15,Y+TS/2);ctx.lineTo(X+TS/2,Y+TS-15);ctx.lineTo(X+15,Y+TS/2);ctx.closePath();ctx.stroke();});});
+  PZ.forEach(r=>{if(r.plates)r.plates.forEach(([x,y])=>{if(!seen(x,y))return;const on=DECOR.some(d=>d.type==='block'&&d.x===x&&d.y===y),X=x*TS,Y=y*TS;blit(bakePlate(on),X+TS/2,Y+TS/2);if(on)GLOWQ.push({x:X+TS/2,y:Y+TS/2,r:34,col:'#8fe3b0',a:.4});});});
   BOMBS.forEach(b=>{const p=.5+.5*Math.sin(torchPhase*(b.t<=1?9:4)),X=(b.x-1)*TS,Y=(b.y-1)*TS;ctx.save();ctx.beginPath();for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if(floorTile(b.x+i,b.y+j))ctx.rect((b.x+i)*TS,(b.y+j)*TS,TS,TS);ctx.fillStyle=`rgba(210,120,20,${.2+.14*p})`;ctx.fill();ctx.clip();ctx.strokeStyle=`rgba(255,186,80,${.4+.3*p})`;ctx.lineWidth=5;ctx.beginPath();for(let i=X-TS*3;i<X+TS*3;i+=19){ctx.moveTo(i,Y+TS*3);ctx.lineTo(i+TS*3,Y);}ctx.stroke();ctx.restore();});
 }
 function drawPuzzleTop(){ // signs over doors, bombs, the chain, a trophy held high
