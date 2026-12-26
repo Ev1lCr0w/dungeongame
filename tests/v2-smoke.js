@@ -63,6 +63,12 @@ async function arena(open, cls, opt) {
   });
   return p;
 }
+// an arena where a risen hero stands d tiles off, its trick planned and its aim true
+async function tricks(open) {
+  const p = await arena(open, 0); await p.evaluate(FELL, 1); await p.evaluate(() => {
+    window.ready = (cls, d) => { ENEMIES = []; FIGHT = null; SURF = {}; busy = TURN_PENDING = false; G.x = G.rx = 20; G.y = G.ry = 16; G.hp = G.maxHp = 900; G.conds = []; VIS = computeFOV(20, 16); const e = spawnRisen({ ...fallenOn(1), cls }, 20 + d, 16); e.hp = e.maxHp = 400; wakeRisen(e); e.atk = 99; if (cls === 'cleric') e.hp = 100; e.planned = 1; e.prayWait = 0; planFor(e); refreshView(); return e; };
+  }); return p;
+}
 // a real touch on a phone, held and moved step by step
 async function thumb(open) {
   const p = await arena(open, 0, { ...devices['iPhone 13'], defaultBrowserType: undefined }), cdp = await p.context().newCDPSession(p);
@@ -1007,6 +1013,47 @@ const checks = {
     const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 2); const look = () => p.evaluate(() => { const e = ENEMIES.find(e => e.risen); return e && [e.kneel, e.asleep, e.name, heroKey(monArt(e)[1].look), e.risen.prizes.map(n => !!(ITEMS[n] && ITEMS[n].slot && ITEMS[n].rarity))]; });
     await p.evaluate(() => { loadFloor(2); while (DLG) endDialogue(); saveGame(); }); const a = await look(); assert.deepStrictEqual([a[0], a[1], a[4]], [true, true, [true, true]]); assert(a[3].includes('dwarf|fighter|m|') && a[3].includes('Tower Shield'));
     await p.evaluate(() => localStorage.removeItem('dreadlich_v2_fallen')); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => loadGame()); assert.deepStrictEqual(await look(), a);
+  },
+  async 'fallen: every trick shows first, and lands on those who stand still'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit();
+      for (const [cls, d, words, tiles] of [['fighter', 1, 'twice', 8], ['barbarian', 1, 'sweep', 8], ['rogue', 3, 'vanish', 0], ['ranger', 4, 'volley', 8], ['wizard', 4, 'fire', 9], ['cleric', 1, 'pray', 0], ['paladin', 1, 'smite', 8]]) {
+        let e = ready(cls, d); ok(cls + ' says so: ' + planTag(e)[1], planTag(e)[1].includes(words)); ok(cls + ' stripes: ' + VIEW.tele.size, VIEW.tele.size === tiles); if (tiles) ok(cls + ' marks you', VIEW.tele.has(K(G.x, G.y)));
+        if (cls === 'rogue') { endTurn(); await settled(); ok('rogue ambush: ' + (e.plan && e.plan.k), e.veiled && e.plan.k === 'ambush' && VIEW.tele.size === 9 && VIEW.tele.has(K(G.x, G.y))); }
+        const hp = G.hp, was = e.hp; let blows = 0; const dp = damagePlayer; damagePlayer = n => { blows++; dp(n); }; endTurn(); await settled(); damagePlayer = dp;
+        if (cls === 'cleric') ok('the prayer heals: ' + (e.hp - was), e.hp - was === Math.ceil(e.maxHp * .2)); else ok(cls + ' lands', G.hp < hp); if (cls === 'fighter') ok('two blows: ' + blows, blows === 2); if (cls === 'wizard') ok('fire stays', surfAt(20, 16) === 'fire');
+      } done();
+    });
+  },
+  async 'fallen: a smite lands double'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(), rn = rnd, one = async k => { const e = ready('paladin', 1); e.dmg = '0d1+10'; e.bonusDmg = 3; e.plan = { k }; const hp = G.hp; rnd = n => n === 20 ? 10 : rn(n); endTurn(); await settled(); rnd = rn; return hp - G.hp; };
+      const a = await one('melee'), b = await one('smite'); ok(a + ' then ' + b, a > 0 && b === a * 2); done();
+    });
+  },
+  async 'fallen: every trick can be beaten'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit();
+      for (const [cls, d, dx, dy] of [['fighter', 1, -2, 0], ['barbarian', 1, -2, 0], ['paladin', 1, -2, 0], ['ranger', 4, 0, 1], ['wizard', 4, -2, 0], ['rogue', 3, -2, 0]]) {
+        const e = ready(cls, d); if (cls === 'rogue') { endTurn(); await settled(); } const hp = G.hp; G.x += dx; G.y += dy; G.rx = G.x; G.ry = G.y; refreshView(); endTurn(); await settled(); ok(cls + ' can be dodged: ' + (hp - G.hp), G.hp === hp); ok(cls + ' is still there', ENEMIES.includes(e) && floorTile(e.x, e.y));
+      }
+      const e = ready('cleric', 1); damageEnemy(e, 1, 'fire'); const was = e.hp, hp = G.hp; ok('it shows: ' + planTag(e)[1], /broken/.test(planTag(e)[1])); endTurn(); await settled(); ok('no healing', e.hp === was); ok('and the turn is lost', G.hp === hp);
+      const f = ready('cleric', 1); f.hp = f.maxHp; f.planned = 1; f.prayWait = 0; planFor(f); ok('no prayer when hale', f.plan.k !== 'pray'); f.hp = 1; const seen = []; for (let i = 0; i < 6; i++) { planFor(f); seen.push(f.plan.k === 'pray' ? 1 : 0); } ok('one turn in three at most: ' + seen, seen.join('') === '100100'); done();
+    });
+  },
+  async 'fallen: stepping away from a wind-up is free'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done } = kit(); const leave = async k => { const e = ready('fighter', 1); e.plan = { k, ...(k === 'sweep' ? { dmg: '1d6', tiles: around(e, 1) } : {}) }; refreshView(); let n = 0; const ea = enemyAttack; enemyAttack = (q, cb) => { n++; cb(); }; const I = findIntent(18, 16, null); const w = !!(I.warn && /free hit/.test(I.warn)); tryMove(-1, 0); await new Promise(r => setTimeout(r, 200)); enemyAttack = ea; return [n, w]; };
+      for (const k of ['twice', 'sweep', 'smite']) { const [n, w] = await leave(k); ok(k + ': ' + n + w, n === 0 && !w); } const [n, w] = await leave('melee'); ok('melee: ' + n + w, n === 1 && w); done();
+    });
+  },
+  async 'fallen: the rogue comes back'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(); let e = ready('rogue', 3); const [ex, ey] = [e.x, e.y]; endTurn(); await settled(); ok('nobody to click', e.veiled && !enemyAt(ex, ey) && !(findIntent(ex, ey, null) || {}).foe); const hp = e.hp; damageEnemy(e, 50, 'fire'); ok('nor to burn', e.hp === hp);
+      endTurn(); await settled(); ok('back beside the marks', !e.veiled && passable(e.x, e.y) && !(e.x === G.x && e.y === G.y) && dist(e, G) <= 2 && inView(e));
+      e = ready('rogue', 3); endTurn(); await settled(); for (const [a, b] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) MAP[G.y + b][G.x + a] = T.WALL; endTurn(); await settled(); ok('even hemmed in', !e.veiled && passable(e.x, e.y) && !(e.x === G.x && e.y === G.y));
+      for (let y = 10; y < 24; y++) for (let x = 15; x < 36; x++) MAP[y][x] = T.FLOOR; e = ready('rogue', 3); endTurn(); await settled(); endFight(); ok('and when the fight ends', !e.veiled && passable(e.x, e.y)); done();
+    });
   },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);

@@ -54,7 +54,7 @@ function areaSound(e,p){
   const el=elementOf(p.el)||'arcane',c=XY(p.tiles[p.tiles.length>>1]),at={x:c[0],y:c[1]};
   if(p.k==='breath'||p.k==='storm'||p.k==='lunge')say(e,'attack');if(p.k==='blast')say(e,'notice');
   if(p.k==='breath'&&el==='fire')hear('fire-cast',e);if(p.k==='smash')hear('blunt',at);
-  return{id:{breath:el+'-hit',storm:'necrotic-hit',smash:'quake',dive:'quake',hurl:'boulder',blast:'arcane-hit',lunge:'claw'}[p.k]||'blunt',at};
+  return{id:{breath:el+'-hit',storm:'necrotic-hit',smash:'quake',dive:'quake',hurl:'boulder',blast:'arcane-hit',lunge:'claw',sweep:'axe',ambush:'blade',volley:'arrow-hit',blaze:'fire-hit'}[p.k]||'blunt',at};
 }
 // a dragon swells the turn before it breathes, and you can hear it
 function breathIn(e){if(e.plan&&e.plan.k==='breath'&&inView(e))hear('dragon-inhale',e,{rate:e.id==='wyrmling'?1.45:1,wait:.25});}

@@ -1080,7 +1080,7 @@ function finishPlayerAttack(e,extra){
 
 function damageEnemy(e,dmg,type){
   if(e.decoy){if(!e.dead)popCopy(e);return;}
-  if(e.walled||(e.mist&&type==='physical')){spawnText(e.x,e.y-.4,'no effect','#a8998a',14);return;}
+  if(e.walled||e.veiled||(e.mist&&type==='physical')){spawnText(e.x,e.y-.4,'no effect','#a8998a',14);return;}
   // elemental resistance / vulnerability (dragons & others)
   if(e.resist&&e.resist===type){dmg=Math.floor(dmg/2);spawnText(e.x,e.y-0.6,'RESIST','#9b8870',12);}
   else if(e.vuln&&e.vuln===type){dmg=Math.ceil(dmg*1.5);spawnText(e.x,e.y-0.6,'WEAK!','#ffd34d',15);}
@@ -1092,7 +1092,7 @@ function damageEnemy(e,dmg,type){
   const tc=ELEM_COL[type]||'#ff9b8d';
   spawnText(e.x,e.y,`-${dmg}`,tc,20);
   spawnParticle(e.x,e.y,tc,10);
-  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);wakeRisen(e);}
+  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);wakeRisen(e);breakPrayer(e);}
 }
 
 function killEnemy(e){
@@ -1281,6 +1281,7 @@ function enemyAttack(e,cb){
   if(!crit&&atk<ac){msg(`The ${e.name} attacks but misses (${atk} vs AC ${ac}).`,'sys');spawnText(G.x,G.y,'miss','#9b8870',14);hear(Math.random()<.5?'parry':'miss',e);lungeEnemy(e);parry(e);setTimeout(cb,180*RUSH);return;}
   let dmg=roll(e.dmg);if(crit)dmg+=roll(e.dmg);
   dmg+=e.bonusDmg||0; // New Game+ ferocity
+  if(e.smiting)dmg*=2;
   // barbarian rage resistance
   if(G.raging)dmg=Math.floor(dmg/2);
   if(hasFeat('uncanny_dodge')&&!G.dodgedHit){G.dodgedHit=true;dmg=Math.floor(dmg/2);}
