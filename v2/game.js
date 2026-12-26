@@ -1778,7 +1778,7 @@ function loadFloor(floor){
   enterFloor();
   document.getElementById('floor-banner').textContent=floor===10?"⚜ The Lich's Sanctum ⚜":`Floor ${floor} of 10 · ${THEME.name}`;
   flashBanner(floor===10?"THE DREAD LICH AWAITS":`Floor ${floor}`,floor===10?'#9b59b6':'#c9a227');
-  if(floor===10)setTimeout(()=>startDialogue([
+  if(floor===10)setTimeout(()=>G.floor===10&&!gameOver&&startDialogue([
     ["Vol'tharix the Dread Lich",'☠️','"So. The gnat that gnawed its way through my dungeon arrives at last."'],
     ["Vol'tharix the Dread Lich",'☠️','"I have devoured a thousand heroes. Your soul will fuel my phylactery for an AGE."'],
     [G.name,(G.emoji||G.race.emoji),'"Your reign of dread ends today, lich. For the realm!"'],

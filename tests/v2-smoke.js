@@ -1003,7 +1003,7 @@ const checks = {
       const got = id => heard.find(h => h[0] === id), wait = t => new Promise(r => setTimeout(r, t));
       soundtrack(); ok('explore: ' + SND.state().theme, SND.state().theme === 'stone' && SND.state().bed === 'stone');
       const real = rnd; tryMove(1, 0); await settled(); ok('step', got('step-stone'));
-      const e = foe('skeleton', -4, 0); e.aware = false; noticeCheck(); await wait(50); ok('notice', got('skeleton-notice') && got('skeleton-notice')[1].pan < 0); ok('alarm', got('alarm'));
+      G.stats.dex = 10; const e = foe('skeleton', -4, 0); e.aware = false; noticeCheck(); await wait(50); ok('notice', got('skeleton-notice') && got('skeleton-notice')[1].pan < 0); ok('alarm', got('alarm'));
       soundtrack(); ok('combat: ' + SND.state().theme, SND.state().theme === 'combat');
       G.weapon = { name: 'Greataxe', dmg: '1d12', abil: 'str' }; strikeSound(e, true, G.weapon); ok('axe and crit', got('axe') && got('crit')); damageEnemy(e, 1, 'physical'); ok('hurt', got('skeleton-hurt'));
       heard.length = 0; busy = false; G.hp = G.maxHp; await new Promise(r => enemyAttack(e, r)); ok('its attack', got('skeleton-attack'));

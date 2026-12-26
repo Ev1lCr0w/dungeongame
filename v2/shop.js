@@ -100,7 +100,7 @@ function placeMerchant(floor){ // rolls no dice, so a daily stays the same for e
   const all=walk(),sight=computeFOV(G.x,G.y),L=[];
   for(const [k,steps] of all){
     const [x,y]=XY(k),d=mdist({x,y},G);
-    if(d<2||d>8||steps>12||MAP[y][x]!==T.FLOOR||!sight[y][x]||enemyAt(x,y)||trapAt(x,y)||doorClosedAt(x,y)||ITEMS_ON.some(i=>i.x===x&&i.y===y))continue;
+    if(d<2||d>8||steps>12||MAP[y][x]!==T.FLOOR||!sight[y][x]||enemyAt(x,y)||trapAt(x,y)||doorClosedAt(x,y)||decorAt(x,y)||ITEMS_ON.some(i=>i.x===x&&i.y===y))continue; // on top of bones, the game would find the bones
     if(N4.some(([a,b])=>DOORS.some(q=>(q.x===x+a&&q.y===y+b)||(q.x2===x+a&&q.y2===y+b))||SECRETS.some(q=>q.x===x+a&&q.y===y+b)||(decorAt(x+a,y+b)||{}).interact))continue;
     L.push([Math.abs(d-3)+(MAP[y-1][x]===T.WALL?0:1.5),x,y]); // his back to a wall, if he can
   }
