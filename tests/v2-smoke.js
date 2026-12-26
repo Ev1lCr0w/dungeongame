@@ -791,7 +791,7 @@ const checks = {
     const p = await open('v2.html'); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); G.name = 'Mira'; G.level = 9; ENEMIES = []; saveGame(); }); const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForTimeout(400); const note = t => t.evaluate(() => getComputedStyle(document.getElementById('tab-note')).display !== 'none'), kept = () => p.evaluate(() => runIn(SAVE_KEY));
     await q.click('#btn-continue'); await q.waitForTimeout(300); await q.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; G.gold = 555; saveGame(); }); await p.waitForTimeout(200); assert.deepStrictEqual([await note(p), await note(q)], [true, false], 'the older tab is told');
     await p.evaluate(() => { G.gold = 1; saveGame(); clearSave(); }); assert.strictEqual((await kept()).gold, 555, 'and saves nothing'); const at = await p.evaluate(() => [G.x, G.y]); for (const k of 'wasd') await p.keyboard.press(k); await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => [G.x, G.y]), at, 'nor plays on');
-    await p.click('#tab-here'); await p.waitForTimeout(250); assert.deepStrictEqual([await note(p), await note(q), (await kept()).gold], [false, true, 1], 'unless you take it back');
+    await p.click('#tab-here'); for (let i = 0; i < 40 && !(await note(q)); i++) await q.waitForTimeout(100); assert.deepStrictEqual([await note(p), await note(q), (await kept()).gold], [false, true, 1], 'unless you take it back');
     await p.evaluate(() => { doom(); }); await q.waitForTimeout(150); await q.click('#tab-here'); await q.waitForTimeout(200); await q.evaluate(() => { gameOver = false; }); assert.strictEqual((await kept()).name, 'Mira');
   },
   async 'a phone on its side keeps its view'({ open }) {
@@ -887,6 +887,24 @@ const checks = {
     const s = await p.evaluate(() => SND.state()); assert(s.muted); assert.deepStrictEqual(Object.values(s.level).map(v => +v.toFixed(2)), [.8, .5, .2]);
     await p.reload(); await p.waitForTimeout(300); await p.mouse.click(5, 5); const t = await p.evaluate(() => [soundOn, SND.state().muted, OPTS.bed, Math.round(OPTS.music * 100)]); assert.deepStrictEqual(t, [false, true, .2, 32]);
     await p.evaluate(() => setSound(true)); assert.strictEqual(await p.evaluate(() => SND.state().muted), false);
+  },
+  async 'music that has stopped is let go, and the way back is kept'({ open }) {
+    const p = await open('v2.html'); await p.mouse.click(5, 5); await p.waitForFunction(() => SND.on);
+    const r = await p.evaluate(async () => {
+      const out = []; for (const [m, b] of [['title', null], ['stone', 'stone'], ['combat', 'stone'], ['stone', 'stone'], ['shop', 'stone'], ['fungal', 'fungal'], ['boss', 'fungal'], ['ember', 'ember'], ['lich', 'sanctum']]) {
+        SND.music(m); SND.bed(b); for (let i = 0; i < 100 && !SND.state().themePlaying; i++) await new Promise(r => setTimeout(r, 50)); const s = SND.state(); out.push([m, s.themePlaying, s.themesHeld <= 2, s.bedsHeld <= 1]); } return out; });
+    assert.deepStrictEqual(r.filter(q => !(q[1] && q[2] && q[3])), []);
+  },
+  async 'the makers of the sounds are credited in the game'({ open }) {
+    const p = await open('v2.html', { ...devices['iPhone SE'], defaultBrowserType: undefined }); await p.evaluate(() => openSettings()); await p.tap('#opt-credits');
+    const t = await p.evaluate(() => { const q = document.getElementById('generic-panel'); return [q.innerText, [...q.querySelectorAll('a')].map(a => a.href), q.scrollWidth <= q.clientWidth]; });
+    for (const w of ['Brandon Morris', 'Justin Jacobs', 'rubberduck', 'Holly Daniel', 'remaxim', 'Clint Bellanger', 'cynicmusic', 'Kenney', 'Freedoom']) assert(t[0].includes(w), w + ' is not credited');
+    assert(t[1].includes('https://creativecommons.org/licenses/by-sa/3.0/')); assert(t[2], 'too wide'); await p.tap('#cr-back'); assert(await p.isVisible('#opt-close'));
+  },
+  async 'portraits stop being painted once their screen is left'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; WARM = []; });
+    await p.waitForFunction(() => !SITTERS.some(sitting)); const n = await p.evaluate(() => SITTERS.length); await p.waitForTimeout(1200);
+    assert.strictEqual(await p.evaluate(() => SITTERS.length), n); assert.deepStrictEqual(await p.evaluate(() => [...JOBS.values()].filter(j => j.q && /^hero/.test(j.k)).map(j => j.k)), [], 'a half-painted portrait is still held');
   },
   async 'without the recordings, the old sounds still play'({ open }) {
     const p = await open('v2.html'); await p.route('**/v2/audio/**', r => r.abort()); await p.mouse.click(5, 5); await p.waitForTimeout(600);

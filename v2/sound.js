@@ -4,10 +4,10 @@
 //  Uses Math.random only: the seeded numbers belong to the dungeon.
 // ═══════════════════════════════════════════════════════════════
 const SND=(()=>{
-  const LAP=3,VOICES=24,KEEP=3;                      // seconds a loop overlaps itself; sounds at once; themes held in memory
+  const LAP=3,VOICES=24;                             // seconds a loop overlaps itself; sounds at once
   const ROOMS={stone:[1.5,2600,.24],fungal:[1.0,1300,.17],ember:[1.9,1900,.26],sanctum:[3.4,2300,.34]}; // tail, brightness, how much
   const lvl={music:.5,fx:1,bed:.5};
-  let ctx=null,out,roof,fxBus,wet,echo,musBus,duck,bedBus,base='v2/audio/',muted=false,live=0,room='',theme=null,bedOn=null;
+  let ctx=null,out,roof,fxBus,wet,echo,musBus,duck,bedBus,base='v2/audio/',muted=false,live=0,room='',theme=null,home=null,bedOn=null;
   const bytes=new Map(),bufs=new Map(),last={},spot={},failed=new Set();
   const gain=(v,to)=>{const g=ctx.createGain();g.gain.value=v;g.connect(to);return g;};
   const glide=(p,v,t=.05)=>{const n=ctx.currentTime;p.cancelScheduledValues(n);p.setValueAtTime(p.value,n);p.setTargetAtTime(v,n,t);};
@@ -95,6 +95,8 @@ const SND=(()=>{
     };
     return L;
   }
+  // loops are long and heavy once decoded: hold the one that plays and the one most likely to follow
+  const holdOnly=(kind,...ids)=>{for(const k of [...bufs.keys()])if(k.startsWith(kind+'-')&&!ids.includes(k.slice(kind.length+1)))bufs.delete(k);};
   function music(id){
     if((theme?theme.id:null)===(id||null))return;
     const hot=id==='combat'||id==='boss'||id==='lich',fade=hot?1.1:2.6;
@@ -103,20 +105,19 @@ const SND=(()=>{
     theme={id};if(!ctx)return;
     if(hot)spot[id]=0;                                // a fight starts at the top; a place picks up where it left off
     theme.loop=looper('music-'+id,musBus,spot[id]||0,fade);
-    const held=[...bufs.keys()].filter(k=>k.startsWith('music-')&&k!=='music-'+id&&k!=='music-combat');
-    while(held.length>KEEP-2)bufs.delete(held.shift());
+    const away=hot||id==='shop';if(!away)home=id;holdOnly('music',id,away?home:'combat'); // from a fight or the merchant you go back to the place
   }
   function bed(id){
     if((bedOn?bedOn.id:null)===(id||null))return;
     if(bedOn&&bedOn.loop)bedOn.loop.stop(2.5);
     if(!id||!SOUNDS.beds.includes(id)){bedOn=null;return;}
-    bedOn={id};if(ctx)bedOn.loop=looper('bed-'+id,bedBus,0,2.5);
+    bedOn={id};holdOnly('bed',id);if(ctx)bedOn.loop=looper('bed-'+id,bedBus,0,2.5);
   }
   function level(v){Object.assign(lvl,v);if(ctx){glide(musBus.gain,lvl.music);glide(fxBus.gain,lvl.fx);glide(bedBus.gain,lvl.bed);}}
   function mute(on){muted=!!on;if(ctx)glide(out.gain,muted?0:1,.03);}
   return{start,play,music,bed,room:setRoom,level,mute,loaded:loadAll,
     from(b){base=b;},get on(){return !!ctx;},get themeLost(){return !!theme&&failed.has('music-'+theme.id);},sleep(yes){if(ctx&&ctx.state!=='closed')(yes?ctx.suspend():ctx.resume()).catch(()=>{});},
     state:()=>({on:!!ctx,running:!!ctx&&ctx.state==='running',muted,live,room,theme:theme&&theme.id,themePlaying:!!(theme&&theme.loop&&theme.loop.playing),bed:bedOn&&bedOn.id,level:{...lvl},
-      ready:[...bufs].filter(([k,p])=>p.buf&&!/^(music|bed)-/.test(k)).length,themesHeld:[...bufs.keys()].filter(k=>k.startsWith('music-')).length,failed:[...failed]}),
+      ready:[...bufs].filter(([k,p])=>p.buf&&!/^(music|bed)-/.test(k)).length,themesHeld:[...bufs.keys()].filter(k=>k.startsWith('music-')).length,bedsHeld:[...bufs.keys()].filter(k=>k.startsWith('bed-')).length,failed:[...failed]}),
     tap(node){roof.connect(node);},get ctx(){return ctx;}};
 })();

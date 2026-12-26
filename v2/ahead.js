@@ -11,11 +11,12 @@ function sitFor(cv,D,s,draw){
   if(BAKED.has('still|'+D.key+'|rest@'+s.toFixed(2))){draw();return;}
   SITTERS.push({cv,D,s,draw});
 }
+const sitting=q=>q.cv.getClientRects().length>0; // on a screen that is showing; the rest wait until it is opened again
 function sitStep(ms){ // whoever is on screen first; whoever has left the page is let go
   const t=performance.now(),gone=SITTERS.filter(q=>!q.cv.isConnected);
   if(gone.length){SITTERS=SITTERS.filter(q=>q.cv.isConnected);for(const q of gone){const j=job(q.D,q.s,fireNow());if(!j.parts&&!SITTERS.some(o=>o.D===q.D&&o.s===q.s))JOBS.delete(j.k);}}
-  while(SITTERS.length){
-    let i=SITTERS.findIndex(q=>{const r=q.cv.getBoundingClientRect();return r.width&&r.bottom>0&&r.top<innerHeight;});if(i<0)i=0;
+  while(SITTERS.some(sitting)){
+    let i=SITTERS.findIndex(q=>{const r=q.cv.getBoundingClientRect();return r.width&&r.bottom>0&&r.top<innerHeight;});if(i<0)i=SITTERS.findIndex(sitting);
     const q=SITTERS[i],j=job(q.D,q.s,fireNow());
     while(!j.parts&&!j.step())if(performance.now()-t>ms)return;
     SITTERS.splice(i,1);q.draw();if(performance.now()-t>ms)return;
@@ -43,7 +44,7 @@ function firstFaces(){ // the cards of the first screen, asked for before it ope
 function aheadTick(){
   requestAnimationFrame(aheadTick);if(document.hidden)return;
   const title=shows('s-title'),playing=!!(canvas&&G&&shows('s-game')),quiet=!playing||!!DLG||overlayOpen()||gameOver,ms=quiet?LOW()?6:9:3;
-  if(SITTERS.length&&!title){sitStep(ms);return;}
+  if(!title&&SITTERS.some(sitting)){sitStep(ms);return;}
   if(title){
     if(!titleBG.done)return; // the two on the title come first
     if(!FIRSTFACES)FIRSTFACES=firstFaces();
