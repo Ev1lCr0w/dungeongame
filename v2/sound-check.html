@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dread Lich sound check</title>
+<meta name="claude:search" content="A listening page for the new sounds of Depths of the Dread Lich, a dungeon crawler. Play a scripted fight, every weapon, monster, spell and dungeon sound, the music and the backgrounds, and mark the ones that need changing. Dark, with the game's own art and lettering. A soundboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Grenze;src:url(fonts/grenze-gotisch-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Aleg;src:url(fonts/alegreya-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Aleg;src:url(fonts/alegreya-latin-700-normal.woff2);font-weight:700}
+:root{color-scheme:dark;--bg:#0c1518;--deep:#070d10;--line:#24423f;--ink:#efe6d2;--dim:#a9bdb2;--soul:#7ff0c0;--bone:#e9d9b0;--torch:#ff9b4d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Aleg,Georgia,serif;padding-bottom:110px;overflow-x:clip}
+.pic{display:block;width:100%;height:min(52vw,480px);object-fit:cover;object-position:50% 40%;background:var(--deep)}
+main{max-width:1080px;margin:auto;padding:0 18px}
+h1,h2{font-family:Grenze,serif;line-height:1.05;margin:0;color:var(--bone)}
+h1{font-size:clamp(34px,6vw,50px);margin-top:26px}h2{font-size:32px;margin-top:46px}
+p{margin:8px 0 14px;max-width:62ch;color:var(--dim)}
+button{font:inherit;color:var(--ink);background:#14272a;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 14px;cursor:pointer;text-align:center}
+button:hover{background:#1c373a}button:focus-visible,input:focus-visible{outline:3px solid var(--soul);outline-offset:2px}
+button[aria-pressed=true]{background:var(--soul);color:#06201a;border-color:var(--soul)}
+button.marked{border-color:var(--torch);box-shadow:inset 0 0 0 1px var(--torch)}
+button.hit{background:#2f6158}
+.go{background:var(--torch);color:#241003;border-color:var(--torch);font-weight:700;font-size:20px;padding:10px 24px}.go:hover{background:#ffb377}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.beast{display:grid;grid-template-columns:minmax(0,190px) repeat(4,minmax(0,1fr));gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #16292b}
+.beast b{font-weight:700}
+.vol{display:grid;grid-template-columns:130px minmax(0,320px);gap:12px;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--soul);height:32px}
+#say{min-height:1.5em;color:var(--soul)}
+#bar{position:fixed;inset:auto 0 0;background:var(--deep);border-top:1px solid var(--line);padding:10px 18px}
+#bar div{max-width:1044px;margin:auto;display:flex;gap:8px;align-items:center}#last{flex:1;line-height:1.2}
+#list{white-space:pre-wrap;background:var(--deep);padding:14px;border-radius:6px;margin:12px 0}
+@media(max-width:640px){.beast{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.beast b{grid-column:1/-1}.beast button{padding:6px 2px;font-size:16px}#bar button{padding:6px 10px;font-size:16px}}
+</style></head><body>
+<img class="pic" src="../share.jpg" alt="The Dread Lich looming over a small hero with a torch">
+<main>
+<h1>Listen before it goes in the game</h1>
+<p>Start with the fight: it shows how everything sits together. Then try single sounds. When one is wrong, press "Not right" at the bottom, and send me the list. Headphones or real speakers help.</p>
+<div class="row"><button class="go" id="fight">Play a fight</button><button id="hush">Stop everything</button></div>
+<div id="say" role="status">Loading sounds…</div>
+<h2>Music</h2><p>Themes fade into each other. Switch from a place to combat and back: the place carries on from where it was.</p><div class="row" id="music"></div>
+<h2>Backgrounds and echo</h2><p>The constant sound of each region. Choosing one also sets how much every other sound echoes.</p><div class="row" id="beds"></div>
+<h2>Loudness</h2><div id="vols"></div>
+<h2>Monsters</h2><div id="beasts"></div>
+<div id="groups"></div>
+<h2>Sounds to change</h2><div id="list">None marked yet.</div><button id="copy">Copy the list</button>
+</main>
+<div id="bar"><div><span id="last">Nothing played yet</span><button id="again">Again</button><button id="mark">Not right</button></div></div>
+<script src="sounds.js"></script><script src="sound.js"></script>
+<script>{
+const $=i=>document.getElementById(i),pause=t=>new Promise(r=>setTimeout(r,t));SND.from('audio/');
+const MUS={title:'Title',stone:'Stone Halls',fungal:'Fungal Depths',ember:'Ember Reaches',sanctum:"Lich's Sanctum",shop:'Merchant',combat:'Combat',boss:'Boss',lich:"Vol'tharix"};
+const BED={stone:'Stone Halls',fungal:'Fungal Depths',ember:'Ember Reaches',sanctum:"Lich's Sanctum"};
+const BEASTS={rat:'Giant rat',bat:'Dire bat',goblin:'Goblin',skeleton:'Skeleton',zombie:'Zombie',orc:'Orc',ogre:'Ogre',troll:'Troll',wraith:'Wraith',horror:'Deep Horror',vampire:'Vampire',mimic:'Mimic',wyrmling:'Dragon wyrmling',dragon:'Dragon',lich:"Vol'tharix",wolf:'Wolf companion'},ACTS={notice:'Notices',attack:'Attacks',hurt:'Hurt',die:'Dies'};
+const GROUPS={
+ Weapons:{'swing-light':'Light swing','swing-heavy':'Heavy swing',blade:'Blade',axe:'Axe',blunt:'Mace or staff',fist:'Fist',bow:'Bow shot','arrow-hit':'Arrow hits',claw:'Claws',bite:'Bite',crit:'Critical hit',kill:'Killing blow',parry:'Blocked',miss:'Miss'},
+ 'Your hero':{'hero-m-hurt':'Hurt, man','hero-f-hurt':'Hurt, woman','hero-m-die':'Dies, man','hero-f-die':'Dies, woman',warcry:'War cry'},
+ Magic:{'fire-cast':'Fire, cast','fire-hit':'Fire, hits','frost-cast':'Frost, cast','frost-hit':'Frost, hits','lightning-cast':'Lightning, cast','lightning-hit':'Lightning, hits','holy-cast':'Holy, cast','holy-hit':'Holy, hits','necrotic-cast':'Necrotic, cast','necrotic-hit':'Necrotic, hits','arcane-cast':'Arcane, cast','arcane-hit':'Arcane, hits','acid-cast':'Acid, cast','acid-hit':'Acid, hits','poison-cast':'Poison, cast','poison-hit':'Poison, hits',heal:'Healing',shield:'Shield',teleport:'Teleport'},
+ 'The dungeon':{'step-stone':'Step on stone','step-moss':'Step on moss','step-water':'Step in water','step-ice':'Step on ice',door:'Door',gate:'Iron gate',unlock:'Unlock',stairs:'Stairs',chest:'Chest',smash:'Smash a barrel',glass:'Glass breaks','stone-slide':'Stone slides',quake:'Ground shakes',spikes:'Spike trap',explosion:'Explosion',fuse:'Fuse lit',ignite:'Oil catches fire',splash:'Splash',lever:'Lever',chain:'Chain',boulder:'Boulder lands','dragon-inhale':'Dragon draws breath','dragon-wings':'Dragon takes off'},
+ 'Items and signals':{gold:'Gold',pickup:'Pick up',equip:'Equip',drink:'Potion',anvil:'Blacksmith',click:'Button',page:'Page turns',refuse:'Not allowed',dice:'Dice',levelup:'Level up',heartbeat:'Low health',alarm:'Fight begins',boss:'Boss appears',toll:'Bell tolls',death:'Your hero falls'}};
+const name=id=>{const [a,b]=id.split('-');if(BEASTS[a]&&ACTS[b])return BEASTS[a]+', '+ACTS[b].toLowerCase();if(id.startsWith('music-'))return 'Music: '+MUS[b];if(id.startsWith('bed-'))return 'Background: '+BED[b];for(const g of Object.values(GROUPS))if(g[id])return g[id];return id;};
+let last=null,run=0,marks=new Set();try{marks=new Set(JSON.parse(localStorage.sndMarks||'[]'));}catch(e){}
+const btn=(id,t)=>`<button data-s="${id}">${t}</button>`,row=o=>Object.entries(o);
+$('music').innerHTML=row(MUS).map(([k,v])=>btn('music-'+k,v)).join('');$('beds').innerHTML=row(BED).map(([k,v])=>btn('bed-'+k,v)).join('');
+$('beasts').innerHTML=row(BEASTS).map(([k,v])=>`<div class="beast"><b>${v}</b>${row(ACTS).map(([a,t])=>btn(k+'-'+a,t)).join('')}</div>`).join('');
+$('groups').innerHTML=row(GROUPS).map(([g,o])=>`<h2>${g}</h2><div class="row">${row(o).map(([k,v])=>btn(k,v)).join('')}</div>`).join('');
+$('vols').innerHTML=[['music','Music',50],['fx','Effects',100],['bed','Background',50]].map(([k,t,v])=>`<label class="vol"><span>${t}</span><input id="v-${k}" type="range" min="0" max="100" value="${v}"></label>`).join('');
+for(const k of['music','fx','bed'])$('v-'+k).oninput=e=>SND.level({[k]:e.target.value/100});
+function paint(){const s=SND.state();
+ document.querySelectorAll('[data-s]').forEach(b=>{const id=b.dataset.s;b.classList.toggle('marked',marks.has(id));if(/^(music|bed)-/.test(id))b.setAttribute('aria-pressed',id==='music-'+s.theme||id==='bed-'+s.bed);});
+ $('last').textContent=last?name(last):'Nothing played yet';$('mark').textContent=last&&marks.has(last)?'Marked':'Not right';$('mark').setAttribute('aria-pressed',!!last&&marks.has(last));
+ $('list').textContent=marks.size?[...marks].map(name).join('\n'):'None marked yet.';}
+async function wake(){const first=!SND.state().on;SND.start();if(first){$('say').textContent='Loading sounds…';await SND.loaded();$('say').textContent=SND.state().failed.length?'Some sounds did not load: '+SND.state().failed.join(', '):'';}}
+async function hear(id){const [k,v]=[id.split('-')[0],id.slice(id.indexOf('-')+1)];last=id;await wake();
+ if(k==='music')SND.music(SND.state().theme===v&&event1?null:v);else if(k==='bed'){const off=SND.state().bed===v&&event1;SND.bed(off?null:v);SND.room(v);}else SND.play(id);paint();}
+let event1=false;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;event1=true;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),180);hear(b.dataset.s).finally(()=>event1=false);});
+$('again').onclick=()=>{if(last&&!/^(music|bed)-/.test(last)){SND.start();SND.play(last);}};
+$('mark').onclick=()=>{if(!last)return;marks.has(last)?marks.delete(last):marks.add(last);try{localStorage.sndMarks=JSON.stringify([...marks]);}catch(e){}paint();};
+$('copy').onclick=()=>navigator.clipboard.writeText('Sounds to change:\n'+[...marks].map(m=>'- '+name(m)+' ('+m+')').join('\n')).then(()=>{$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy the list',1500);}).catch(()=>{$('copy').textContent='Select the list and copy it';});
+const stop=()=>{run++;SND.music(null);SND.bed(null);$('say').textContent='';paint();};$('hush').onclick=stop;
+// [wait before, caption, sound, where]
+const SCENE=[[0,'Stone Halls. You walk in.','M:stone'],[0,'','B:stone'],[1200,'','step-stone'],[330,'','step-stone'],[330,'','step-stone'],[330,'','step-stone'],[330,'','step-stone'],[600,'A door.','door',{pan:.3}],[1300,'','step-stone'],[330,'','step-stone'],[330,'','step-water'],[330,'','step-water'],
+ [900,'Something has seen you, off to the left.','goblin-notice',{pan:-.7,far:.4}],[500,'','alarm'],[100,'','M:combat'],[1700,'It runs in and strikes.','goblin-attack',{pan:-.4}],[180,'','blade',{pan:-.1}],[90,'','hero-m-hurt'],
+ [1500,'You swing back.','swing-light'],[130,'','blade',{pan:-.3}],[90,'','goblin-hurt',{pan:-.3}],[1400,'','swing-heavy'],[150,'Critical hit.','crit',{pan:-.3}],[160,'','goblin-die',{pan:-.3}],
+ [1700,'A skeleton, further off.','skeleton-notice',{pan:.7,far:.5}],[1500,'Fire bolt.','fire-cast'],[420,'','fire-hit',{pan:.6,far:.35}],[250,'','skeleton-hurt',{pan:.6,far:.35}],[1500,'It reaches you.','skeleton-attack',{pan:.3}],[200,'You block.','parry',{pan:.1}],
+ [1300,'','swing-heavy'],[140,'','blunt',{pan:.3}],[80,'','kill',{pan:.3}],[90,'','skeleton-die',{pan:.3}],[1500,'Quiet again. Gold.','M:stone'],[700,'','gold'],[1500,'','drink'],[700,'','heal'],[2200,'Then, far below…','dragon-notice',{far:.75}],[4200,'','']];
+$('fight').onclick=async()=>{stop();const me=run;await wake();SND.room('stone');for(const [w,say,id,at] of SCENE){await pause(w);if(me!==run)return;if(say)$('say').textContent=say;if(id.startsWith('M:'))SND.music(id.slice(2));else if(id.startsWith('B:'))SND.bed(id.slice(2));else if(id){SND.play(id,at);last=id;}paint();}$('say').textContent='That was the fight. Now try single sounds.';};
+$('say').textContent='';paint();
+}</script></body></html>
