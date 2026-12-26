@@ -1161,7 +1161,9 @@ const checks = {
         let e = ready(cls, d); ok(cls + ' says so: ' + planTag(e)[1], planTag(e)[1].includes(words)); ok(cls + ' stripes: ' + VIEW.tele.size, VIEW.tele.size === tiles); if (tiles) ok(cls + ' marks you', VIEW.tele.has(K(G.x, G.y)));
         if (cls === 'rogue') { endTurn(); await settled(); ok('rogue ambush: ' + (e.plan && e.plan.k), e.veiled && e.plan.k === 'ambush' && VIEW.tele.size === 9 && VIEW.tele.has(K(G.x, G.y))); }
         const hp = G.hp, was = e.hp; let blows = 0; const dp = damagePlayer; damagePlayer = n => { blows++; dp(n); }; endTurn(); await settled(); damagePlayer = dp;
-        if (cls === 'cleric') ok('the prayer heals: ' + (e.hp - was), e.hp - was === Math.ceil(e.maxHp * .2)); else ok(cls + ' lands', G.hp < hp); if (cls === 'fighter') ok('two blows: ' + blows, blows === 2); if (cls === 'wizard') ok('fire stays', surfAt(20, 16) === 'fire');
+        if (cls === 'cleric') ok('the prayer heals: ' + (e.hp - was), e.hp - was === Math.ceil(e.maxHp * .2)); else ok(cls + ' lands', G.hp < hp); if (cls === 'fighter') ok('two blows: ' + blows, blows === 2); if (cls === 'wizard') {
+          ok('no fire is left to burn a new hero', !surfAt(20, 16)); const f = G.floor; G.floor = 4; const tiles = block({ x: 20, y: 16 }); await new Promise(r => risenAct(e, { k: 'blaze', el: 'fire', dmg: '1d4', tiles }, r)); ok('deeper down, fire stays', surfAt(20, 16) === 'fire'); G.floor = f;
+        }
       } done();
     });
   },
