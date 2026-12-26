@@ -356,6 +356,7 @@ const checks = {
     assert.deepStrictEqual(await p.evaluate(() => [FIGHT.action, FIGHT.move, /to hit/.test(document.getElementById('forecast').innerText)]), [true, 5, true]);
     const now = await p.evaluate(() => { const e = ENEMIES[0]; return [((e.x + .5) * TS - camX) * ZOOM, ((e.y + .5) * TS - camY) * ZOOM]; });
     await p.touchscreen.tap(...now); await p.waitForFunction(() => !FIGHT || !FIGHT.action, null, { timeout: 15000 });
+    await p.waitForTimeout(700); assert.strictEqual(await p.evaluate(() => document.getElementById('forecast').style.display), 'none', 'the odds stay up after the strike');
     const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert(w[0] <= w[1], 'page is wider than the screen');
   },
   async 'thumb stick: hold to walk, slide to turn, lift to stop'({ open }) {

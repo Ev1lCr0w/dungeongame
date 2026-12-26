@@ -93,7 +93,7 @@ function pointTile(mx,my){
   return {x:Math.floor(wx/TS),y:Math.floor(wy/TS),foe};
 }
 function lookAt(){ // once a frame; cheap unless something changed
-  let I=null,key='';
+  let I=null,key='';if(TAPPED&&TAPPED.at.foe&&(TAPPED.at.foe.dead||!ENEMIES.includes(TAPPED.at.foe)))TAPPED=null; // nothing left to choose
   const p=KEYFOE&&!KEYFOE.dead?{x:KEYFOE.x,y:KEYFOE.y,foe:KEYFOE}:MOBILE?TAPPED&&TAPPED.at:POINT&&pointTile(POINT[0],POINT[1]);
   if(p&&!busy&&!DLG&&!overlayOpen()&&!gameOver&&(FIGHT||AIM||p.foe||KEYFOE)){
     key=[p.x,p.y,p.foe?ENEMIES.indexOf(p.foe):'',VIEWN,G.x,G.y,G.hp].join();
@@ -146,7 +146,7 @@ function handleClick(mx,my){
 }
 function act(I){
   if(!I.ok){msg(I.why+'.','sys');spawnText(G.x,G.y-.5,I.why.toLowerCase(),'#a8998a',13);sfx('miss');return;}
-  TAPPED=null;NOWKEY='';I.go();
+  TAPPED=null;NOWKEY='';NOW=null;showForecast();I.go(); // the choice is made: its odds come down
 }
 function cycleFoe(back){
   const L=ENEMIES.filter(e=>!e.dead&&inView(e)).sort((a,b)=>dist(a,G)-dist(b,G)||a.x-b.x);if(!L.length)return;
