@@ -17,9 +17,10 @@ function todaySeed(){const d=new Date();return d.getFullYear()*10000+(d.getMonth
 let AC=null,masterGain=null,musicGain=null,soundOn=true,MUS_BUS=false;
 // persisted volume options
 function optsLoad(){try{return Object.assign({sfx:0.45,music:0.2},JSON.parse(localStorage.getItem('dnd_opts')||'{}'));}catch(e){return{sfx:0.45,music:0.2};}}
-let OPTS=optsLoad();
+let OPTS=optsLoad();soundOn=!OPTS.mute;
 function optsSave(){try{localStorage.setItem('dnd_opts',JSON.stringify(OPTS));}catch(e){}}
 function applyVolumes(){
+  soundLevels();
   if(!AC)return;
   masterGain.gain.value=OPTS.sfx;          // effects bus
   musicGain.gain.cancelScheduledValues(AC.currentTime);
@@ -66,7 +67,8 @@ function noise(dur,vol=0.3,filterFreq=1000,delay=0){
   const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   n.connect(f);f.connect(g);g.connect(MUS_BUS&&musicGain?musicGain:masterGain);n.start(t);n.stop(t+dur);
 }
-function sfx(type){
+function sfx(type,o){
+  if(voice(type,o))return; // a recording, if there is one (voices.js)
   if(!AC||!soundOn)return;
   duckMusic();
   switch(type){
@@ -184,6 +186,7 @@ function musTick(){
   try{ musTickInner(); }finally{ MUS_BUS=false; }
 }
 function musTickInner(){
+  if(soundtrack())return;
   const s=MUSIC.step++;
   const mode=musicMode();
   if(mode!==MUSIC.mode){MUSIC.mode=mode;MUSIC.step=0;} // restart phrase on mood change
@@ -228,7 +231,7 @@ function stopMusic(){
 }
 // soft looping biome ambience, scheduled from the render loop
 function playAmbience(){
-  if(!AC||!soundOn)return;
+  if(!AC||!soundOn||SND.on)return;
   MUS_BUS=true;
   try{ playAmbienceInner(); }finally{ MUS_BUS=false; }
 }
@@ -815,7 +818,7 @@ function triggerTrap(t){
   if(twist){msg(`${def.msg} — you twist aside! ${d} damage.`,'warn');}
   else msg(`${def.msg} — ${d} damage!`,'warn');
   if(def.dtype==='fire'&&G.fireResist)d=Math.floor(d/2);
-  sfx('hit');shake=Math.max(shake,7);
+  sfx('hit',trapSound(t));shake=Math.max(shake,7);
   spawnExplosion(t.x,t.y,1,def.col);
   LAST_HIT=`a ${t.type} trap`;
   if(d>0)damagePlayer(d);
@@ -831,7 +834,7 @@ function disarmTrap(t){
     `${d20} + ${b} = ${tot} vs DC ${dc} — ${tot>=dc?'Disarmed!':'Triggered!'}`,tot>=dc?'crit':'fail',()=>{
     if(tot>=dc){
       t.disarmed=true;G.xp+=25;
-      msg('Trap carefully disarmed. +25 XP.','loot');sfx('gold');
+      msg('Trap carefully disarmed. +25 XP.','loot');sfx('gold',{id:'lever'});
       spawnText(t.x,t.y,'+25 XP','#f0d472',13);
       checkLevelUp();
     }else{
@@ -873,7 +876,7 @@ function checkSecrets(){
 function openSecret(s){
   s.open=true;
   MAP[s.y][s.x]=T.FLOOR;
-  sfx('hit');shake=Math.max(shake,8);
+  sfx('hit',{id:'boulder',at:s});shake=Math.max(shake,8);
   spawnExplosion(s.x,s.y,1,'#c8bfae');
   msg('You smash through the cracked wall!','loot');
   VIS=computeFOV(G.x,G.y);
@@ -901,7 +904,7 @@ function bossSplash(name){
 function checkBossIntros(){
   ENEMIES.forEach(e=>{
     if(e.dead||!e.boss||e.introShown)return;
-    if(VIS[e.y]&&VIS[e.y][e.x]){e.introShown=true;bossSplash(e.name);}
+    if(VIS[e.y]&&VIS[e.y][e.x]){e.introShown=true;bossSplash(e.name);say(e,'notice',{wait:.7,far:.25});}
   });
 }
 
@@ -913,7 +916,7 @@ function checkDragonFright(){
       e.screamedAt=true;
       G.screams=(G.screams||0)+1;
       if(statBump('screams')>=10)award('coward');
-      sfx('scream');
+      sfx('scream',{id:heroVoice('hurt'),rate:1.15});
       spawnText(G.x,G.y-0.5,'AIIIEEEE!!','#ff9b8d',18);
       spawnText(G.x+0.4,G.y-1,'😱','#fff',20);
       msg(`${G.name} lets out a distinctly heroic scream at the sight of the ${e.name}!`,'warn');
@@ -1015,7 +1018,8 @@ function playerMeleeAttack(e,extra){
     crit?'crit':fail?'fail':'',()=>{
     if(e.dead){endPlayerTurn();return;}
     G.swing={t:0,dx:Math.sign(e.x-G.x)||1,dy:Math.sign(e.y-G.y)};
-    if(!hit){sfx('miss');msg(`${G.name} swings at the ${e.name} and misses.`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);finishPlayerAttack(e,extra);return;}
+    swingSound(w);
+    if(!hit){sfx('miss',{at:e});msg(`${G.name} swings at the ${e.name} and misses.`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);finishPlayerAttack(e,extra);return;}
     resolvePlayerDamage(e,crit,w,extra);
   });
 }
@@ -1049,11 +1053,11 @@ function resolvePlayerDamage(e,crit,w,extra){
   if(hasFeat('divine_smite')&&G.slots>0&&G.smiteArmed){
     let smite=roll(smiteDice());dmg+=smite;G.slots--;G.smiteArmed--;G.smote=true;
     spawnText(e.x,e.y-0.4,`+${smite} smite`,'#a569bd',13);
-    msg(`Divine Smite sears the ${e.name} for ${smite}!`,'magic');
+    msg(`Divine Smite sears the ${e.name} for ${smite}!`,'magic');hear('holy-hit',e);
   }
   dmg=Math.max(1,dmg);
   if(crit){hitStop=6;critFlash=0.35;} // freeze-frame + screen flash on crits
-  sfx(crit?'crit':'hit');
+  strikeSound(e,crit,w);
   if(e.asleep){e.asleep=false;} // waking on hit (unless sneak already doubled)
   msg(`${G.name} ${crit?'CRITICALLY ':''}hits the ${e.name} for ${dmg}!`,crit?'crit':'hit');
   // attack lunge anim
@@ -1088,7 +1092,7 @@ function damageEnemy(e,dmg,type){
   const tc=ELEM_COL[type]||'#ff9b8d';
   spawnText(e.x,e.y,`-${dmg}`,tc,20);
   spawnParticle(e.x,e.y,tc,10);
-  if(e.hp<=0)killEnemy(e);else{takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);}
+  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);}
 }
 
 function killEnemy(e){
@@ -1108,7 +1112,7 @@ function killEnemy(e){
   const gold=(e.gold[0]+rnd(Math.max(1,e.gold[1]-e.gold[0]+1))-1)*(cursed('restless')?2:1);
   G.gold+=gold;
   G.xp+=e.xp;
-  sfx('gold');
+  hear('kill',e);say(e,'die',{wait:.08});sfx('gold',{wait:.55,vol:.7});
   msg(`The ${e.name} is slain! +${e.xp} XP, +${gold} gold.`,'loot');
   if(e.goblinLoot){
     const pool=['Tower Shield','Dragonbone Helm','Elven Boots','Flametongue','Frost Brand','Longbow +1','Ring of Regeneration','Ring of Protection','Amulet of Health','Cloak of Bats','Dragon Scale Mail'];
@@ -1120,7 +1124,7 @@ function killEnemy(e){
   if(e.elite){
     if(trait(e,'explosive')){
       const bd=roll('3d6');
-      spawnExplosion(e.x,e.y,2,'#e67e22');sfx('fire');
+      spawnExplosion(e.x,e.y,2,'#e67e22');sfx('fire',{id:'explosion',at:e});
       if(dist(e,G)<=2&&G.hp>0){msg(`The ${e.name} EXPLODES for ${bd}!`,'warn');LAST_HIT=`the ${e.name}'s death-blast`;damagePlayer(bd);}
       ENEMIES.forEach(o=>{if(o!==e&&!o.dead&&dist(o,e)<=2)damageEnemy(o,bd,'fire');});
     }
@@ -1189,7 +1193,7 @@ function lichAct(e,cb){
   if(phase>=3&&!e.p3){
     e.p3=true;
     msg('The Lich\'s form crackles with DREAD FURY!','warn');flashBanner('DREAD FURY','#e74c3c');
-    sfx('crit');shake=Math.max(shake,12);
+    sfx('crit',{id:'lich-notice',at:e});shake=Math.max(shake,12);
   }
   e.turnCount=(e.turnCount||0)+1;
   const d=dist(e,G);
@@ -1220,6 +1224,7 @@ function lichAct(e,cb){
   moveFoe(e,foeSpeed(e),cb);
 }
 function lichBolt(e,cb,dice){
+  hear('necrotic-cast',e);
   fireProjectile(e,{x:G.x,y:G.y},'#a569bd',()=>{
     if(turnedAway(e)){cb();return;}
     const ac=playerAC(),atk=rnd(20)+e.atk;
@@ -1228,7 +1233,7 @@ function lichBolt(e,cb,dice){
       spawnText(G.x,G.y,'miss','#9b8870',14);cb();return;
     }
     const d=soften(ward(roll(dice)+Math.floor((e.bonusDmg||0)/2)),e);
-    msg(`A dread bolt sears ${G.name} for ${d} necrotic!`,'hit');
+    hear('necrotic-hit');msg(`A dread bolt sears ${G.name} for ${d} necrotic!`,'hit');
     spawnParticle(G.x,G.y,'#a569bd',14,2);
     LAST_HIT="Vol'tharix's dread bolt";
     damagePlayer(d);
@@ -1253,7 +1258,7 @@ function lichBlink(e){
   for(let t=0;t<40;t++){
     const nx=e.x+rnd(9)-5,ny=e.y+rnd(9)-5;
     if(passable(nx,ny)&&los(e.x,e.y,nx,ny)&&!enemyAt(nx,ny)&&!(nx===G.x&&ny===G.y)&&dist({x:nx,y:ny},G)>=3){ // line of sight: never into a sealed vault
-      spawnParticle(e.x,e.y,'#a569bd',12,1.6);
+      hear('teleport',e);spawnParticle(e.x,e.y,'#a569bd',12,1.6);
       e.x=nx;e.y=ny;e.rx=nx;e.ry=ny; // blink = instant, no glide
       spawnParticle(nx,ny,'#a569bd',12,1.6);
       return;
@@ -1264,6 +1269,7 @@ function enemyAttack(e,cb){
   if(lag(e)>0){caughtUp(e,()=>enemyAttack(e,cb));return;} // walk up first, then strike
   if(G.hp<=0||e.dead){cb();return;}
   if(turnedAway(e)){lungeEnemy(e);setTimeout(cb,180*RUSH);return;}
+  say(e,'attack');
   let atk=(G.reckless?Math.max(rnd(20),rnd(20)):rnd(20))+e.atk;
   const ac=playerAC();
   // dodge chances
@@ -1271,15 +1277,15 @@ function enemyAttack(e,cb){
   let dodged=false;
   if(G.race.id==='elf'&&RAND()<.18)dodged=true;
   if(G.dodge&&RAND()<G.dodge)dodged=true;
-  if(dodged){msg(`${G.name} deftly dodges the ${e.name}!`,'sys');spawnText(G.x,G.y,'dodge','#5dade2',14);setTimeout(cb,180*RUSH);return;}
-  if(!crit&&atk<ac){msg(`The ${e.name} attacks but misses (${atk} vs AC ${ac}).`,'sys');spawnText(G.x,G.y,'miss','#9b8870',14);lungeEnemy(e);parry(e);setTimeout(cb,180*RUSH);return;}
+  if(dodged){hear('miss',e);msg(`${G.name} deftly dodges the ${e.name}!`,'sys');spawnText(G.x,G.y,'dodge','#5dade2',14);setTimeout(cb,180*RUSH);return;}
+  if(!crit&&atk<ac){msg(`The ${e.name} attacks but misses (${atk} vs AC ${ac}).`,'sys');spawnText(G.x,G.y,'miss','#9b8870',14);hear(Math.random()<.5?'parry':'miss',e);lungeEnemy(e);parry(e);setTimeout(cb,180*RUSH);return;}
   let dmg=roll(e.dmg);if(crit)dmg+=roll(e.dmg);
   dmg+=e.bonusDmg||0; // New Game+ ferocity
   // barbarian rage resistance
   if(G.raging)dmg=Math.floor(dmg/2);
   if(hasFeat('uncanny_dodge')&&!G.dodgedHit){G.dodgedHit=true;dmg=Math.floor(dmg/2);}
   dmg=soften(dmg,e);
-  lungeEnemy(e);
+  lungeEnemy(e);blowSound(e,crit);
   msg(`The ${e.name} ${crit?'CRITS ':'hits '}${G.name} for ${dmg}!`,crit?'crit':'hit');
   LAST_HIT=e.finalBoss?e.name:'the '+e.name;
   damagePlayer(dmg);
@@ -1310,13 +1316,13 @@ function damagePlayer(dmg){
   G.hp-=dmg;shake=Math.max(shake,Math.min(12,dmg/2+3));
   G.floorDamaged=true; // spoils the Untouchable achievement for this floor
   G.hitT=1; // flinch animation
-  sfx('enemyhit');
+  sfx('enemyhit',{id:heroVoice('hurt'),wait:.06});
   spawnText(G.x,G.y,`-${dmg}`,'#ff5050',22);spawnParticle(G.x,G.y,'#e74c3c',8);
   if(G.hp<=0&&!cheatDeath()){
     if(G.diff!=='hard'&&(G.inv['Vial of Revive']||0)>0){
       G.inv['Vial of Revive']--;
       G.hp=Math.max(1,Math.ceil(G.maxHp/2));
-      sfx('levelup');
+      sfx('levelup',{id:'glass'});hear('heal',null,{wait:.25});
       spawnExplosion(G.x,G.y,2,'#ff6b9d');
       flashBanner('✦ REVIVED ✦','#ff6b9d');
       msg('💖 Your Vial of Revive shatters — you rise again at half HP!','loot');
@@ -1409,8 +1415,8 @@ function tryShove(dx,dy){
   if(!spend('bonus'))return;
   busy=true;if(dx)G.face=dx>0?1:-1;G.lunge={dx,dy,t:1};
   const titan=onPath('titan')&&e.id!=='lich'&&!e.aloft;
-  if((e.big||e.boss)&&!titan){msg(`${G.name} shoves the ${e.name}… it doesn't budge an inch.`,'sys');sfx('miss');endPlayerTurn();return;}
-  did('shove');sfx('hit');let moved=0;const far=(1+(mod(G.stats.str)>=3?1:0))*(titan?2:1);
+  if((e.big||e.boss)&&!titan){msg(`${G.name} shoves the ${e.name}… it doesn't budge an inch.`,'sys');sfx('miss',{id:'refuse'});endPlayerTurn();return;}
+  did('shove');sfx('hit',{id:'fist',at:e});let moved=0;const far=(1+(mod(G.stats.str)>=3?1:0))*(titan?2:1);
   while(moved<far){
     const tx=e.x+dx,ty=e.y+dy;
     if(pitAt(tx,ty)&&!enemyAt(tx,ty)){const bx=e.x,by=e.y;e.x=tx;e.y=ty;dropInPit(e,bx,by);moved=far;break;}
@@ -1443,7 +1449,7 @@ function tryMove(dx,dy,paid){
   if(dr&&dr.pz&&tryDoor2(dr))return;
   if(dr){
     if(FIGHT){if(FIGHT.move<1){msg('No movement left.','sys');return;}FIGHT.move--;}
-    dr.open=true;did('door');sfx('door');
+    dr.open=true;did('door');sfx('door',{at:dr});
     msg('You shove the heavy door open.','sys');
     shake=Math.max(shake,3);
     VIS=computeFOV(G.x,G.y);
@@ -1512,7 +1518,7 @@ function pickup(it){
   if(!canCarry(it.name)){msg(`You can carry only ${maxPotions()} healing potions. The ${it.name} stays here.`,'sys');spawnText(it.x,it.y,'pack full','#a8998a',13);return;}
   ITEMS_ON=ITEMS_ON.filter(i=>i!==it);
   if(it.hoard)ENEMIES.filter(e=>e.hoard).forEach(wakeHoard);
-  sfx('gold');
+  sfx('gold',{id:it.name==='__gold'?'gold':'pickup'});
   if(it.name==='__gold'){G.gold+=it.amt;msg(`Found ${it.amt} gold!`,'loot');return;}
   G.inv[it.name]=(G.inv[it.name]||0)+1;
   msg(`Picked up ${it.name}.`,'loot');spawnText(it.x,it.y,'+'+it.name,ITEMS[it.name].col,13);
@@ -1532,7 +1538,7 @@ function arrowHit(e){
   let d20=rnd(20);if(d20===1&&G.race.id==='halfling')d20=rnd(20);
   if(advantageOn(e,false)){d20=Math.max(d20,rnd(20));e.guided=false;}
   pTurn().struck=true;const first=firstBlow();if(FIGHT)FIGHT.opened=true;const crit=d20>=critOn()||first||sureCrit(e),total=d20+atk;
-  if(!crit&&(d20===1||total<foeAC(e))){msg(`${G.name}'s arrow misses the ${e.name} (${total} vs AC ${foeAC(e)}).`,'sys');spawnText(e.x,e.y,'miss','#9b8870',14);return;}
+  if(!crit&&(d20===1||total<foeAC(e))){msg(`${G.name}'s arrow misses the ${e.name} (${total} vs AC ${foeAC(e)}).`,'sys');hear('miss',e);spawnText(e.x,e.y,'miss','#9b8870',14);return;}
   let dmg=roll(w.dmg);if(crit)dmg+=roll(w.dmg);dmg+=wMod(w)+(G.weaponAtk||0)+blowBonus(e,crit);
   if(crit&&hasFeat('brutal_critical'))dmg+=roll('2d'+w.dmg.split('d')[1]);
   if(w.bonus)dmg+=roll(w.bonus);
@@ -1541,19 +1547,19 @@ function arrowHit(e){
   if(hasFeat('colossus_slayer')&&e.hp<e.maxHp)dmg+=roll('1d8');
   if(G.featBrute)dmg+=2;
   if(crit){hitStop=5;critFlash=0.3;}
-  sfx(crit?'crit':'hit');e.asleep=false;
+  strikeSound(e,crit,w);e.asleep=false;
   msg(`${G.name}'s arrow ${crit?'CRITS ':'strikes '}the ${e.name} for ${dmg}!`,crit?'crit':'hit');
   damageEnemy(e,dmg,'physical');afterHit(e,crit,true);pierce(e);
 }
 function rangedAttack(e){
   const more=readyStrike(e);if(more<0)return;
   busy=true;let shots=1+more;
-  const loose=()=>fireProjectile(G,e,'#d7d0c0',()=>{
+  const loose=()=>{hear('bow');fireProjectile(G,e,'#d7d0c0',()=>{
     if(!e.dead)arrowHit(e);shots+=takeMore();
     if(--shots>0&&!e.dead&&!gameOver){loose();return;}
     if(shots>0&&FIGHT)FIGHT.strikes=shots;
     G.hidden=false;endPlayerTurn();
-  });
+  });};
   loose();
 }
 
@@ -1875,7 +1881,7 @@ function freeWolf(d){
   PET={name:nm,glyph:'🐺',x:d.x,y:d.y,rx:d.x,ry:d.y,
     hp:10+G.floor*3,maxHp:10+G.floor*3,ac:12,
     atk:3+Math.floor(G.floor/2),dmg:'1d6+'+Math.max(1,Math.floor(G.floor/3)),downed:false};
-  sfx('heal');spawnParticle(d.x,d.y,'#aed6f1',14,2);
+  sfx('heal',{id:'wolf-notice',at:d});spawnParticle(d.x,d.y,'#aed6f1',14,2);
   award('wolf_friend');
   startDialogue([
     [nm+' the Wolf','🐺','*The cage creaks open. The wolf noses your hand… then takes its place at your side.*'],
@@ -1892,11 +1898,11 @@ function enemyAttackPet(e,cb){
   }
   const dm=roll(e.dmg);
   PET.hp-=dm;
-  msg(`The ${e.name} hits ${PET.name} for ${dm}!`,'hit');
+  blowSound(e);if(PET.hp>0)hear('wolf-hurt',PET,{wait:.07});msg(`The ${e.name} hits ${PET.name} for ${dm}!`,'hit');
   spawnText(PET.x,PET.y,'-'+dm,'#ff9b8d',15);
   if(PET.hp<=0){
     PET.hp=0;PET.downed=true;
-    msg(`${PET.name} collapses with a whimper!`,'warn');sfx('death');
+    msg(`${PET.name} collapses with a whimper!`,'warn');sfx('death',{id:'wolf-die',at:PET});
     spawnText(PET.x,PET.y,'😢','#fff',20);
   }
   updateSidebar();
@@ -1932,7 +1938,7 @@ function resolveShrine(d){
   spawnParticle(d.x,d.y,'#d7a8e8',18,2.2);
   if(d.interact==='shrine'){
     if(RAND()<0.6){ // blessing
-      const b=rnd(4);sfx('heal');
+      const b=rnd(4);sfx('heal',{id:'holy-cast'});
       if(b===1){G.hp=G.maxHp;msg('⛩️ Warm light knits your wounds — fully healed!','heal');}
       else if(b===2){G.blessTurns=Math.max(G.blessTurns,15);msg('⛩️ You are blessed! (+1d4 attacks & saves, 15 turns)','magic');}
       else if(b===3){const g=40+rnd(40)+G.floor*5;G.gold+=g;msg(`⛩️ Gold materializes at your feet: +${g}g!`,'loot');}
@@ -1945,7 +1951,7 @@ function resolveShrine(d){
     }
   }else if(d.interact==='altar'){
     const sac=Math.max(1,Math.ceil(G.hp*0.25));
-    G.hp=Math.max(1,G.hp-sac);sfx('hit');shake=Math.max(shake,6);
+    G.hp=Math.max(1,G.hp-sac);sfx('hit',{id:'necrotic-hit'});shake=Math.max(shake,6);
     spawnText(G.x,G.y,`-${sac}`,'#ff5050',20);
     const gift=lootName(ELITE_GEAR[rnd(ELITE_GEAR.length)-1],G.floor+4);
     G.inv[gift]=(G.inv[gift]||0)+1;
@@ -1992,7 +1998,7 @@ function resolveRescue(d,choice){
     startDialogue([
       ['The "Prisoner"','🎭','"How KIND of you… how warm… how DELICIOUS."'],
       [G.name,(G.emoji||G.race.emoji),'"A doppelganger! Defend yourself!"'],
-    ],()=>{sfx('crit');shake=Math.max(shake,8);spawnParticle(d.x,d.y,'#c39be0',18,2.2);busy=true;endPlayerTurn();});
+    ],()=>{sfx('crit',{id:'horror-notice',at:d});shake=Math.max(shake,8);spawnParticle(d.x,d.y,'#c39be0',18,2.2);busy=true;endPlayerTurn();});
     return;
   }
   if(choice==='pay'){
@@ -2014,7 +2020,7 @@ function freePrisoner(d,extorted,angry){
     msg('The prisoner storms off into the dark, giving you nothing.','sys');
     return;
   }
-  sfx('heal');
+  sfx('heal',{id:'unlock'});
   let gold=30+rnd(50)+G.floor*4;
   if(extorted)gold=Math.floor(gold*1.6);
   G.gold+=gold;
@@ -2045,12 +2051,12 @@ function interactDecor(d){
   if(d.interact==='open'){
     // chests: usually treasure, sometimes a lurking Mimic
     if(RAND()<0.15){
-      spawnMonster('mimic',x,y);sfx('crit');shake=Math.max(shake,9);
+      spawnMonster('mimic',x,y);sfx('crit',{id:'mimic-notice',at:d});shake=Math.max(shake,9);
       spawnParticle(x,y,'#c0392b',22,2.6);spawnText(x,y,'IT\'S A MIMIC!','#ff9b8d',15);
       msg('The chest lunges — it was a MIMIC!','warn');
       endPlayerTurn();return;
     }
-    sfx('gold');
+    sfx('gold',{id:'chest'});hear('gold',null,{wait:.45});
     spawnParticle(x,y,'#f0d472',24,2.6);spawnText(x,y,'✦ TREASURE','#f0d472',15);
     msg('You pry open the chest!','loot');
     const loot=['Greater Potion','Ring of Protection','Amulet of Health','Flametongue','Frost Brand','Longbow +1','Tower Shield','Dragonbone Helm','Ring of Regeneration','Vial of Revive','Scroll of Fireball','Scroll of Healing','Scroll of Frost','Scroll of Lightning','Scroll of Acid','Scroll of Venom','Potion of Giants'];
@@ -2059,13 +2065,13 @@ function interactDecor(d){
     const g=10+rnd(20)+G.floor*3;G.gold+=g;spawnText(x,y-0.6,'+'+g+'g','#c9a227',14);
     msg(`Inside: ${n} item${n>1?'s':''} and ${g} gold.`,'loot');
   }else{ // smash
-    sfx('hit');shake=Math.max(shake,5);
+    sfx('hit',{id:'smash',at:d});shake=Math.max(shake,5);
     spawnParticle(x,y,'#9b8870',18,2.2);spawnText(x,y,'SMASH!','#ff9b8d',15);
     msg(`You smash the ${d.type}!`,'sys');
     // coffins sometimes disgorge undead
     if(d.lair){learn('coffin');msg('Grave dirt spills out. Something will not be going home.','loot');}
     else if(d.type==='coffin'&&RAND()<0.3){
-      spawnMonster(RAND()<0.5?'skeleton':'zombie',x,y);sfx('enemyhit');
+      spawnMonster(RAND()<0.5?'skeleton':'zombie',x,y);sfx('enemyhit',{id:beastOf(ENEMIES[ENEMIES.length-1])+'-notice',at:d,wait:.35});
       spawnText(x,y,'☠ RISEN','#d7d0c0',14);msg('Something claws out of the coffin!','warn');
       endPlayerTurn();return;
     }
@@ -2297,15 +2303,15 @@ function useFeature(feat){
   }else if(feat==='action_surge'){
     if(G.actionSurgeUsed)return;
     if(!FIGHT)return;
-    G.actionSurgeUsed=true;FIGHT.action=true;sfx('crit');msg('Action Surge! You have your action again.','warn');spawnText(G.x,G.y-.5,'action surge','#f0d472',17);updateSidebar();
+    G.actionSurgeUsed=true;FIGHT.action=true;sfx('crit',{id:'swing-heavy'});msg('Action Surge! You have your action again.','warn');spawnText(G.x,G.y-.5,'action surge','#f0d472',17);updateSidebar();
   }else if(feat==='rage'){
     if(G.raging){msg(`${G.name} is already raging.`,'sys');return;}
     if((G.ragesUsed||0)>=2)return;
-    pay();G.ragesUsed=(G.ragesUsed||0)+1;G.raging=true;G.rageTurns=10;G.tempHP=Math.max(G.tempHP,5);sfx('crit');
+    pay();G.ragesUsed=(G.ragesUsed||0)+1;G.raging=true;G.rageTurns=10;G.tempHP=Math.max(G.tempHP,5);sfx('crit',{id:'warcry'});
     msg(`${G.name} flies into a RAGE! +damage, halved hits, +5 temp HP.`,'warn');spawnExplosion(G.x,G.y,1,'#e74c3c');updateSidebar();
   }else if(feat==='cunning_dash'){
     if(!FIGHT)return;
-    pay();FIGHT.move+=SPEED;G.hidden=true;G.disengaged=true;msg('Cunning Action: into the shadows. 5 more tiles, no free hits against you, and your next attack is a Sneak Attack.','warn');spawnText(G.x,G.y-.5,'hidden','#8fe3b0',17);sfx('miss');settle();
+    pay();FIGHT.move+=SPEED;G.hidden=true;G.disengaged=true;msg('Cunning Action: into the shadows. 5 more tiles, no free hits against you, and your next attack is a Sneak Attack.','warn');spawnText(G.x,G.y-.5,'hidden','#8fe3b0',17);sfx('miss',{id:'pickup'});settle();
   }else if(feat==='lay_on_hands'){
     if(G.layUsed)return;
     pay();let pool=G.level*5,h=Math.min(pool,G.maxHp-G.hp);if(h<=0)h=Math.min(pool,10);heal(G,h);G.layUsed=true;msg(`Lay on Hands restores ${h} HP.`,'heal');endPlayerTurn();
@@ -2326,7 +2332,7 @@ function useFeature(feat){
     if(G.turnUsed)return;
     const dead=ENEMIES.filter(e=>!e.dead&&e.undead&&!e.finalBoss&&dist(e,G)<=4&&VIS[e.y]&&VIS[e.y][e.x]);
     if(!dead.length){msg('No undead close enough to turn.','sys');return;}
-    pay();G.turnUsed=true;sfx('heal');dead.forEach(e=>{e.asleep=true;e.sleepTurns=3;spawnText(e.x,e.y,'TURNED','#f0d472');});
+    pay();G.turnUsed=true;sfx('heal',{id:'holy-hit'});dead.forEach(e=>{e.asleep=true;e.sleepTurns=3;spawnText(e.x,e.y,'TURNED','#f0d472');});
     msg(`${G.name} raises a holy symbol. ${dead.length} undead cower!`,'magic');spawnExplosion(G.x,G.y,2,'#f0d472');endPlayerTurn();
   }else if(feat==='channel_heal'){
     if(G.channelUsed)return;
@@ -2342,7 +2348,7 @@ function breathWeapon(){
   const targets=ENEMIES.filter(e=>!e.dead&&dist(e,G)<=3&&VIS[e.y]&&VIS[e.y][e.x]);
   if(!targets.length){msg('No foes within breath range.','sys');return;}
   if(!FIGHT)beginFight(!targets.some(e=>e.aware),targets[0]);FIGHT.action=false;
-  G.breathUsed=true;busy=true;sfx('fire');targets.forEach(e=>elementAt(e.x,e.y,'fire'));
+  G.breathUsed=true;busy=true;sfx('fire',{at:targets[0]});targets.forEach(e=>elementAt(e.x,e.y,'fire'));
   let dmg=roll('2d6')+Math.floor(G.level/2);
   spawnExplosion(G.x+Math.sign(targets[0].x-G.x),G.y,2,'#e67e22');
   targets.forEach(e=>{let d=dmg;if(rollSave(e,'dex',8+profBonus(G.level)+mod(G.stats.con)))d=Math.floor(d/2);damageEnemy(e,d,'fire');});
@@ -2407,7 +2413,7 @@ function castSpell(name,target){
     else if(target.hp!==undefined&&!target.aware){target.aware=true;planFor(target);}
   }
   if(!spend(kind))return;
-  sfx(sp.vfx==='fire'?'fire':sp.vfx==='heal'?'heal':'spell');
+  sfx(sp.vfx==='fire'?'fire':sp.vfx==='heal'?'heal':'spell',castSound(name,sp));
   if(cost>0)G.slots-=cost;
   busy=true;AIM=null;
   if(sp.tile==='open'){AIM=null;sp.cast(G,target);castDone(name);updateSidebar();endPlayerTurn();return;}
@@ -2455,6 +2461,7 @@ function useItem(name){
   if(FIGHT&&!FIGHT.bonus){closeGeneric();spend('bonus');return;}
   if(FIGHT){FIGHT.bonus=false;if(it.use==='heal')did('potion');did('spare');}
   G.inv[name]--;closeGeneric();busy=true;
+  hear('drink');
   if(it.use==='heal'){let h=roll(it.val)*(it.type==='Potion'&&cursed('famine')?2:1);heal(G,h);msg(`${name}: restored ${h} HP.`,'heal');}
   else if(it.use==='cure'){G.poisonT=0;removeCond('Poisoned');removeCond('Frightened');msg('Cured of ailments!','heal');spawnParticle(G.x,G.y,'#27ae60',12);}
   else if(it.use==='buff'&&it.buff==='giant'){G.giantTurns=8;addCond('Giant','#e67e22');msg('You swell with giant strength! +4 damage.','warn');}
@@ -2489,7 +2496,7 @@ function equipItem(name){
   }else{
     applyGear(name,+1);
   }
-  sfx('gold');
+  sfx('gold',{id:'equip'});
   msg(`Equipped ${name}.`,'loot');
 }
 function closeGeneric(){
@@ -2566,10 +2573,13 @@ function openSettings(){
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.innerHTML=`<h2>⚙ Options</h2><div class="psub">Volumes are saved on this device</div>
     <div style="display:flex;flex-direction:column;gap:18px;margin:18px 4px">
-      <label style="display:flex;align-items:center;gap:12px">🎵 <span style="width:64px">Music</span>
+      <label style="display:flex;align-items:center;gap:12px">🎵 <span style="width:88px">Music</span>
         <input id="opt-music" type="range" min="0" max="100" value="${Math.round(OPTS.music/0.4*100)}" style="flex:1"><span id="opt-music-v" style="width:38px;text-align:right">${Math.round(OPTS.music/0.4*100)}%</span></label>
-      <label style="display:flex;align-items:center;gap:12px">🔊 <span style="width:64px">Effects</span>
+      <label style="display:flex;align-items:center;gap:12px">🔊 <span style="width:88px">Effects</span>
         <input id="opt-sfx" type="range" min="0" max="100" value="${Math.round(OPTS.sfx/0.9*100)}" style="flex:1"><span id="opt-sfx-v" style="width:38px;text-align:right">${Math.round(OPTS.sfx/0.9*100)}%</span></label>
+      <label style="display:flex;align-items:center;gap:12px">💨 <span style="width:88px">Background</span>
+        <input id="opt-bed" type="range" min="0" max="100" value="${Math.round((OPTS.bed??.5)*100)}" style="flex:1"><span id="opt-bed-v" style="width:38px;text-align:right">${Math.round((OPTS.bed??.5)*100)}%</span></label>
+      <label class="opt-low"><input id="opt-mute" type="checkbox" ${soundOn?'':'checked'}> <span><b>Mute</b><br>No sound at all, until you turn it back on.</span></label>
     </div>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-dice" type="checkbox" ${OPTS.fullDice?'checked':''}> <span><b>Big dice for every attack</b><br>Slower, but you see each roll. Off, they appear only for skill checks.</span></label>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-tips" type="checkbox" ${tipsOn()?'checked':''}> <span><b>Tips</b><br>Short notes the first time something useful comes up. <button class="btn-link" id="opt-tips-again" type="button">Show tips again</button></span></label>
@@ -2580,6 +2590,8 @@ function openSettings(){
   const mu=document.getElementById('opt-music'),sf=document.getElementById('opt-sfx');
   mu.oninput=()=>{OPTS.music=mu.value/100*0.4;document.getElementById('opt-music-v').textContent=mu.value+'%';optsSave();applyVolumes();};
   sf.oninput=()=>{OPTS.sfx=sf.value/100*0.9;document.getElementById('opt-sfx-v').textContent=sf.value+'%';optsSave();applyVolumes();sfx('click');};
+  document.getElementById('opt-bed').oninput=e=>{OPTS.bed=e.target.value/100;document.getElementById('opt-bed-v').textContent=e.target.value+'%';optsSave();applyVolumes();};
+  document.getElementById('opt-mute').onchange=e=>setSound(!e.target.checked);
   document.getElementById('opt-dice').onchange=e=>{OPTS.fullDice=e.target.checked;optsSave();};
   document.getElementById('opt-tips').onchange=e=>{OPTS.tips=e.target.checked;optsSave();if(!OPTS.tips)hideTip();};
   document.getElementById('opt-tips-again').onclick=e=>{e.preventDefault();e.stopPropagation();resetTips();document.getElementById('opt-tips').checked=true;e.target.textContent='Done. They will start over.';};
@@ -2701,7 +2713,7 @@ function openCharSheet(){
 }
 
 function doom(){
-  if(gameOver)return;gameOver=true;sfx('death');
+  if(gameOver)return;gameOver=true;sfx('death',{id:'death',wait:.5});hear(heroVoice('die'));
   saveRun('died');clearSave();
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.innerHTML=`<h2 style="color:#e74c3c">☠ You Have Fallen ☠</h2>
@@ -2937,7 +2949,7 @@ document.addEventListener('keydown',e=>{
   else if((k==='enter'||k==='>')&&MAP[G.y]&&MAP[G.y][G.x]===T.STAIR)stairPrompt();
   else if(k==='x')autoExplore();
   else if(k==='o')openSettings();
-  else if(k==='m'){soundOn=!soundOn;msg('Sound '+(soundOn?'on 🔊':'off 🔇'),'sys');handled=true;}
+  else if(k==='m'){setSound(!soundOn);msg('Sound '+(soundOn?'on 🔊':'off 🔇'),'sys');handled=true;}
   else if(k==='b'&&G.race.id==='dragonborn')breathWeapon();
   else handled=false;
   if(handled)e.preventDefault();

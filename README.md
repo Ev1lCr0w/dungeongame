@@ -1,6 +1,6 @@
 # ⚜ Depths of the Dread Lich
 
-A complete single-file roguelike dungeon crawler with 5e-inspired rules, pixel art, and a synthesized soundtrack. Descend ten floors of a cursed dungeon, brave the dark, and slay the Dread Lich Vol'tharix before he drains the world of life.
+A complete single-file roguelike dungeon crawler with 5e-inspired rules, painted or pixel art, and music that follows the fight. Descend ten floors of a cursed dungeon, brave the dark, and slay the Dread Lich Vol'tharix before he drains the world of life.
 
 ### ▶ **[Play it here → ev1lcr0w.github.io/dungeongame](https://ev1lcr0w.github.io/dungeongame/)**
 
@@ -130,7 +130,7 @@ They show them if you watch, and the merchant sells rumors. Skip this part if yo
 
 **Bosses** — every dragon color with its own breath weapon, resistances and taunts; Elder dragons guarding the stairs; and a three-phase final fight against Vol'tharix, who summons the dead and does not stay down while his soul jars are whole.
 
-**Presentation** — painted figures, torchlight that casts shadows, drifting fog, weapon swing arcs, blood that stays on the floor, and a fully synthesized soundtrack that shifts between exploration, combat, and boss music — plus voice-synthesized screaming when your hero sees a dragon.
+**Presentation** — painted figures, torchlight that casts shadows, drifting fog, weapon swing arcs, blood that stays on the floor, recorded steel, monsters and spells that come from where they happen and echo by region, and music for every region, the merchant, combat, bosses and the lich himself.
 
 **Persistence** — mid-run saves (close the tab and continue later), a Hall of Legends recording your last 20 runs and how each one ended, 12 lifetime achievements, and a Daily Challenge that gives every player the same dungeon so you can compare runs.
 
@@ -184,7 +184,7 @@ Pixel art: **[Dungeon Tileset II](https://0x72.itch.io/dungeontileset-ii)** by *
 
 v2's art is drawn entirely in code. Its fonts, **Alegreya** and **Grenze Gotisch**, are under the SIL Open Font License (see `v2/fonts/`).
 
-All music and sound effects are generated at runtime with the Web Audio API — there are no audio files.
+The original version generates all its music and effects at runtime. The painted version plays recordings from `v2/audio/`, built by `tools/build-sounds.py`; hear them all at `v2/sound-check.html`. Credits are in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 Not affiliated with or endorsed by Wizards of the Coast. Rules are inspired by the d20 system; all names, monsters, and content here are original or generic fantasy.
 

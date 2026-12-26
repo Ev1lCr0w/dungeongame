@@ -218,14 +218,14 @@ function drag(a,toX,toY,stop){ // pull an actor tile by tile; it meets whatever 
   }
 }
 function dropInPit(e,backX,backY){
-  msg(`The ${e.name} falls into the dark!`,'loot');spawnText(e.x,e.y,'falls!','#ffd36b',19);sfx('death');
+  msg(`The ${e.name} falls into the dark!`,'loot');spawnText(e.x,e.y,'falls!','#ffd36b',19);sfx('death',{id:(beastOf(e)||'goblin')+'-die',at:e,rate:.92});
   e.x=backX;e.y=backY;e.hp=0;e.fell=true;killEnemy(e);
 }
 function miniAct(e,p,cb){ // plans only the mini-bosses have; true if handled
   if(p.k==='bomb'){msg('The Powderkeg lobs a bomb!','warn');fireProjectile(e,{x:p.at[0],y:p.at[1]},'#ffb04a',()=>{BOMBS.push({x:p.at[0],y:p.at[1],t:2});moveFoe(e,2,cb);});return true;}
   if(p.k==='hook'){
     if(!los(e.x,e.y,G.x,G.y)||dist(e,G)>7){moveFoe(e,foeSpeed(e),()=>dist(e,G)<=1?enemyAttack(e,cb):cb());return true;}
-    chainFx(e,G);sfx('bosshorn');msg('The Chainwarden drags you in!','warn');drag(G,e.x,e.y,1);VIS=computeFOV(G.x,G.y);updateCamera();
+    chainFx(e,G);sfx('bosshorn',{id:'chain',at:e});msg('The Chainwarden drags you in!','warn');drag(G,e.x,e.y,1);VIS=computeFOV(G.x,G.y);updateCamera();
     setTimeout(()=>{if(G.hp<=0||gameOver)return;dist(e,G)<=1?enemyAttack(e,cb):cb();},260);return true;
   }
   return false;
@@ -238,7 +238,7 @@ function tickBombs(){
   const due=BOMBS.filter(b=>--b.t<=0);BOMBS=BOMBS.filter(b=>b.t>0);due.forEach(blowUp);
 }
 function blowUp(b){
-  spawnExplosion(b.x,b.y,2,'#ffb04a');sfx('fire');shake=Math.max(shake,14);
+  spawnExplosion(b.x,b.y,2,'#ffb04a');sfx('fire',{id:'explosion',at:b});shake=Math.max(shake,14);
   const dmg=(roll('3d6')+G.floor*2)*flaskX();
   [...ENEMIES].forEach(e=>{if(!e.dead&&dist(e,b)<=1)damageEnemy(e,e.mini==='bombs'?dmg*2:dmg,'physical');});
   if(dist(G,b)<=1&&G.hp>0){LAST_HIT='a bomb';const d=saveForHalf(dmg,rollSavePlayer('dex',13));if(d>0)damagePlayer(d);}
@@ -284,16 +284,16 @@ function useTool(id,t,foe){
   const hostile=foe||(id==='bombs'&&ENEMIES.find(e=>!e.dead&&inView(e)&&dist(e,t)<=1));
   if(!FIGHT&&hostile)beginFight(!hostile.aware,hostile);
   if(!spend(id==='bombs'?flaskCost():Q.cost))return;busy=true;
-  if(id==='bombs'&&foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){G.bombs--;sfx('miss');fireProjectile(G,foe,'#ffb04a',()=>{chokeOnBomb(foe);endPlayerTurn();});return;}
-  if(id==='bombs'){G.bombs--;sfx('miss');fireProjectile(G,t,'#ffb04a',()=>{BOMBS.push({x:t.x,y:t.y,t:FIGHT?1:3});if(!FIGHT)msg('Hiss… three steps to get clear.','warn');endPlayerTurn();});return;}
+  if(id==='bombs'&&foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){G.bombs--;sfx('miss',{id:'fuse'});fireProjectile(G,foe,'#ffb04a',()=>{chokeOnBomb(foe);endPlayerTurn();});return;}
+  if(id==='bombs'){G.bombs--;sfx('miss',{id:'fuse'});fireProjectile(G,t,'#ffb04a',()=>{BOMBS.push({x:t.x,y:t.y,t:FIGHT?1:3});if(!FIGHT)msg('Hiss… three steps to get clear.','warn');endPlayerTurn();});return;}
   if(id==='lantern'){
-    sfx('fire');fireProjectile(G,t,'#ffc25a',()=>{const d=decorAt(t.x,t.y);
+    sfx('fire',{id:'ignite'});fireProjectile(G,t,'#ffc25a',()=>{const d=decorAt(t.x,t.y);
       if(d&&d.type==='torch')lightTorch(d);
       if(foe&&(foe.decoy||foe.finalBoss)&&dispelCopies()){if(foe.decoy)foe=null;}
       if(foe&&!foe.dead){damageEnemy(foe,roll('1d6'),'fire');foe.guided=true;if(!foe.dead&&!lightFoe(foe))spawnText(foe.x,foe.y-.5,'exposed','#ffd36b',15);}
       elementAt(t.x,t.y,'fire');endPlayerTurn();});return;
   }
-  sfx('bosshorn');chainFx(G,t);const d=decorAt(t.x,t.y);
+  sfx('bosshorn',{id:'chain'});chainFx(G,t);const d=decorAt(t.x,t.y);
   if(foe&&foe.walled)flushOut(foe);
   if(foe&&foe.aloft)groundDrake(foe);
   else if(foe){
@@ -312,17 +312,17 @@ function puzzleUse(d){ // bumping a block, a switch, a torch, a prize
   const r=roomOf(d.x,d.y),dx=d.x-G.x,dy=d.y-G.y;
   if(d.type==='block'){
     const nx=d.x+dx,ny=d.y+dy;
-    if((dx&&dy)||!roomOf2(r,nx,ny)||enemyAt(nx,ny)||((decorAt(nx,ny)||{}).solid&&!pitAt(nx,ny))||(PET&&!PET.downed&&PET.x===nx&&PET.y===ny)){sfx('miss');spawnText(d.x,d.y,'it will not budge','#a8998a',13);return;}
+    if((dx&&dy)||!roomOf2(r,nx,ny)||enemyAt(nx,ny)||((decorAt(nx,ny)||{}).solid&&!pitAt(nx,ny))||(PET&&!PET.downed&&PET.x===nx&&PET.y===ny)){sfx('miss',{id:'refuse'});spawnText(d.x,d.y,'it will not budge','#a8998a',13);return;}
     if(!spend('action'))return;
-    d.x=nx;d.y=ny;G.x+=dx;G.y+=dy;if(dx)G.face=dx;sfx('door');shake=Math.max(shake,2);dust(nx,ny);
+    d.x=nx;d.y=ny;G.x+=dx;G.y+=dy;if(dx)G.face=dx;sfx('door',{id:'stone-slide',vol:.8});shake=Math.max(shake,2);dust(nx,ny);
     VIS=computeFOV(G.x,G.y);updateCamera();busy=true;
     const B=DECOR.filter(q=>q.type==='block'&&roomOf2(r,q.x,q.y)),on=r.plates.filter(p=>B.some(b=>b.x===p[0]&&b.y===p[1])).length;
-    if(r.plates.some(p=>p[0]===nx&&p[1]===ny)){sfx('click');spawnText(nx,ny,'click','#8fe3b0',16);}
+    if(r.plates.some(p=>p[0]===nx&&p[1]===ny)){sfx('click',{id:'lever'});spawnText(nx,ny,'click','#8fe3b0',16);}
     if(on===r.plates.length&&!r.solved)solved(r);
     else if(!r.solved){const D=flood(G,60);if(!D.has(K(...r.inside[0]))&&K(G.x,G.y)!==K(...r.inside[0])){msg('Walled in. The stones grind back to where they began.','warn');resetBlocks(r);}}
     endPlayerTurn();return;
   }
-  if(d.type==='reset'){if(!spend('action'))return;sfx('click');if(r.solved){msg('The switch has nothing left to do.','sys');return;}resetBlocks(r);msg('The stones grind back to where they began.','sys');busy=true;endPlayerTurn();return;}
+  if(d.type==='reset'){if(!spend('action'))return;sfx('click',{id:'lever'});if(r.solved){msg('The switch has nothing left to do.','sys');return;}resetBlocks(r);msg('The stones grind back to where they began.','sys');busy=true;endPlayerTurn();return;}
   if(d.type==='torch'){
     if(!hasTool('lantern')){msg('A cold torch. It wants a flame that will not blow out.','sys');return;}
     if(d.t>0&&r.solved)return;if(!spend('bonus'))return;busy=true;lightTorch(d);endPlayerTurn();return;
@@ -332,9 +332,9 @@ function puzzleUse(d){ // bumping a block, a switch, a torch, a prize
   if(d.type==='pedestal'){takeTool(d,r);}
 }
 function resetBlocks(r){DECOR.filter(q=>q.type==='block'&&roomOf2(r,q.x,q.y)).forEach(b=>{[b.x,b.y]=r.start[b.n];});
-  const on=r.start.find(p=>p[0]===G.x&&p[1]===G.y);if(on){[G.x,G.y]=r.inside[0];VIS=computeFOV(G.x,G.y);updateCamera();}sfx('door');shake=Math.max(shake,4);}
+  const on=r.start.find(p=>p[0]===G.x&&p[1]===G.y);if(on){[G.x,G.y]=r.inside[0];VIS=computeFOV(G.x,G.y);updateCamera();}sfx('door',{id:'stone-slide'});shake=Math.max(shake,4);}
 function lightTorch(d){
-  const r=roomOf(d.x,d.y);d.t=r.solved?1e6:r.limit+1;d.light=true;sfx('fire');spawnParticle(d.x,d.y,'#ffb04a',10,1.4);
+  const r=roomOf(d.x,d.y);d.t=r.solved?1e6:r.limit+1;d.light=true;sfx('fire',{id:'ignite',at:d});spawnParticle(d.x,d.y,'#ffb04a',10,1.4);
   const A=DECOR.filter(q=>q.type==='torch'&&roomOf2(r,q.x,q.y));
   if(!r.solved&&A.every(q=>q.t>0)){A.forEach(q=>q.t=1e6);solved(r);}
 }
@@ -366,20 +366,20 @@ function takeTool(d,r){
 function enterRooms(){
   const r=roomOf(G.x,G.y);if(!r)return;
   if(!r.entered){r.entered=true;msg({blocks:'Two heavy stones, two worn plates in the floor. A switch by the door puts things back.',torches:`Cold torches. Light them all before the first burns out: you have ${r.limit} steps.`,bridge:'A chasm. Your lantern catches the edge of something that is not quite there.',boulders:'Boulders choke the room. Something glints beyond.',pits:'Pits, and iron posts beyond them. The chain needs a straight line.',treasure:'A quiet, locked-away little room.',tool:'The door slams shut behind you!',jarfalse:hasTool('lantern')?'Five jars. In your lantern\'s light, one of them is looking back.':'Five jars, all alike. One of them hums.',jarstone:'A jar, sealed in living stone. It hums with his voice.',jarpit:'A jar on an island in the dark. An arrow, a spell or a flask would reach it.'}[r.kind],r.kind==='tool'?'warn':'magic');}
-  if(r.kind==='tool'&&!r.solved){const d=doorOf(r),e=ENEMIES.find(q=>q.mini===r.tool&&!q.dead&&!q.roam);if(e&&d.open){d.open=false;d.sealed=true;sfx('door');shake=Math.max(shake,8);if(PET&&!PET.downed&&!roomOf2(r,PET.x,PET.y)){const s=N4.map(([a,b])=>[G.x+a,G.y+b]).find(([a,b])=>passable(a,b)&&!enemyAt(a,b));if(s)[PET.x,PET.y]=s;}VIS=computeFOV(G.x,G.y);e.aware=true;if(!FIGHT)beginFight(false,e);}}
+  if(r.kind==='tool'&&!r.solved){const d=doorOf(r),e=ENEMIES.find(q=>q.mini===r.tool&&!q.dead&&!q.roam);if(e&&d.open){d.open=false;d.sealed=true;sfx('door',{id:'gate',at:d});shake=Math.max(shake,8);if(PET&&!PET.downed&&!roomOf2(r,PET.x,PET.y)){const s=N4.map(([a,b])=>[G.x+a,G.y+b]).find(([a,b])=>passable(a,b)&&!enemyAt(a,b));if(s)[PET.x,PET.y]=s;}VIS=computeFOV(G.x,G.y);e.aware=true;if(!FIGHT)beginFight(false,e);}}
 }
 function tickPuzzles(){ // once a turn
   tickBombs();
   PZ.forEach(r=>{
-    if(r.kind==='torches'&&!r.solved)DECOR.forEach(d=>{if(d.type==='torch'&&d.t>0&&roomOf2(r,d.x,d.y)&&--d.t<=0){d.light=false;sfx('miss');if(inView(d))spawnText(d.x,d.y,'goes out','#a8998a',13);}});
+    if(r.kind==='torches'&&!r.solved)DECOR.forEach(d=>{if(d.type==='torch'&&d.t>0&&roomOf2(r,d.x,d.y)&&--d.t<=0){d.light=false;sfx('miss',{at:d});if(inView(d))spawnText(d.x,d.y,'goes out','#a8998a',13);}});
   });
 }
 function miniDown(e){if(e.roam)return;const r=PZ.find(q=>q.tool===e.mini);if(!r)return;r.solved=true;const d=doorOf(r);d.sealed=false;d.open=true;
   if(decorAt(...r.prizeAt)||enemyAt(...r.prizeAt)||(G.x===r.prizeAt[0]&&G.y===r.prizeAt[1])){const s=[...flood(G,8)].map(([k])=>XY(k)).find(([x,y])=>roomOf2(r,x,y)&&!(x===G.x&&y===G.y)&&!enemyAt(x,y));if(s)r.prizeAt=s;}
   prop(r.prizeAt,'pedestal',{interact:'pz',pz:1,light:true,lcol:[255,220,140],tool:e.mini});msg('The door grinds open. Something waits on a pedestal.','loot');}
 function tryDoor2(d){ // true if this door will not simply open
-  if(d.sealed){msg('Sealed. Not while its master stands.','warn');sfx('miss');return true;}
-  if(d.locked){if(G.inv['Small Key']>0){delete G.inv['Small Key'];d.locked=false;sfx('gold');msg('The small key turns.','loot');return false;}msg('Locked. A small key would fit, and it is somewhere on this floor.','sys');sfx('miss');return true;}
+  if(d.sealed){msg('Sealed. Not while its master stands.','warn');sfx('miss',{id:'refuse'});return true;}
+  if(d.locked){if(G.inv['Small Key']>0){delete G.inv['Small Key'];d.locked=false;sfx('gold',{id:'unlock'});msg('The small key turns.','loot');return false;}msg('Locked. A small key would fit, and it is somewhere on this floor.','sys');sfx('miss',{id:'refuse'});return true;}
   return false;
 }
 

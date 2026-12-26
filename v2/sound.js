@@ -26,7 +26,8 @@ const SND=(()=>{
     }
     return bufs.get(f);
   }
-  const files=()=>Object.entries(SOUNDS.fx).flatMap(([id,n])=>Array.from({length:n},(_,i)=>id+'-'+i));
+  const SOON=/^(click|step|door|hero-.-hurt|rat|bat|goblin|swing|blade|miss|gold|page|alarm)/;                       // what the first minute needs
+  const files=()=>Object.entries(SOUNDS.fx).flatMap(([id,n])=>Array.from({length:n},(_,i)=>id+'-'+i)).sort((a,b)=>SOON.test(b)-SOON.test(a));
   async function loadAll(){const q=files();await Promise.all(Array.from({length:6},async()=>{while(q.length)await decoded(q.shift());}));}
 
   function impulse([secs,bright]){
@@ -78,6 +79,7 @@ const SND=(()=>{
     const L={file,at:from,stopped:false,parts:[],g:gain(0,bus)};
     const lap=(b,off,first)=>{
       if(L.stopped)return;
+      if(!first&&L.next-ctx.currentTime>LAP){L.timer=setTimeout(()=>lap(b,0,false),2000);return;}   // the page was asleep: the clock out there ran on
       const t=Math.max(ctx.currentTime,L.next||0),s=ctx.createBufferSource(),g=ctx.createGain(),len=b.duration-off;
       s.buffer=b;s.connect(g);g.connect(L.g);
       g.gain.setValueAtTime(first?1:0,t);if(!first)g.gain.linearRampToValueAtTime(1,t+LAP);
@@ -113,7 +115,7 @@ const SND=(()=>{
   function level(v){Object.assign(lvl,v);if(ctx){glide(musBus.gain,lvl.music);glide(fxBus.gain,lvl.fx);glide(bedBus.gain,lvl.bed);}}
   function mute(on){muted=!!on;if(ctx)glide(out.gain,muted?0:1,.03);}
   return{start,play,music,bed,room:setRoom,level,mute,loaded:loadAll,
-    from(b){base=b;},
+    from(b){base=b;},get on(){return !!ctx;},get themeLost(){return !!theme&&failed.has('music-'+theme.id);},sleep(yes){if(ctx&&ctx.state!=='closed')(yes?ctx.suspend():ctx.resume()).catch(()=>{});},
     state:()=>({on:!!ctx,running:!!ctx&&ctx.state==='running',muted,live,room,theme:theme&&theme.id,themePlaying:!!(theme&&theme.loop&&theme.loop.playing),bed:bedOn&&bedOn.id,level:{...lvl},
       ready:[...bufs].filter(([k,p])=>p.buf&&!/^(music|bed)-/.test(k)).length,themesHeld:[...bufs.keys()].filter(k=>k.startsWith('music-')).length,failed:[...failed]}),
     tap(node){roof.connect(node);},get ctx(){return ctx;}};
