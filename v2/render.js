@@ -4,6 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 let ZOOM=1,DPR=1,VW=800,VH=600;    // VW×VH: visible area in world units
 let torchPhase=0,ambTimer=2500,beatTimer=0,hitStop=0,critFlash=0,AUTO=false,autoNextT=0;
+let FRAME=1; // this frame's length, 1 at 60 a second
 let GLOWQ=[],RINGS=[],SLOWT=0,AUTOQ=1,miniT=0;
 // shake and flashes: off by choice, or by default when the device asks for less motion
 const STILL=matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,8 +13,8 @@ const R0=Math.random;              // looks never draw from the seeded dungeon d
 
 function resizeCanvas(){
   const stage=document.getElementById('stage'),w=stage.clientWidth||1,h=stage.clientHeight||1;
-  ZOOM=Math.max(.74,Math.min(2.2,Math.min(w/900,h/640)));
-  DPR=Math.min(LOW()?1:2,window.devicePixelRatio||1)*AUTOQ;
+  ZOOM=Math.max(NEWCAST?.86:.74,Math.min(2.2,Math.min(w/900,h/640)));
+  DPR=Math.min(LOW()?1:NEWCAST?2.5:2,window.devicePixelRatio||1)*AUTOQ;
   canvas.width=Math.round(w*DPR);canvas.height=Math.round(h*DPR);
   VW=w/ZOOM;VH=h/ZOOM;
   ART_SCALE=Math.max(1,Math.ceil(ZOOM*DPR*4)/4);
@@ -106,7 +107,7 @@ function drawEnemy(e){
   let lx=0,ly=0;if(e.lunge){lx=e.lunge.dx*e.lunge.t*20;ly=e.lunge.dy*e.lunge.t*16;}
   let hs=0;if(e.hitShake>0){hs=(R0()-.5)*e.hitShake*1.6;}
   const [id,opt,sc]=monArt(e),big=/dragon|lich/.test(id),float=id==='wraith'||id==='doppel'||id==='bat'||id==='lich';
-  const X=(e.rx??e.x)*TS+TS/2,Y=(e.ry??e.y)*TS+TS*.86,x=X+lx+hs,y=Y+ly;
+  const X=(e.rx??e.x)*TS+TS/2,Y=(e.ry??e.y)*TS+TS*.86;let x=X+lx+hs,y=Y+ly;
   const moving=Math.abs(e.x-(e.rx??e.x))+Math.abs(e.y-(e.ry??e.y))>.06,seed=(e.sd??(e.sd=R0()*9));
   const flip=(G.rx??G.x)<(e.rx??e.x)-.05;
   if(e.finalBoss&&copies().length)trueShadow(X,Y);
@@ -117,13 +118,14 @@ function drawEnemy(e){
   if(e.guard)GLOWQ.push({x:X,y:Y-34,r:46,col:'#7fb3e8',a:.3});
   if(e.prone){ctx.globalAlpha=1;}
   if(e.elite)floorRing(X,Y,27,AFFIXES[e.elite].col,.75+.2*Math.sin(torchPhase*3+seed));
-  const b=bakeCreature(id,e.asleep?'i0':poseOf((moving||e.aloft)&&id!=='wraith',!!e.lunge,seed,big),opt);
+  const cast=NEWCAST&&CAST_IDS[id],mv=cast?castMove(e,moving,seed,FRAME):null;if(mv){x=X+mv.dx+hs;y=Y+mv.dy;}
+  const b=(cast&&castFigure(id,null,e.asleep?'i0':mv.pose))||bakeCreature(id,e.asleep?'i0':poseOf((moving||e.aloft)&&id!=='wraith',!!e.lunge,seed,big),opt);
   const br=e.asleep?0:Math.sin(torchPhase*1.5+seed)*.012,lift0=float?6+Math.sin(torchPhase*1.3+seed)*4:0;
   e.air=(e.air||0)+((e.aloft?84:0)-(e.air||0))*.12;const lift=lift0+e.air+(e.aloft?Math.sin(torchPhase*2.4)*5:0);
   const o={flip,s:sc,sy:1+br,a:e.mist?.3:e.asleep?.72:id==='wraith'||id==='doppel'?.88:1};
   if(e.prone||e.downT>0){o.rot=(flip?1:-1)*1.35;}
   if(e.flash>0)o.white='#fff2dc';
-  blit(b,x,y-lift,o);if(!e.asleep)queueGlows(b,x,y-lift,o,.8+.2*Math.sin(torchPhase*2.6+seed));
+  if(b.lit)blitLit(b,x,y-lift,o,torchOn(e,false,FRAME));else blit(b,x,y-lift,o);if(!e.asleep)queueGlows(b,x,y-lift,o,.8+.2*Math.sin(torchPhase*2.6+seed));
   const top=y-lift-(id==='dragon'?112*sc:HEAD_H[id]||70)*(id==='dragon'?1:sc);
   if(e.hp<e.maxHp&&!(e.boss&&big))BARS.push({x:X,y:top-8,w:e.boss?64:38,f:e.hp/e.maxHp,c:e.boss?'#e08a2e':'#c9302f'});
   if(e.asleep&&!FIGHT)BARS.push({icon:'💤',x:X+16,y:top-4-Math.sin(torchPhase)*4});
@@ -132,15 +134,16 @@ function drawEnemy(e){
 }
 function drawPlayer(){
   let lx=0,ly=0;if(G.lunge){lx=G.lunge.dx*G.lunge.t*20;ly=G.lunge.dy*G.lunge.t*16;}
-  const X=(G.rx??G.x)*TS+TS/2,Y=(G.ry??G.y)*TS+TS*.86,x=X+lx,y=Y+ly;
+  const X=(G.rx??G.x)*TS+TS/2,Y=(G.ry??G.y)*TS+TS*.86;let x=X+lx,y=Y+ly;
   const moving=Math.abs(G.x-(G.rx??G.x))+Math.abs(G.y-(G.ry??G.y))>.06,flip=(G.face||1)<0;
   ctx.drawImage(SHADOW,X-20,Y-7,40,15);
   if(G.raging)floorRing(X,Y,26,'#ff4a34',.8,3);
   if(G.blessTurns>0)floorRing(X,Y,30,'#f0d472',.5,-1);
-  const b=bakeHero(heroNow(),poseOf(moving,!!G.swing||!!G.lunge,0));
+  const me=heroNow(),mv=NEWCAST&&castHas(me)?castMove(G,moving,0,FRAME):null;if(mv){x=X+mv.dx;y=Y+mv.dy;}
+  const b=mv?castFigure('hero',me,mv.pose):bakeHero(me,poseOf(moving,!!G.swing||!!G.lunge,0));
   const o={flip,sy:1+Math.sin(torchPhase*1.5)*.012};if(G.hp<=0){o.rot=(flip?-1:1)*-1.45;}
   if(G.hitT>.35)o.white='#ff6a50';
-  blit(b,x+(G.hitT>0?(R0()-.5)*G.hitT*6:0),y,o);queueGlows(b,x,y,o,.8);
+  {const jx=x+(G.hitT>0?(R0()-.5)*G.hitT*6:0);if(b.lit)blitLit(b,jx,y,o,torchOn(G,true,FRAME));else blit(b,jx,y,o);}queueGlows(b,x,y,o,.8);
   if(G.raging)for(let i=0;i<2;i++)if(R0()<.3)PARTICLES.push({x:X+(R0()-.5)*30,y:Y-R0()*40,vx:0,vy:-.9,life:.6,col:'#ff5a34',r:3,k:'mote'});
   if(G.swing){ // the weapon's sweep, left hanging in the air
     const s=G.swing,k=Math.sin(Math.min(1,s.t)*Math.PI),base=Math.atan2(s.dy,s.dx),a1=base-1.25+2.5*s.t,col=G.weapon.name.includes('Flame')?'#ff9a3a':G.weapon.name.includes('Frost')?'#9fe4ff':'#fff0d0';
@@ -191,7 +194,7 @@ function render(ts){
   // if the machine is struggling, quietly paint at a lower resolution
   if(raw>30&&raw<400&&document.visibilityState==='visible'){SLOWT+=raw;if(SLOWT>3500&&AUTOQ>.6){AUTOQ*=.78;SLOWT=0;resizeCanvas();}}else SLOWT=Math.max(0,SLOWT-raw*.6);
   if(hitStop>0){hitStop--;dt=0;}
-  const F=dt/16.7;torchPhase+=.05*F;
+  const F=dt/16.7;FRAME=F;torchPhase+=.05*F;
   if(!gameOver){
     ambTimer-=dt;if(ambTimer<=0){playAmbience();ambTimer=2600+R0()*3800;}
     if(G.maxHp&&G.hp>0&&G.hp/G.maxHp<.25){beatTimer-=dt;if(beatTimer<=0){sfx('heartbeat');beatTimer=950;}}
@@ -260,7 +263,7 @@ function render(ts){
   if(--miniT<=0){miniT=8;drawMinimap();}
   if(QUEUED&&!busy){const q=QUEUED;QUEUED=null;if(performance.now()-q.at<160)q.act(q.dx,q.dy);}
   if(WALK&&!busy&&!DLG&&!overlayOpen())walkTick();
-  stickTick(performance.now());drawTip(performance.now());
+  warmCast(ts);stickTick(performance.now());drawTip(performance.now());
   if(NOW&&Math.abs(camX-tCamX)+Math.abs(camY-tCamY)>.5)placeForecast();
   if(AUTO&&!busy&&!DLG&&!gameOver&&ts>autoNextT){autoNextT=ts+90;autoStep();}
   requestAnimationFrame(render);
@@ -272,7 +275,7 @@ function drawStair(x,y){
 }
 // the slain come apart into drifting ash
 function drawGhost(g){
-  const e=g.e,[id,opt,sc]=monArt(e),b=bakeCreature(id,'i0',opt),x=g.x*TS+TS/2,y=g.y*TS+TS*.86,k=1-g.t,n=14,flip=e.gf??(e.gf=(G.rx??G.x)<g.x);
+  const e=g.e,[id,opt,sc]=monArt(e),b=(NEWCAST&&CAST_IDS[id]&&castFigure(id,null,'i0'))||bakeCreature(id,'i0',opt),x=g.x*TS+TS/2,y=g.y*TS+TS*.86,k=1-g.t,n=14,flip=e.gf??(e.gf=(G.rx??G.x)<g.x);
   ctx.save();ctx.translate(x,y);ctx.scale(flip?-sc:sc,sc);
   for(let i=0;i<n;i++){const d=Math.max(0,k*1.7-(i/n)*.7);if(d>=1)continue;const h=b.c.height/n,H=b.h/n;ctx.globalAlpha=1-d;
     ctx.drawImage(k<.12?whiteOf(b,'#fff2dc'):b.c,0,i*h,b.c.width,h,-b.ox+Math.sin(i*1.7+k*7)*d*13,-b.oy+i*H-d*24,b.w,H+.4);}

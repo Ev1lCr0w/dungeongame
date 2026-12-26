@@ -221,7 +221,7 @@ function figureCanvas(spec,px,crop){
   const view=crop==='face'?(k==='hero'||k==='me'?34:k==='lich'?50:k==='drake'?62:40):k==='lich'?136:92,s=px*dpr/view;
   let art,cx=8,cy=-39;
   if(k==='me'||k==='hero'){const h=k==='me'?(crop==='face'?{...heroNow(),weapon:'none',shield:null}:heroNow()):{race:a||'human',cls:b||'fighter',sex:c||'m',weapon:crop==='face'?'none':CLASS_KIT[b||'fighter']};
-    art=bakeHero(h,'i0',s);if(crop==='face'){cx=3;cy=heroFaceY(h.race)-2;}}
+    art=(NEWCAST&&castFigure('hero',h,'i0',s))||bakeHero(h,'i0',s);if(crop==='face'){cx=3;cy=heroFaceY(h.race)-2;if(art.lit){cx=1.4;cy=-63;}}}
   else if(k==='drake'){art=bakeCreature('dragon','i0',{breath:a,s});cx=37;cy=-80;}
   else{art=bakeCreature(k,'i0',{s,phase:1});if(crop==='face'){if(k==='lich'){cx=5;cy=-78;}else{const f=Object.values(FACE_OF).find(q=>q[0]===k);if(f){cx=f[1];cy=f[2];}else{cx=5;cy=-58;}}}else if(k==='lich')cy=-62;}
   const cv=newCanvas(px*dpr,px*dpr);cv.style.width=cv.style.height=px+'px';
