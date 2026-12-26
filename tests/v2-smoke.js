@@ -1,6 +1,7 @@
 // Checks for v2. Run: node tests/v2-smoke.js   (needs Playwright with Chromium)
 //   node tests/v2-smoke.js offline       only the checks with that in their name
 //   --part=1/4   the first of four equal shares     --at-once=2   how many run together (4 if not given)
+//   --slow=4     as if the computer were four times slower, to find checks that lean on speed
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const ROOT = path.join(__dirname, '..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
@@ -551,7 +552,7 @@ const checks = {
       ok('far off: ' + far, far <= 8); PET = null;
       // down the stairs, up to him, the same goods; and again; and after closing the tab
       loadFloor(4); quiet(); ENEMIES = []; nextFloor(); const first = wares(); P.querySelector('#shop-leave').click(); for (let i = 0; i < 100 && G.floor !== 5; i++) await new Promise(r => setTimeout(r, 20)); quiet(); ENEMIES = [];
-      const visit = async () => { const [m] = him(); moveIntent(m, {}).go(); for (let i = 0; i < 200 && !overlayOpen(); i++) await new Promise(r => setTimeout(r, 20)); ok('walking up to him opens the shop', overlayOpen() && !!P.querySelector('#shop-leave')); return wares(); };
+      const visit = async () => { const [m] = him(), from = [G.x, G.y], hp = G.hp, t0 = performance.now(); let frames = 0; const tick = () => { frames++; if (!overlayOpen()) requestAnimationFrame(tick); }; requestAnimationFrame(tick); moveIntent(m, {}).go(); for (let i = 0; i < 200 && !overlayOpen(); i++) await new Promise(r => setTimeout(r, 20)); ok('walking up to him opens the shop ' + (overlayOpen() ? '' : JSON.stringify({ from, at: [G.x, G.y], him: [m.x, m.y], walk: WALK && WALK.path, busy, dlg: !!DLG, fight: !!FIGHT, hurt: hp - G.hp, left: strideLeft(G), frames, ms: Math.round(performance.now() - t0), kind: m.interact })), overlayOpen() && !!P.querySelector('#shop-leave')); return wares(); };
       ok('something to sell', first.length > 20); ok('the same wares', await visit() === first); ok('the way out says so: ' + P.querySelector('#shop-leave').textContent, !/floor/i.test(P.querySelector('#shop-leave').textContent));
       const g = G.gold; P.querySelector('[data-buy="0"]').click(); P.querySelector('#pk-do').click(); ok('he sells', G.gold < g); SHOP.dealt = 0; P.querySelector('#shop-leave').click(); ok('left, and still on floor 5', !overlayOpen() && !busy && G.floor === 5 && him().length === 1);
       ok('as often as you like', await visit() === first); SHOP.dealt = 0; P.querySelector('#shop-leave').click(); const paid = G.gold; loadGame(); quiet(); ok('kept what was bought', G.gold === paid); ok('and after coming back', await visit() === first); SHOP.dealt = 0; P.querySelector('#shop-leave').click();
@@ -1066,7 +1067,7 @@ if (require.main === module) (async () => {
   const again = []; // a check that fails gets one more try at the end, with the machine to itself
   const run = async ([name, fn], last) => {
     const errs = [], ctxs = [];
-    const open = async (f, o = {}) => { const c = await b.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block', ...o }); ctxs.push(c); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.stack)); await p.goto(base + f, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400); return p; };
+    const open = async (f, o = {}) => { const c = await b.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block', ...o }); ctxs.push(c); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.stack)); if (opt('slow')) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +opt('slow') }); await p.goto(base + f, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400); return p; };
     try { const note = await Promise.race([fn({ open }), new Promise((_, no) => setTimeout(no, 100000, new Error('timed out')))]); assert.deepStrictEqual(errs, []); console.log('ok   ' + name + (note ? ' (' + note + ')' : '')); }
     catch (e) {
       const why = (e.message + '\n' + errs.join('\n')).slice(0, 900);
