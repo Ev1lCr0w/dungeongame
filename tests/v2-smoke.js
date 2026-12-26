@@ -448,6 +448,12 @@ const checks = {
       }), []);
     }
   },
+  async 'rarer gear always beats the same thing plainer'({ open }) {
+    const p = await open('v2.html');
+    assert.deepStrictEqual(await p.evaluate(() => Object.keys(ITEMS).filter(k => ITEMS[k].slot).filter(b => {
+      const [c, r, l] = ['common', 'rare', 'legendary'].map(x => gearScore(makeVariant(b, x))); return !(c < r && r < l);
+    })), []);
+  },
   async 'gear says what it gives'({ open }) {
     const p = await open('v2.html');
     return p.evaluate(() => {
