@@ -221,7 +221,8 @@ function render(ts){
   drawBattleFloor();
   // everything that stands, back to front
   const rows={},add=(y,fn)=>(rows[y]||(rows[y]=[])).push(fn);
-  DOORS.forEach(d=>{if(seen(d.x,d.y)||(d.x2!=null&&seen(d.x2,d.y2)))add(d.y2??d.y,()=>drawDoor(d));});
+  // a frame stands mid-tile, so whoever is in the doorway is in front of it and whoever is north of it is behind
+  DOORS.forEach(d=>{if(seen(d.x,d.y)||(d.x2!=null&&seen(d.x2,d.y2)))add(Math.min(d.y,d.y2??d.y)-.4,()=>drawDoor(d));});
   DECOR.forEach(d=>{if(seen(d.x,d.y)&&d.x>=x0-2&&d.x<=x1+2)add(d.y-(d.flat?.3:0),()=>drawProp(d));});
   ITEMS_ON.forEach(i=>{if(VIS[i.y]&&VIS[i.y][i.x])add(i.y-.2,()=>drawItem(i));});
   GHOSTS=GHOSTS.filter(g=>{g.t-=.022*F;if(g.t<=0)return false;if(g.e)add(g.y,()=>drawGhost(g));return true;});
