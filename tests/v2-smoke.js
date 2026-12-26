@@ -174,6 +174,22 @@ const checks = {
     const ms = await p.evaluate(() => new Promise(res => { ENEMIES = []; const s = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => passable(G.x + a, G.y + b)); spawnMonster('rat', G.x + s[0], G.y + s[1]); ENEMIES[0].hp = ENEMIES[0].maxHp = 999; ENEMIES[0].asleep = true; ENEMIES[0].sleepTurns = 99; const t = performance.now(); tryMove(...s); const iv = setInterval(() => { if (!busy) { clearInterval(iv); res(performance.now() - t); } }, 5); }));
     assert(ms < 700, ms + 'ms'); return Math.round(ms) + 'ms';
   },
+  async 'the art is painted ahead, a little at a time, and comes out the same'({ open }) {
+    const p = await open('v2.html');
+    await p.waitForFunction(() => TEXES['Stone Halls'] && COMING && !COMING.L.length && !FIRSTFACES.length, null, { timeout: 40000 }); // on the title
+    await p.evaluate(() => document.getElementById('btn-begin').click());
+    await p.waitForFunction(() => !SITTERS.length, null, { timeout: 20000 });
+    const blank = await p.evaluate(() => [...document.querySelectorAll('#s-create .fig canvas')].filter(c => !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v)).length);
+    assert.strictEqual(blank, 0, 'a portrait stayed blank');
+    await newHero(p); await p.evaluate(() => { loadFloor(3); while (DLG) endDialogue(); ENEMIES = []; WARM = []; });
+    await p.waitForFunction(() => TEXES['Fungal Depths'] && COMING.name === 'Fungal Depths' && !COMING.L.length, null, { timeout: 40000 }); // while floor 3 is played
+    return p.evaluate(() => {
+      const sum = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 7; for (let i = 0; i < d.length; i++) a = Math.imul(a ^ d[i], 16777619) >>> 0; return a; };
+      const was = TEXES['Fungal Depths'], own = [B.kind, THEME.name, ART_SCALE].join(); delete TEXES['Fungal Depths']; const now = buildTextures('Fungal Depths');
+      for (const k of ['floor', 'face', 'ledge', 'cap']) if (sum(was[k]) !== sum(now[k])) throw new Error(k + ' differs when painted in slices');
+      if (own !== [BIOMES['Stone Halls'].kind, 'Stone Halls', ART_SCALE].join()) throw new Error('painting ahead changed the floor being played');
+    });
+  },
   async 'a turn is a move, an action and a bonus action'({ open }) {
     const p = await arena(open, 0);
     return p.evaluate(async () => {

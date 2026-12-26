@@ -11,14 +11,16 @@ const STILL=matchMedia('(prefers-reduced-motion: reduce)');
 const calm=()=>typeof OPTS!=='undefined'&&OPTS.shake!==undefined?!OPTS.shake:STILL.matches;
 const R0=Math.random;              // looks never draw from the seeded dungeon dice
 
+function scaleFor(w,h){ // → [zoom, screen pixels, pixels of paint per world unit]
+  let z=Math.max(.86,Math.min(2.2,Math.min(w/900,h/640)));const d=Math.min(LOW()?1:2.5,window.devicePixelRatio||1)*AUTOQ;
+  z=Math.round(TS*z*d)/(TS*d); // a tile is a whole number of pixels, so the still parts of the scene are copied, not resampled
+  return [z,d,Math.max(1,Math.ceil(z*d*4)/4)];
+}
 function resizeCanvas(){
   const stage=document.getElementById('stage'),w=stage.clientWidth||1,h=stage.clientHeight||1;
-  ZOOM=Math.max(.86,Math.min(2.2,Math.min(w/900,h/640)));
-  DPR=Math.min(LOW()?1:2.5,window.devicePixelRatio||1)*AUTOQ;
-  ZOOM=Math.round(TS*ZOOM*DPR)/(TS*DPR); // a tile is a whole number of pixels, so the still parts of the scene are copied, not resampled
+  [ZOOM,DPR,ART_SCALE]=scaleFor(w,h);
   canvas.width=Math.round(w*DPR);canvas.height=Math.round(h*DPR);
   VW=w/ZOOM;VH=h/ZOOM;
-  ART_SCALE=Math.max(1,Math.ceil(ZOOM*DPR*4)/4);
   mini.width=MW*4;mini.height=MH*4;miniT=0;
 }
 function updateCamera(){tCamX=G.x*TS+TS/2-VW/2;tCamY=G.y*TS+TS/2-VH/2-8+(document.body.classList.contains('lowbar')?18:MOBILE?34:46)/ZOOM; // leave room for the bar
@@ -399,7 +401,7 @@ function titleBG(){
     x.drawImage(back,-W*.015-mx*12,-H*.015-my*8,W*1.03,H*1.03);
     const ly=H*(narrow?.54:.9)+Math.sin(tph*.8)*H*.006,lx=cx-mx*26;
     x.globalCompositeOperation='lighter';G2(lx,ly-60*ls,95*ls,'#4fd89a',.3+.05*Math.sin(tph*1.7));
-    if(ready())shown=Math.min(1,shown+dt/700);if(shown)live(lich,big,cold,lx,ly,ls,tph*1.3,[.1,.1,.75+.1*Math.sin(tph*1.7),.1],1);
+    if(ready()){titleBG.done=1;shown=Math.min(1,shown+dt/700);}if(shown)live(lich,big,cold,lx,ly,ls,tph*1.3,[.1,.1,.75+.1*Math.sin(tph*1.7),.1],1);
     // the hero, very small
     const hx=lx-(narrow?W*.34:Math.max(ls*82,W*.17)),hy=H*(narrow?.47:.93),hs=ls*.36,fk=1+.08*Math.sin(tph*9)+.05*Math.sin(tph*23);
     G2(hx+8*hs,hy-30*hs,85*hs*fk,'#ff9a48',.62);G2(hx,hy,60*hs,'#ff9a48',.4);
