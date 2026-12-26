@@ -125,7 +125,7 @@ let TOCARVE=[];
 function planCarving(){
   const L=[],d=(x,y)=>Math.abs(x-G.x)+Math.abs(y-G.y);
   for(const o of wallsOf())L.push([d(o.x,o.y),()=>bakeWall(o.k)]);
-  DECOR.forEach(q=>L.push([d(q.x,q.y),()=>bakeProp(q.type)]));
+  DECOR.forEach(q=>q.type!=='merchant'&&L.push([d(q.x,q.y),()=>bakeProp(q.type)]));
   DOORS.forEach(q=>{const pair=q.x2!=null,side=pair?q.y2!==q.y:!(isWall(q.x-1,q.y)&&isWall(q.x+1,q.y));for(const o of[0,1])L.push([d(q.x,q.y)+o*4,()=>bakeDoor(side?'side':'front',pair?1:0,o)]);});
   ROOMS.forEach(r=>planOf(r).L.forEach(q=>L.push([d(r.cx,r.cy),()=>itemBake(q),1])));
   const Q=GROUNDS[B.kind];new Set(Q.litter).forEach(k=>{for(let v=0;v<3;v++)L.push([9,()=>litterBake(k,v)]);});L.push([5,bakeColumn],[12,bakeStairs]);

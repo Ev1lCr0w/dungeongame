@@ -2,6 +2,7 @@
 // ═══════════════════════════════════════════════════════════════
 //  SHOP — the merchant on one screen
 //  A tap shows what a thing does and how it compares. Gold changes hands only on the button at the foot.
+//  He trades by the stairs, then waits at the start of the next floor with the same wares.
 //  What he stocks is dealt in showShop (game.js); prices come from restCost, smithCost, sellPrice and priceTag.
 // ═══════════════════════════════════════════════════════════════
 const SHOP={tab:'buy',pick:null,said:'',heard:'',dealt:0}; // pick: the key of a thing below. said: what just happened. heard: the rumor bought. dealt: when the last deal was struck
@@ -62,11 +63,11 @@ const shopSell=()=>[...packItems('gear'),...packItems('supplies')].map(n=>{const
 
 // ── DRAWING IT ──
 const priceTile=(q,on)=>`<button class="pk-item priced${q.can?'':' poor'}${on?' sel':''}" ${q.attr} data-key="${attr(q.key)}" style="${q.col?`border-color:${q.col}`:''}" aria-label="${attr(q.name+(q.badge&&q.badge[0]==='×'?', '+q.badge.slice(1):'')+', '+q.cost.replace(/<[^>]*>/g,'')+(q.up?', upgrade':''))}"><span class="ic">${q.sym}</span><span class="nm">${q.plain||plainName(q.name)}</span><span class="cost-tag">${q.cost}</span>${q.badge?`<span class="pk-n">${q.badge}</span>`:''}${q.up?'<span class="pk-up">⬆</span>':''}</button>`;
-function drawShop(stock,cb){
+function drawShop(stock,cb,again){
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   Object.assign(SHOP,{tab:'buy',pick:null,said:'',heard:'',dealt:0});p.className='panel fit shop';
   p.innerHTML=`<div class="pk-head"><h2>Merchant</h2><div class="pk-stats"></div></div><div class="pk-tabs three" role="tablist"></div><div class="pk-list scr"></div><div class="pk-info" aria-live="polite"></div>
-    <div class="pk-acts"><button class="btn" id="pk-do"></button><button class="btn" id="shop-leave">Go to floor ${G.floor+1}</button></div>`;
+    <div class="pk-acts"><button class="btn" id="pk-do"></button><button class="btn" id="shop-leave">${again?'Leave':`Go to floor ${G.floor+1}`}</button></div>`;
   ov.classList.add('open');
   const $=q=>p.querySelector(q),list=$('.pk-list'),b=$('#pk-do'),wares=()=>SHOP.tab==='buy'?shopWares(stock):SHOP.tab==='smith'?shopSmith():shopSell();let L=[];
   const words=()=>{ // the words and the button; the things stay where they are
@@ -90,3 +91,21 @@ function drawShop(stock,cb){
   $('#shop-leave').onclick=()=>{if(performance.now()-SHOP.dealt<400)return;closeGeneric();cb();}; // a double tap neither pays twice nor walks out
   draw();
 }
+
+// ── WAITING BELOW ── he stands near where you arrive, in plain sight and never in the way
+function placeMerchant(floor){ // rolls no dice, so a daily stays the same for everyone
+  if(floor<2)return;
+  const open=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&MAP[y][x]!==T.WALL&&!solidAt(x,y);
+  const walk=skip=>{const D=new Map([[K(G.x,G.y),0]]),q=[[G.x,G.y]];for(const [x,y] of q)for(const [a,b] of N4){const X=x+a,Y=y+b,k=K(X,Y);if(k!==skip&&!D.has(k)&&open(X,Y)){D.set(k,D.get(K(x,y))+1);q.push([X,Y]);}}return D;};
+  const all=walk(),sight=computeFOV(G.x,G.y),L=[];
+  for(const [k,steps] of all){
+    const [x,y]=XY(k),d=mdist({x,y},G);
+    if(d<2||d>8||steps>12||MAP[y][x]!==T.FLOOR||!sight[y][x]||enemyAt(x,y)||trapAt(x,y)||doorClosedAt(x,y)||ITEMS_ON.some(i=>i.x===x&&i.y===y))continue;
+    if(N4.some(([a,b])=>DOORS.some(q=>(q.x===x+a&&q.y===y+b)||(q.x2===x+a&&q.y2===y+b))||SECRETS.some(q=>q.x===x+a&&q.y===y+b)||(decorAt(x+a,y+b)||{}).interact))continue;
+    L.push([Math.abs(d-3)+(MAP[y-1][x]===T.WALL?0:1.5),x,y]); // his back to a wall, if he can
+  }
+  L.sort((a,b)=>a[0]-b[0]||a[2]-b[2]||a[1]-b[1]);
+  const at=L.find(([,x,y])=>walk(K(x,y)).size===all.size-1);if(!at)return;
+  DECOR.push({x:at[1],y:at[2],type:'merchant',solid:true,interact:'merchant',light:true,lcol:[255,205,130]});
+}
+function visitMerchant(){busy=true;showShop(()=>{busy=false;updateSidebar();saveGame();},true);}

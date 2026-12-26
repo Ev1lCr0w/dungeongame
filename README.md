@@ -33,7 +33,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 | Exploring | |
 |---|---|
-| `WASD` / arrows, or click | Walk. **Walk into things to use them**: doors, chests, barrels, prisoners |
+| `WASD` / arrows, or click | Walk. **Walk into things to use them**: doors, chests, barrels, prisoners, the merchant |
 | `X` | **Auto-explore**, until anything appears |
 | `R` | Rest: heal and recover abilities and some spell slots. **Two per floor** |
 
@@ -100,7 +100,7 @@ They show them if you watch, and the merchant sells rumors. Skip this part if yo
 1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero. In a hurry? **Quick start** picks a random hero and drops you straight in.
 2. **Explore the floor.** Fight what you can, loot everything, smash the furniture. Watch for the **⬆ UPGRADE!** prompt — it means you just found something better than what you're wearing.
 3. **Find the stairs** 🔻. Standing on them asks whether to descend or keep exploring, and tells you what you'd be leaving behind.
-4. **Visit the merchant** between floors — buy gear, sell your junk, pay the blacksmith to reforge your equipment, or rest to full.
+4. **Visit the merchant** between floors — buy gear, sell your junk, pay the blacksmith to reforge your equipment, or rest to full. The merchant then goes on ahead: walk into them at the start of the next floor to trade again.
 5. **Descend to floor 10** and end Vol'tharix. Then start **New Game+** and do it again, harder.
 
 ### Tips

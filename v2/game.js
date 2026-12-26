@@ -1770,7 +1770,7 @@ function loadFloor(floor){
     }
   }
   if(PET)DECOR=DECOR.filter(d=>d.type!=='wolfcage');
-  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();dealDaily(floor+200);layPits(floor);freeDice();
+  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();dealDaily(floor+200);layPits(floor);freeDice();placeMerchant(floor);
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -2039,6 +2039,7 @@ function freePrisoner(d,extorted,angry){
 function interactDecor(d){
   if(busy||gameOver||DLG)return;
   if(d.interact==='pz'){puzzleUse(d);return;}
+  if(d.interact==='merchant'&&!FIGHT){visitMerchant();return;}
   if(FIGHT&&!/open|smash/.test(d.interact)){msg('Not while there are foes about.','sys');return;}
   if(!spend('action'))return;
   if(d.type==='oilbarrel'){busy=true;spillBarrel(d);endPlayerTurn();return;}
@@ -2089,7 +2090,7 @@ function stairPrompt(){
   busy=true;
   const monsters=ENEMIES.filter(e=>!e.dead).length;
   const loot=ITEMS_ON.length;
-  const chests=DECOR.filter(d=>d.interact&&!d.pz).length,rooms=PZ.filter(r=>!r.solved).length;
+  const chests=DECOR.filter(d=>d.interact&&!d.pz&&d.interact!=='merchant').length,rooms=PZ.filter(r=>!r.solved).length;
   const cleared=monsters===0&&loot===0&&chests===0;
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.innerHTML=`<h2>🔻 The Stairs Down</h2><div class="psub">Floor ${G.floor} → Floor ${G.floor+1}</div>
@@ -2116,22 +2117,24 @@ function nextFloor(){
   showShop(()=>{flashBanner('Descending…','#c9a227');setTimeout(()=>loadFloor(next),350);});
 }
 const restCost=()=>20+10*G.floor,smithCost=lvl=>(lvl+1)*(50+10*G.floor);
-function showShop(cb){
+function showShop(cb,again){ // again: he has come down ahead of you, with what he had at the last stairs
   if(!G.metMerchant){
     G.metMerchant=true;
     startDialogue([
       ['Wandering Merchant','🧙‍♂️','"Ho there, adventurer! Rare to meet a surface-dweller still breathing down here."'],
       ['Wandering Merchant','🧙‍♂️','"I deal in potions, steel, and second chances — and my blacksmith works miracles for coin."'],
-    ],()=>showShop(cb));
+    ],()=>showShop(cb,again));
     return;
   }
-  sfx('shop');dealDaily(G.floor+300);
+  sfx('shop');const from=again?G.floor-1:G.floor;
+  if(again&&G.stock&&G.stock.floor===from){drawShop(G.stock.wares,cb,again);return;}
+  dealDaily(from+300);
   // the merchant always carries a Vial of Revive plus 6 rotating wares (no vials in Hardcore)
   const stock=[...(G.diff==='hard'?[]:[{name:'Vial of Revive',price:90}]),...shuffle(SHOP_STOCK.map(s=>({...s}))).slice(0,6).sort((a,b)=>a.price-b.price)];
   // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
-  if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
+  if(from>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=from>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*from});});
   if(inBlood())stock.splice(0,stock.length,...bloodStock(stock));
-  freeDice();drawShop(stock,cb); // see shop.js
+  freeDice();G.stock={floor:from,wares:stock};drawShop(stock,cb,again); // see shop.js
 }
 
 function checkLevelUp(){
