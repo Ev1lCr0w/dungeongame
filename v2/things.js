@@ -177,9 +177,8 @@ function figureCanvas(spec,px,crop){
   const h=k==='me'?(crop==='face'?{...heroNow(),weapon:'none',shield:null}:heroNow()):{race:a||'human',cls:b||'fighter',sex:c||'m',weapon:crop==='face'?'none':CLASS_KIT[b||'fighter']};
   const id=k==='me'||k==='hero'?'hero':k==='drake'?'dragon':k,D=id==='hero'?heroFigure(h):creatureFigure(id,{breath:a,phase:1});
   let [cx,cy,v]=faceSpot(D,id);if(crop==='face')v*=1.14;else if(id==='dragon')v=64;else{v=id==='lich'?142:94;cx=id==='lich'?2:3;cy=id==='lich'?-64:-40;}
-  const s=px*dpr/v,art=stillOf(D,undefined,'rest',s);
-  const cv=newCanvas(px*dpr,px*dpr);cv.style.width=cv.style.height=px+'px';
-  const x=cv.getContext('2d');x.drawImage(art.c,-(art.ox+cx)*s+cv.width/2,-(art.oy+cy)*s+cv.height/2);
+  const s=px*dpr/v,cv=newCanvas(px*dpr,px*dpr);cv.style.width=cv.style.height=px+'px';
+  sitFor(cv,D,s,()=>{const art=stillOf(D,undefined,'rest',s);cv.getContext('2d').drawImage(art.c,-(art.ox+cx)*s+cv.width/2,-(art.oy+cy)*s+cv.height/2);});
   return cv;
 }
 function watchIcons(){

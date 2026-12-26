@@ -136,11 +136,12 @@ class Brush{
   }
 }
 function boxBlur(src,W,H,r){
-  const t=new Float32Array(W*H),o=new Float32Array(W*H),k=1/(2*r+1);
-  for(let y=0;y<H;y++){let a=0;const w=y*W;for(let x=-r;x<=r;x++)a+=x>=0&&x<W?src[w+x]:0;
+  const t=new Float32Array(W*H),o=new Float32Array(W*H),k=1/(2*r+1),D=new Float64Array(W);
+  for(let y=0;y<H;y++){let a=0;const w=y*W,e=Math.min(r,W-1);for(let x=0;x<=e;x++)a+=src[w+x];
     for(let x=0;x<W;x++){t[w+x]=a*k;a+=(x+r+1<W?src[w+x+r+1]:0)-(x-r>=0?src[w+x-r]:0);}}
-  for(let x=0;x<W;x++){let a=0;for(let y=-r;y<=r;y++)a+=y>=0&&y<H?t[y*W+x]:0;
-    for(let y=0;y<H;y++){o[y*W+x]=a*k;a+=(y+r+1<H?t[(y+r+1)*W+x]:0)-(y-r>=0?t[(y-r)*W+x]:0);}}
+  for(let y=0,e=Math.min(r,H-1);y<=e;y++)for(let x=0,w=y*W;x<W;x++)D[x]+=t[w+x]; // every column at once, row by row: memory is read in order
+  for(let y=0;y<H;y++){const w=y*W,p=y+r+1<H?(y+r+1)*W:-1,q=y-r>=0?(y-r)*W:-1;
+    for(let x=0;x<W;x++){const a=D[x];o[w+x]=a*k;D[x]=a+((p<0?0:t[p+x])-(q<0?0:t[q+x]));}}
   return o;
 }
 
