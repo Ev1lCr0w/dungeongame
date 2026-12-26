@@ -244,7 +244,7 @@ function refreshView(){
 
 // ── FOES' TURN ──
 // ── PACE ── The rules take foes strictly in turn. On screen their walks overlap, and only the blows wait for one another.
-const TILE_MS=58;let RUSH=1; // RUSH: the larger the crowd, the brisker each of them is
+const TILE_MS=80;let RUSH=1; // RUSH: the larger the crowd, the brisker each of them is
 const lag=e=>Math.max(0,(e.trailEnd||0)-performance.now()); // how far the picture is behind the rules
 function trailTo(e,x,y){ // e has just stepped to x,y: let the eye follow, tile by tile
   const now=performance.now(),t0=Math.max(now,e.trailEnd||0);if(!e.trail||!e.trail.length)e.trail=[];

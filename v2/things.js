@@ -31,13 +31,12 @@ const ITEM_ART={
   'Chain Shirt':P=>tunic(P,'#98a3ad','mail'),'Troll Hide':P=>tunic(P,'#54683a','hide'),'Dragon Scale Mail':P=>tunic(P,'#a8391f','scale'),
   'Cloak of Bats':P=>{P.part(curve([[-4,-13],[4,-13],[10,-4],[13,10],[8,8],[4,13],[0,9],[-4,13],[-8,8],[-13,10],[-10,-4]]),'#4c2a62',{vol:3});for(const x of[-5,0,5])P.line(curve([[x*.4,-10],[x,0],[x*1.4,9]],false),'#26123a',1.1);P.part(oval(0,-12,2.8),GOLD,{vol:1});P.line(curve([[-4,-12],[0,-9.4],[4,-12]],false),'#a06ac0',1.4);},
   'Wooden Shield':P=>P.at(0,0,0,1.3,()=>drawShield(P,'Wooden Shield')),'Tower Shield':P=>P.at(0,0,0,.92,()=>drawShield(P,'Tower Shield')),
-  'Iron Helm':P=>P.at(1,3,0,1.12,()=>{P.fill(curve([[-5,-2],[7,-2],[6,7],[-4,7]]),'#0d0a10');drawHelm(P,'Iron Helm');}),'Dragonbone Helm':P=>P.at(0,5,0,1.02,()=>{P.fill(curve([[-5,-2],[7,-2],[6,7],[-4,7]]),'#0d0a10');drawHelm(P,'Dragonbone Helm');}),
+  'Iron Helm':P=>P.at(3,3,0,1.2,()=>drawHelm(P,'Iron Helm')),'Dragonbone Helm':P=>P.at(0,5,0,1.02,()=>drawHelm(P,'Dragonbone Helm')),
   'Leather Boots':P=>bootArt(P,'#8a5a33','#c08a52'),'Elven Boots':P=>bootArt(P,'#3f8a5c','#d8c778'),
   'Ring of Protection':P=>ringArt(P,'#d9a93f','#4f8fe0'),'Ring of Regeneration':P=>ringArt(P,'#b9c4cf','#3fc06d'),
   'Amulet of Health':P=>{P.line(curve([[-9,-14],[-8,-4],[0,3],[8,-4],[9,-14]],false),dark(GOLD,.5),2.8);P.line(curve([[-9,-14],[-8,-4],[0,3],[8,-4],[9,-14]],false),GOLD,1.6);P.part(oval(0,5,7.4),GOLD,{vol:1.8});P.part(oval(0,5,4.6),'#c92f3a',{vol:1.6,hi:'#fff'});P.glow(0,5,10,'#ff5a5a',.6);},
   '__gold':P=>{for(const [x,y] of[[-8,6],[0,8],[8,6],[-4,3],[4,3],[0,-1],[-10,9],[10,9]]){P.part(oval(x,y+1.4,5,2.9),dark(GOLD,.35),{vol:.6});P.part(oval(x,y,5,2.9),'#e8b93f',{vol:1.1});P.line(oval(x,y,3.2,1.7),dark(GOLD,.35),.7,.8);}P.glow(1,1,14,'#ffd75a',.45);},
 };
-function tunic(P,c,k){const T=curve([[-6,-12],[0,-9.6],[6,-12],[13,-7],[12,1],[8,-1],[8.6,12],[0,13.6],[-8.6,12],[-8,-1],[-12,1],[-13,-7]]);P.part(T,c,{vol:3});P.within(T,()=>DRESS[k](c)(P,{shY:-12,hipY:13,shW:13,wst:9,hx:0}));P.line(curve([[-6,-12],[0,-8.4],[6,-12]],false),dark(c,.7),1.8);}
 const WEAPON_BOX={sword:[-8,10,.72,.6],flame:[-8,10,.72,.6],frost:[-8,10,.72,.6],rapier:[-10,12,.66,.6],axe:[-6,10,.62,.5],bow:[-3,0,.6,.35],staff:[-3,4,.44,.42],mace:[-7,8,.78,.6],hammer:[-6,9,.74,.6]};
 function itemPaint(name){
   const r=gearRoot(name),base=name.replace(/^(Rare|Legendary) /,'');
@@ -52,6 +51,8 @@ function bakeItem(name,s){const r=name==='__gold'?name:gearRoot(name),fn=itemPai
 // ── FURNITURE: floor contact at (0,0), one tile is 52 wide ──
 const barrelArt=P=>{const b=curve([[-13,-2],[-16,-17],[-13,-33],[13,-33],[16,-17],[13,-2],[0,1]]);P.part(b,'#7a4f2c',{vol:4.4});P.within(b,()=>{for(let i=-3;i<=3;i++)P.line(curve([[i*4,-33],[i*5,-17],[i*4,1]],false),'#2c1809',.9,.8);});
   for(const y of[-8,-26])P.line(curve([[-14.6,y-1],[0,y+2.6],[14.6,y-1]],false),'#2b2a30',4);for(const y of[-8,-26])P.line(curve([[-14.6,y-1.6],[0,y+2],[14.6,y-1.6]],false),'#8b8f98',2.4);P.part(oval(0,-33,12.6,4.2),'#93633a',{vol:1.5});};
+// a living creature set into a piece of furniture
+function lay(P,id){const m=P.x.getTransform(),s=snap(Math.hypot(m.a,m.b)),b=stillOf(creatureFigure(id),undefined,'rest',s);P.x.drawImage(b.c,-b.ox,-b.oy,b.c.width/s,b.c.height/s);}
 const PROP_ART={
   brazier:P=>{for(const s of[-1,1])P.part(limb([[s*3,-14,1.6],[s*9,-1,1.7]]),'#4a4650',{vol:.9});P.part(limb([[0,-16,1.8],[0,-1,1.7]]),'#5a5660',{vol:.9});P.part(curve([[-15,-25],[15,-25],[11,-15],[0,-12],[-11,-15]]),'#6a6068',{vol:2.6});P.part(oval(0,-25.4,15,4.4),'#3a2c2a',{vol:1.4});for(let i=0;i<9;i++)P.fill(oval(-9+PX.rnd()*18,-26+PX.rnd()*3,2.4,1.5),i&1?'#ff9a3a':'#c23a1a');P.line(curve([[-15,-25],[0,-21],[15,-25]],false),GOLD,1.3,.8);},
   cauldron:P=>{for(const s of[-1,1])P.part(limb([[s*8,-6,2],[s*11,0,1.6]]),'#24222a',{vol:.8});P.part(curve([[-16,-24],[-19,-13],[-11,-2],[11,-2],[19,-13],[16,-24]]),'#3a3842',{vol:4.4});P.part(oval(0,-25,16.6,5.4),'#4d4a56',{vol:1.4});P.part(oval(0,-25,13,3.8),'#4fc46a',{vol:1.1});for(const [x,y,r] of[[-6,-26,2.4],[3,-25,3],[8,-27,1.8],[-1,-29,1.6]])P.part(oval(x,y,r),'#9cf0a0',{vol:.8,a:.85});P.glow(0,-27,20,'#6bff8a',.55);},
@@ -74,8 +75,8 @@ const PROP_ART={
   mushroom:P=>{for(const [x,y,k,c] of[[-7,0,.8,'#5fb8a8'],[3,3,1.15,'#4aa0b8'],[11,-1,.62,'#6fc48c']])P.at(x,y,0,k,()=>{P.part(curve([[-2.4,0],[-1.8,-9],[1.8,-9],[2.8,0]]),'#cfc7ae',{vol:1});P.part(curve([[-9,-8],[-5,-16],[2,-17.4],[9,-11],[9,-7.4],[0,-6.4]]),c,{vol:2.2});for(const [a,b] of[[-3,-12],[3,-13],[5,-9]])P.fill(oval(a,b,1.2),'#eafff6',.85);P.glow(0,-10,14,c,.5);});},
   banner:P=>{P.part(limb([[-12,3,1.4],[-8,-28,1.3],[-6,-42,1]]),'#5e4128',{vol:.8});P.part(curve([[-7,-40],[6,-37],[15,-40],[13,-28],[16,-16],[6,-20],[-3,-15],[-8,-18]]),'#7a2432',{vol:2.6});P.part(oval(4,-28,4),GOLD,{vol:1});P.line(curve([[10,-38],[8,-28],[11,-18]],false),'#35101a',1.1);},
   gem:P=>{for(const [x,y,h,w,a] of[[-6,1,17,4,-.3],[6,1,14,3.6,.35],[0,3,25,5,0]])P.at(x,y,a,1,()=>{P.part(poly([[-w,0],[-w,-h+6],[0,-h],[w,-h+6],[w,0],[0,3]]),'#4f8fd8',{vol:1.8,hi:'#fff'});P.line(poly([[0,-h],[0,2]]),'#d9f0ff',.8,.75);});P.glow(0,-10,19,'#6fb8ff',.55);},
-  prisoner:P=>{P.part(box(-24,-70,6,70,1.6),'#4c4853',{vol:1.8});P.at(4,0,0,.92,()=>humanoid(P,FOLK.prisoner(),POSES.i1));for(const [a,b] of[[-20,-62],[-20,-52]])P.line(curve([[a,b],[-8,b+18],[2+(b+62)*.3,-33]],false),'#1d1b22',3.4),P.line(curve([[a,b],[-8,b+18],[2+(b+62)*.3,-33]],false),'#8d929c',1.8);},
-  wolfcage:P=>{P.part(box(-24,-4,48,6,1.4),'#4d3a2a',{vol:1.6});P.at(-3,-4,0,.86,()=>BEAST.wolf(P,{}));for(let i=0;i<7;i++)P.part(box(-23+i*7.4,-48,2.4,45,.9),'#646a76',{vol:.9});P.part(box(-25,-52,50,6,1.6),'#565b66',{vol:1.6});P.part(oval(0,-54,4,3),'#565b66',{vol:.8});},
+  prisoner:P=>{P.part(box(-24,-70,6,70,1.6),'#4c4853',{vol:1.8});P.at(4,0,0,.92,()=>lay(P,'prisoner'));for(const [a,b] of[[-20,-62],[-20,-52]])P.line(curve([[a,b],[-8,b+18],[2+(b+62)*.3,-33]],false),'#1d1b22',3.4),P.line(curve([[a,b],[-8,b+18],[2+(b+62)*.3,-33]],false),'#8d929c',1.8);},
+  wolfcage:P=>{P.part(box(-24,-4,48,6,1.4),'#4d3a2a',{vol:1.6});P.at(-3,-4,0,.78,()=>lay(P,'wolf'));for(let i=0;i<7;i++)P.part(box(-23+i*7.4,-48,2.4,45,.9),'#646a76',{vol:.9});P.part(box(-25,-52,50,6,1.6),'#565b66',{vol:1.6});P.part(oval(0,-54,4,3),'#565b66',{vol:.8});},
   shrine:P=>{const c='#77728c';P.part(box(-22,-7,44,8,1.4),dark(c,.12),{vol:1.8});for(const s of[-1,1])P.part(box(s*15-3.6,-50,7.2,45,1.4),c,{vol:2});P.part(curve([[-27,-50],[-24,-58],[0,-55],[24,-58],[27,-50],[0,-47]]),light(c,.08),{vol:2.2});P.part(box(-19,-45,38,4.6,1),c,{vol:1.2});P.part(poly([[-6,-17],[0,-36],[6,-17],[0,-9]]),'#b79cff',{vol:2,hi:'#fff'});P.glow(0,-22,26,'#b99aff',.8);},
   altar:P=>{const c='#5a4a50';P.part(poly([[-21,-23],[21,-23],[17,1],[-17,1]]),c,{vol:3});P.part(box(-24,-30,48,8.6,1.6),light(c,.08),{vol:2});P.part(curve([[-11,-37],[11,-37],[7,-30],[-7,-30]]),'#8d7a4a',{vol:1.6});P.part(oval(0,-37,11,3),'#a01626',{vol:1});for(const [x,l] of[[-7,12],[3,19],[9,9]])P.fill(curve([[x-1.4,-31],[x-1,-31+l],[x+1,-31+l],[x+1.4,-31]]),'#8d1020',.95);P.at(18,-32,.5,.7,()=>drawWeapon(P,'dagger'));P.glow(0,-37,20,'#ff3b4a',.7);for(const x of[-17,0,14])P.fill(oval(x,-10,2),'#a8303a',.6);},
   idol:P=>{const c='#d2a03a';P.part(box(-18,-9,36,10,1.6),'#5e5560',{vol:2});P.part(curve([[-15,-9],[-17,-22],[-9,-30],[9,-30],[17,-22],[15,-9]]),c,{vol:3.4});P.part(curve([[-11,-30],[-13,-46],[-6,-56],[6,-56],[13,-46],[11,-30]]),c,{vol:3.2});for(const s of[-1,1]){P.part(poly([[s*8,-51],[s*18,-62],[s*12,-44]]),c,{vol:1.2});P.glow(s*4.6,-45,6,'#ff4a4a',.95);}P.fill(box(-6,-38,12,3.4,1),'#3b2008');for(let i=0;i<4;i++)P.fill(box(-5+i*2.7,-38,1.9,2,.3),'#fff1c0');P.part(oval(0,-18,4.6),'#d13a44',{vol:1.6,hi:'#fff'});P.glow(0,-18,14,'#ffcf5a',.6);},
@@ -172,7 +173,7 @@ const ICON_OF={'👂':P=>{P.part(curve([[-4,12],[-9,2],[-9,-8],[-1,-14],[8,-10],
   '✨':I.spark,'🌟':I.star,'💠':I.gem,'⚡':I.bolt,'💨':I.wind,'☀':I.sun,'💪':I.arm,'🤜':I.fist,'🔁':I.loop,'🎵':I.note,'🔊':I.horn,'🔇':I.mutehorn,'🔒':I.lock,'📊':I.chart,'⚒':I.anvil,'🧪':I.potion,'⚗':I.brew,'🌿':I.leaf,'🪓':I.axe,'🗡':I.dagger,'🏹':I.bow,'🪖':I.helm,'🥾':I.boots,'💍':I.ring,'📿':I.amulet,'🦺':I.mail,'🧣':I.cloak,
   '⛩':I.shrine,'⚱':I.altar,'🛕':I.idol,'🧰':I.chest,'⚰':I.coffin,'🙏':I.pray,'🔻':I.steps,'⬇':I.down,'⬆':I.up,'🗺':I.map,'🚶':I.walk,'🏃':I.walk,'⛓':I.chain,'🎯':I.target,'💤':I.sleep,'😢':I.tear,'😱':I.shock,'🎭':I.mask,'🧎':I.person,'📋':I.copy,'🟢':I.mortar};
 // creature emoji show the creature itself, cropped to its head: [id, x, y, size] in art units
-const FACE_OF={'🐉':['dragon',41,-82,50],'🐲':['wyrmling',41,-82,50],'🐺':['wolf',20,-34,36],'🦇':['bat',0,-38,34],'🐀':['rat',12,-13,34],'👺':['goblin',6,-46,34],'🧟':['zombie',5,-58,26],'👻':['wraith',2,-56,28],'🧌':['troll',16,-86,36],'🦑':['mindflayer',3,-62,32],'🧛':['vampire',3,-64,28],'🪤':['mimic',1,-26,44],'🪨':['ogre',9,-68,38]};
+const FACE_OF={'🐉':'dragon','🐲':'wyrmling','🐺':'wolf','🦇':'bat','🐀':'rat','👺':'goblin','🧟':'zombie','👻':'wraith','🧌':'troll','🦑':'mindflayer','🧛':'vampire','🪤':'mimic','🪨':'ogre'};
 const EMOJI_RE=/⟦[^⟧]+⟧|❄i|🔨i|[\u{1F000}-\u{1FAFF}\u2694\u2620\u2764\u26a1\u2728\u23f3\u2699\u2692\u2697\u26b0\u26b1\u26d3\u26e9\u2b06\u2b07\u2600](?:\ufe0f|\u200d[\u2640\u2642\u{1F000}-\u{1FAFF}]\ufe0f?)*/gu;
 // people emoji show a hero's face: [race, class, sex]
 const HERO_FACE={'🧑':['human','fighter','m'],'👨':['human','fighter','m'],'👩':['human','fighter','f'],'🧝':['elf','fighter','f'],'🧔':['dwarf','fighter','m'],'🧒':['halfling','fighter','m'],'👦':['halfling','fighter','m'],'👧':['halfling','fighter','f'],'👹':['halforc','fighter','m'],'😈':['tiefling','fighter','m'],'🧙':['human','wizard','m']};
@@ -183,14 +184,14 @@ function paintIcon(tok,px){
   if(hf)return faceCanvas(hf,px);
   if(raw[0]==='⟦')return iconCrop(bakeItem(raw.slice(1,-1),px/34));
   const f=FACE_OF[raw]||FACE_OF[raw.split('\u200d')[0]];
-  if(f){const s=px/f[3],b=bakeCreature(f[0],'i0',{s,breath:f[0]==='wyrmling'?'poison':'fire'});const c=newCanvas(px,px);c.getContext('2d').drawImage(b.c,-(b.ox+f[1]-f[3]/2)*s,-(b.oy+f[2]-f[3]/2)*s);return c;}
+  if(f)return portrait(creatureFigure(f,{breath:f==='wyrmling'?'poison':'fire'}),f,px);
   const k=raw.split('\u200d')[0],fn=ICON_OF[raw]||ICON_OF[k];
   if(!fn)return null;
   return iconCrop(bake('icon|'+k,34,34,17,17,fn,{h:30,foot:.1,round:2.6,s:px/34,ink:1}));
 }
 const iconCrop=b=>b.c;
-function faceCanvas([race,cls,sex],px){const v=cls==='wizard'?46:32,s=px/v,b=bakeHero({race,cls,sex,weapon:'none'},'i0',s),c=newCanvas(px,px),cy=heroFaceY(race)-(cls==='wizard'?8:0);c.getContext('2d').drawImage(b.c,-(b.ox+3-v/2)*s,-(b.oy+cy-v/2)*s);return c;}
-function heroFaceY(r){const q=BUILD[r]||{};return -(q.leg||1)*27-(q.torsoLen||20)-9;}
+function portrait(D,id,px,k=1){const [x,y,v]=faceSpot(D,id),s=px/v*k,b=stillOf(D,undefined,'rest',s),c=newCanvas(px,px);c.getContext('2d').drawImage(b.c,-(b.ox+x)*s+px/2,-(b.oy+y)*s+px/2);return c;}
+function faceCanvas([race,cls,sex],px){return portrait(heroFigure({race,cls,sex,weapon:'none'}),'hero',px,cls==='wizard'?.72:1);}
 const ICON_URL=new Map();
 function iconURL(tok){if(!ICON_URL.has(tok)){const c=iconCanvas(tok);ICON_URL.set(tok,c?c.toDataURL():null);}return ICON_URL.get(tok);}
 function iconEl(tok){const u=iconURL(tok);if(!u)return null;const i=document.createElement('i');i.className='ic2';i.style.backgroundImage=`url(${u})`;i.setAttribute('aria-hidden','true');return i;}
@@ -218,12 +219,10 @@ function hydrateFigures(root){
 const CLASS_KIT={fighter:'Longsword',barbarian:'Greataxe',rogue:'Rapier',ranger:'Longbow',wizard:'Quarterstaff',cleric:'Mace',paladin:'Warhammer'};
 function figureCanvas(spec,px,crop){
   const [k,a,b,c]=spec.split('|'),dpr=Math.min(2,window.devicePixelRatio||1);
-  const view=crop==='face'?(k==='hero'||k==='me'?34:k==='lich'?50:k==='drake'?62:40):k==='lich'?136:92,s=px*dpr/view;
-  let art,cx=8,cy=-39;
-  if(k==='me'||k==='hero'){const h=k==='me'?(crop==='face'?{...heroNow(),weapon:'none',shield:null}:heroNow()):{race:a||'human',cls:b||'fighter',sex:c||'m',weapon:crop==='face'?'none':CLASS_KIT[b||'fighter']};
-    art=(NEWCAST&&castFigure('hero',h,'i0',s))||bakeHero(h,'i0',s);if(crop==='face'){cx=3;cy=heroFaceY(h.race)-2;if(art.lit){cx=1.4;cy=-63;}}}
-  else if(k==='drake'){art=bakeCreature('dragon','i0',{breath:a,s});cx=37;cy=-80;}
-  else{art=bakeCreature(k,'i0',{s,phase:1});if(crop==='face'){if(k==='lich'){cx=5;cy=-78;}else{const f=Object.values(FACE_OF).find(q=>q[0]===k);if(f){cx=f[1];cy=f[2];}else{cx=5;cy=-58;}}}else if(k==='lich')cy=-62;}
+  const h=k==='me'?(crop==='face'?{...heroNow(),weapon:'none',shield:null}:heroNow()):{race:a||'human',cls:b||'fighter',sex:c||'m',weapon:crop==='face'?'none':CLASS_KIT[b||'fighter']};
+  const id=k==='me'||k==='hero'?'hero':k==='drake'?'dragon':k,D=id==='hero'?heroFigure(h):creatureFigure(id,{breath:a,phase:1});
+  let [cx,cy,v]=faceSpot(D,id);if(crop==='face')v*=1.14;else if(id==='dragon')v=64;else{v=id==='lich'?142:94;cx=id==='lich'?2:3;cy=id==='lich'?-64:-40;}
+  const s=px*dpr/v,art=stillOf(D,undefined,'rest',s);
   const cv=newCanvas(px*dpr,px*dpr);cv.style.width=cv.style.height=px+'px';
   const x=cv.getContext('2d');x.drawImage(art.c,-(art.ox+cx)*s+cv.width/2,-(art.oy+cy)*s+cv.height/2);
   return cv;

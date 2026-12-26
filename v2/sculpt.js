@@ -32,7 +32,7 @@ class Sculpt{
     this.A=F();this.R=F();this.G=F();this.B=F();this.X=F();this.Y=F();this.O=F();this.M=new Uint8Array(n);
     this.c=newCanvas(this.W,this.H);this.x=this.c.getContext('2d',{willReadFrequently:true});
     this.x.scale(s,s);this.x.translate(ox,oy);this.x.lineJoin='round';this.x.lineCap='round';this.x.fillStyle='#fff';this.x.strokeStyle='#fff';
-    this.glows=[];this.zoom=1;this.clip=null;
+    this.glows=[];this.zoom=1;this.cuts=null;this.db=[1e9,1e9,-1,-1];
   }
   at(x,y,rot,sc,fn){const c=this.x,o=this.zoom;c.save();c.translate(x,y);if(rot)c.rotate(rot);if(sc!==1){if(Array.isArray(sc)){c.scale(sc[0],sc[1]);this.zoom*=Math.sqrt(Math.abs(sc[0]*sc[1]));}else{c.scale(sc,sc);this.zoom*=Math.abs(sc);}}fn();this.zoom=o;c.restore();}
   // work in a bone's own space: joint a at the origin, joint b straight down
@@ -44,6 +44,7 @@ class Sculpt{
     for(const [x,y] of[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]]){const X=t.a*x+t.c*y+t.e,Y=t.b*x+t.d*y+t.f;a=Math.min(a,X);c=Math.min(c,Y);d=Math.max(d,X);e=Math.max(e,Y);}
     pad=Math.ceil(pad)+2;const x0=Math.max(0,Math.floor(a)-pad),y0=Math.max(0,Math.floor(c)-pad),x1=Math.min(this.W,Math.ceil(d)+pad),y1=Math.min(this.H,Math.ceil(e)+pad),w=x1-x0,h=y1-y0;
     if(w<1||h<1)return null;
+    const q=this.db;if(x0<q[0])q[0]=x0;if(y0<q[1])q[1]=y0;if(x1>q[2])q[2]=x1;if(y1>q[3])q[3]=y1;
     const g=this.x;if(sh.w){g.lineWidth=sh.w;g.stroke(sh.p);}else g.fill(sh.p);
     const D=g.getImageData(x0,y0,w,h).data,m=new Float32Array(w*h);for(let i=0;i<m.length;i++)m[i]=D[i*4+3]/255;
     g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(x0,y0,w,h);g.restore();
@@ -94,58 +95,79 @@ class Sculpt{
   }
   glow(x,y,r,col,a=1,o={}){const m=this.x.getTransform(),X=(m.a*x+m.c*y+m.e)/this.s-this.ox,Y=(m.b*x+m.d*y+m.f)/this.s-this.oy;this.glows.push({x:X,y:Y,r:r*this.zoom,col,a,...o});}
 
-  // one pass of light. Returns the painting; .rim layers are kept for the torches
-  light(o={}){
-    const {W,H,A,R,G,B,X,Y,O,M}=this,n=W*H,s=this.s,out=new ImageData(W,H),d=out.data,fire=o.fire||[255,176,96];
-    const lit=[0,1,2,3].map(()=>new ImageData(W,H)),[LE,LW,LN,LF]=lit.map(i=>i.data);
-    const al=new Float32Array(n);for(let i=0;i<n;i++)al[i]=A[i];
-    // the figure as one mass: a broad roundness under all the small ones
-    const R1=(o.round||5)*s,form=softBlur(al,W,H,R1*.7),k=Math.max(1,Math.round(s*1.6)),fs=o.form===undefined?1.7:o.form;
-    const base=this.oy*s,top=base-(o.h||66)*s,foot=o.foot===undefined?.24:o.foot,ex=o.expose||1.17,gs=1.9/s;
+  // ── LAYERS ── a moving part, painted at rest and lifted off the board with its own colour, slope and glows
+  on(name,f,fn,o={}){if(this.queue)this.queue.push([name,f,fn,o]);else this.lay(name,f,fn,o);}
+  lay(name,f,fn,o){
+    PX.reseed(this.seed+(this.cuts?this.cuts.length:0)*977);
+    this.at(f[0],f[1],f[2]||0,o.sc||1,fn);if(!this.cuts)return;
+    let [a,b,c,d]=this.db;const {A,W}=this;
+    // tighten to what was really painted
+    let x0=1e9,y0=1e9,x1=-1,y1=-1;for(let y=b;y<d;y++)for(let x=a;x<c;x++)if(A[y*W+x]>.02){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+    if(x1>=0){const w=x1-x0+1,h=y1-y0+1,L={name,f0:[f[0],f[1],f[2]||0],x:x0,y:y0,w,h,o,glows:this.glows};
+      for(const k of['A','R','G','B','X','Y','O','M']){const S=this[k],D=new S.constructor(w*h);for(let y=0;y<h;y++)D.set(S.subarray((y+y0)*W+x0,(y+y0)*W+x0+w),y*w);L[k]=D;}
+      this.cuts.push(L);}
+    if(c>a)for(const k of['A','R','G','B','X','Y','O','M'])for(let y=b;y<d;y++)this[k].fill(0,y*W+a,y*W+c);
+    this.glows=[];this.db=[1e9,1e9,-1,-1];
+  }
+  // light every layer as part of the one figure they make together
+  outline(o={}){
+    const {W,H,s}=this,al=new Float32Array(W*H);
+    for(const c of this.cuts)for(let y=0;y<c.h;y++)for(let x=0,i=(y+c.y)*W+c.x,j=y*c.w;x<c.w;x++,i++,j++)al[i]+=(1-al[i])*c.A[j];
+    return softBlur(al,W,H,(o.round||5)*s*.7);
+  }
+  light(C,form,o){
+    const {W,H,s}=this,{A,R,G,B,X,Y,O,M,w,h}=C,k=Math.max(1,Math.round(s*1.6)),fs=o.form===undefined?1.7:o.form,co=C.o,fire=o.fire||[255,176,96];
+    const out=new ImageData(w,h),d=out.data,lit=[0,1,2,3].map(()=>new ImageData(w,h)),[LE,LW,LN,LF]=lit.map(i=>i.data);
+    const base=this.oy*s,top=base-(o.h||66)*s,foot=o.foot===undefined?.24:o.foot,ex=(o.expose||1.17)*(co.expose||1),gs=1.9/s;
     const LX=-.52,LY=-.62,LZ=.59,hx=-.29,hy=-.35,hz=.89,rim=hexRGB(o.rim||'#86a9d6'),ra=o.rimA===undefined?.95:o.rimA;
-    for(let y=0;y<H;y++){
-      const fy=ex*(1-foot*Math.max(0,Math.min(1,(y-top)/(base-top)))**1.8);
-      for(let x=0;x<W;x++){
-        const i=y*W+x,a=A[i];if(a<.01)continue;
-        const m=MATS[M[i]],u=x*gs,v=y*gs,g1=NOISE.at((u+v)*2.3,(v-u)*.42)-.5,g2=NOISE.at(u*1.2+31,v*1.2)-.5,g3=NOISE.at(u*3.1+90,v*3.1+17)-.5;
-        const xa=x>=k?form[i-k]:0,xb=x+k<W?form[i+k]:0,ya=y>=k?form[i-k*W]:0,yb=y+k<H?form[i+k*W]:0;
+    for(let y=0;y<h;y++){
+      const gy=y+C.y,fy=ex*(1-foot*Math.max(0,Math.min(1,(gy-top)/(base-top)))**1.8);
+      for(let x=0;x<w;x++){
+        const i=y*w+x,a=A[i];if(a<.01)continue;const gx=x+C.x,I=gy*W+gx;
+        const m=MATS[M[i]],u=gx*gs,v=gy*gs,g1=NOISE.at((u+v)*2.3,(v-u)*.42)-.5,g2=NOISE.at(u*1.2+31,v*1.2)-.5,g3=NOISE.at(u*3.1+90,v*3.1+17)-.5;
+        const xa=gx>=k?form[I-k]:0,xb=gx+k<W?form[I+k]:0,ya=gy>=k?form[I-k*W]:0,yb=gy+k<H?form[I+k*W]:0;
         const nz0=NOISE.at(u*3.1+93,v*3.1+17)-NOISE.at(u*3.1+87,v*3.1+17),nz1=NOISE.at(u*3.1+90,v*3.1+20)-NOISE.at(u*3.1+90,v*3.1+14);
-        let sx=X[i]+(xa-xb)*fs+nz0*m.n*.34,sy=Y[i]+(ya-yb)*fs+nz1*m.n*.34;
+        const sx=X[i]+(xa-xb)*fs+nz0*m.n*.34,sy=Y[i]+(ya-yb)*fs+nz1*m.n*.34;
         const q=1/Math.sqrt(sx*sx+sy*sy+1),nx=sx*q,ny=sy*q,nz=q,oc=O[i];
         const wr=m.w,df=Math.max(0,(nx*LX+ny*LY+nz*LZ+wr)/(1+wr)),amb=.6+.4*Math.max(0,-ny)-.18*Math.max(0,ny);
-        const sp=Math.pow(Math.max(0,nx*hx+ny*hy+nz*hz),m.p)*m.k;
-        const fr=(1-nz)*(1-nz),back=Math.max(0,nx*.86-ny*.34+.04),out1=1-form[i],rm=fr*back*ra*2.4*(.35+.65*oc)*Math.min(1,out1*out1*5);
+        const sp=m.k?Math.pow(Math.max(0,nx*hx+ny*hy+nz*hz),m.p)*m.k:0;
+        const fr=(1-nz)*(1-nz),back=Math.max(0,nx*.86-ny*.34+.04),out1=1-form[I],rm=fr*back*ra*2.4*(.35+.65*oc)*Math.min(1,out1*out1*5);
         const tooth=1+(g1*1.2+g2)*.36+g3*m.n*.26;
         const sh=oc*fy,kd=sh*(.35+.65*oc);
         let lr=.25*amb*sh+.92*df*kd,lg=.245*amb*sh+.84*df*kd,lb=.36*amb*sh+.73*df*kd;
         if(m.s){const t=Math.exp(-((df-.36)*(df-.36))*26)*.13*m.s*sh;lr+=t*1.25;lg+=t*.16;}
+        if(m.e){lr+=m.e*(1-lr);lg+=m.e*(1-lg);lb+=m.e*(1-lb);}
         let r=R[i],g=G[i],b=B[i];
         if(m.m){ // polished metal mirrors the hall: pale vault above, a dark band, warm floor below
           let up=-2*nz*ny-nx*nz*.55+(g1+g2)*.3;
           const e=up>.1?.4+.66*sstep(.1,1,up):up>-.25?.16+.24*sstep(-.25,.1,up):.16+.24*sstep(-.25,-1,up);
-          const w=m.m*(.35+.65*oc),f=e*fy*1.08*(.4+.6*oc);
-          lr=lr*(1-w)+w*f*(up<-.22?1.16:1);lg=lg*(1-w)+w*f;lb=lb*(1-w)+w*f*(up<-.22?.82:1.05);
+          const z=m.m*(.35+.65*oc),f=e*fy*1.08*(.4+.6*oc);
+          lr=lr*(1-z)+z*f*(up<-.22?1.16:1);lg=lg*(1-z)+z*f;lb=lb*(1-z)+z*f*(up<-.22?.82:1.05);
         }
         r*=tooth;g*=tooth;b*=tooth;
-        const L=(r*.3+g*.59+b*.11),deep=Math.max(0,.42-df)*.5;r+=(L-r)*deep*.4;g+=(L-g)*deep*.4;b+=(L*1.1-b)*deep*.4;
-        const S1=sp*255*sh*(.4+.6*df),mc=m.m*.75;
-        let pr=r*lr+S1*(1-mc+mc*r/255)*1.0+rim[0]*rm,pg=g*lg+S1*(1-mc+mc*g/255)*.95+rim[1]*rm,pb=b*lb+S1*(1-mc+mc*b/255)*.86+rim[2]*rm;
-        const j=i*4;d[j]=pr;d[j+1]=pg;d[j+2]=pb;d[j+3]=a*255;
+        const L=(r*.3+g*.59+b*.11),deep=Math.max(0,.42-df)*.2;r+=(L-r)*deep;g+=(L-g)*deep;b+=(L*1.1-b)*deep;
+        const S1=sp*255*sh*(.4+.6*df),mc=m.m*.75,j=i*4;
+        d[j]=r*lr+S1*(1-mc+mc*r/255)+rim[0]*rm;d[j+1]=g*lg+S1*(1-mc+mc*g/255)*.95+rim[1]*rm;d[j+2]=b*lb+S1*(1-mc+mc*b/255)*.86+rim[2]*rm;d[j+3]=a*255;
         // torchlight layers: colour already warmed by the flame, strength in the alpha
-        const kr=(r+26+m.k*70)/255*fire[0],kg=(g+20+m.k*60)/255*fire[1],kb=(b+14+m.k*50)/255*fire[2],oq=(.3+.7*oc)*a;
-        const put=(D,v)=>{if(v<=.01)return;v=v>1?1:v;const z=Math.max(kr,kg,kb,1),t=Math.min(255,v*z);D[j]=kr/z*255;D[j+1]=kg/z*255;D[j+2]=kb/z*255;D[j+3]=t;};
-        const e1=Math.max(0,nx-.12),w1=Math.max(0,-nx-.12),n1=Math.max(0,-ny-.22),shn=m.k*.9;
-        put(LE,(e1*1.15+Math.pow(e1,4)*shn*2)*oq);put(LW,(w1*1.15+Math.pow(w1,4)*shn*2)*oq);put(LN,(n1*1.1+Math.pow(n1,3)*shn*2)*oq);
-        const f1=Math.max(0,nz*.72+ny*.5-.3);put(LF,(f1*.75+Math.pow(f1,6)*shn*2)*oq*(1-.35*Math.max(0,1-(y-top)/(base-top))));
+        const kr=(r+26+m.k*70)/255*fire[0],kg=(g+20+m.k*60)/255*fire[1],kb=(b+14+m.k*50)/255*fire[2],oq=(.3+.7*oc)*a,z=Math.max(kr,kg,kb,1);
+        const put=(D,v)=>{if(v<=.01)return;v=v>1?1:v;D[j]=kr/z*255;D[j+1]=kg/z*255;D[j+2]=kb/z*255;D[j+3]=Math.min(255,v*z);};
+        const e1=Math.max(0,nx-.12),w1=Math.max(0,-nx-.12),n1=Math.max(0,-ny-.22),shn=m.k*.9,f1=Math.max(0,nz*.72+ny*.5-.3);
+        put(LE,(e1*1.15+e1**4*shn*2)*oq);put(LW,(w1*1.15+w1**4*shn*2)*oq);put(LN,(n1*1.1+n1**3*shn*2)*oq);
+        put(LF,(f1*.75+f1**6*shn*2)*oq*(1-.35*Math.max(0,1-(gy-top)/(base-top))));
       }
     }
-    const paint=im=>{const c=newCanvas(W,H);c.getContext('2d').putImageData(im,0,0);return c;},body=paint(out),c=newCanvas(W,H),x=c.getContext('2d');
-    // soft ink around the outline
-    x.shadowColor='rgba(5,2,9,.95)';x.shadowBlur=1.25*s;x.drawImage(body,0,0);x.drawImage(body,0,0);x.shadowBlur=0;x.shadowColor='transparent';x.drawImage(body,0,0);
-    x.save();x.scale(s,s);x.translate(this.ox,this.oy);x.globalCompositeOperation='lighter';
-    for(const g of this.glows){if(g.halo)continue;const f=x.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);f.addColorStop(0,rgba(g.col,g.a*.6));f.addColorStop(1,rgba(g.col,0));x.fillStyle=f;x.fillRect(g.x-g.r,g.y-g.r,g.r*2,g.r*2);if(g.core){x.fillStyle=light(g.col,.7);x.beginPath();x.arc(g.x,g.y,g.core,0,7);x.fill();}}
-    x.restore();
-    return {c,lit:lit.map(paint)};
+    // soft ink around the part, lighter where a joint has to look like one limb
+    const m=Math.ceil(3*s),CW=w+2*m+1&~1,CH=h+2*m+1&~1,raw=im=>{const c=newCanvas(w,h);c.getContext('2d').putImageData(im,0,0);return c;},body=raw(out),c=newCanvas(CW,CH),x=c.getContext('2d'),ink=co.ink===undefined?.95:co.ink;
+    if(ink>0){x.shadowColor=`rgba(5,2,9,${ink})`;x.shadowBlur=1.25*s;x.drawImage(body,m,m);x.drawImage(body,m,m);x.shadowBlur=0;x.shadowColor='transparent';}
+    x.drawImage(body,m,m);
+    const left=(C.x-m)/s-this.ox,upp=(C.y-m)/s-this.oy;
+    // light spilling from a gem or an eye falls only on what is painted; the air around it glows in the world
+    const lamps=C.glows.filter(g=>!g.halo);
+    if(lamps.length){const c2=newCanvas(CW,CH),y=c2.getContext('2d');y.scale(s,s);y.translate(-left,-upp);y.globalCompositeOperation='lighter';
+      for(const g of lamps){const f=y.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);f.addColorStop(0,rgba(g.col,g.a*.6));f.addColorStop(1,rgba(g.col,0));y.fillStyle=f;y.fillRect(g.x-g.r,g.y-g.r,g.r*2,g.r*2);if(g.core){y.fillStyle=light(g.col,.7);y.beginPath();y.arc(g.x,g.y,g.core,0,7);y.fill();}}
+      y.setTransform(1,0,0,1,0,0);y.globalCompositeOperation='destination-in';y.drawImage(body,m,m);x.save();x.globalCompositeOperation='lighter';x.drawImage(c2,0,0);x.restore();}
+    const half=im=>{const o=newCanvas(CW/2,CH/2),x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(raw(im),m/2,m/2,w/2,h/2);return o;};
+    return {name:C.name,f0:C.f0,o:co,c,lit:lit.map(half),x:left,y:upp,w:CW/s,h:CH/s,glows:C.glows};
   }
 }
 // two quick box passes, close enough to a gaussian of the given radius
