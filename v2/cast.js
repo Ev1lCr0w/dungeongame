@@ -109,6 +109,7 @@ const TWOLEG={
 };
 const FIGS=new Map();
 function creatureFigure(id,o={}){
+  if(id==='risen')return heroFigure(o.look);
   if(id==='shade')return heroFigure(o.h||{race:'human',cls:'fighter',sex:'m',weapon:'Longsword'});
   if(/dragon$/.test(id)&&id!=='dragon')id='dragon';const k=id+(o.breath||'')+(o.phase||'')+(o.down?'d':'');let D=FIGS.get(k);if(D)return D;
   const fn=TWOLEG[id]||(typeof WILD!=='undefined'&&WILD[id]);if(!fn)return null;D=fn(o);FIGS.set(k,D);return D;

@@ -1081,7 +1081,7 @@ function finishPlayerAttack(e,extra){
 
 function damageEnemy(e,dmg,type){
   if(e.decoy){if(!e.dead)popCopy(e);return;}
-  if(e.walled||(e.mist&&type==='physical')){spawnText(e.x,e.y-.4,'no effect','#a8998a',14);return;}
+  if(e.walled||e.veiled||(e.mist&&type==='physical')){spawnText(e.x,e.y-.4,'no effect','#a8998a',14);return;}
   // elemental resistance / vulnerability (dragons & others)
   if(e.resist&&e.resist===type){dmg=Math.floor(dmg/2);spawnText(e.x,e.y-0.6,'RESIST','#9b8870',12);}
   else if(e.vuln&&e.vuln===type){dmg=Math.ceil(dmg*1.5);spawnText(e.x,e.y-0.6,'WEAK!','#ffd34d',15);}
@@ -1093,7 +1093,7 @@ function damageEnemy(e,dmg,type){
   const tc=ELEM_COL[type]||'#ff9b8d';
   spawnText(e.x,e.y,`-${dmg}`,tc,20);
   spawnParticle(e.x,e.y,tc,10);
-  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);}
+  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);wakeRisen(e);breakPrayer(e);}
 }
 
 function killEnemy(e){
@@ -1103,7 +1103,7 @@ function killEnemy(e){
   G.kills=(G.kills||0)+1;
   award('first_blood');
   if(e.id==='goblin'&&statBump('goblinKills')>=25)award('goblin_bane');
-  if(/dragon/i.test(e.name)&&statBump('dragonKills')>=5)award('dragonslayer');
+  if(!e.risen&&/dragon/i.test(e.name)&&statBump('dragonKills')>=5)award('dragonslayer');
   GHOSTS.push({e,glyph:e.glyph,x:e.x,y:e.y,t:1,big:e.big});
   spawnParticle(e.x,e.y,e.col,24,2.4);
   spawnText(e.x,e.y,'☠','#fff',26);
@@ -1136,7 +1136,7 @@ function killEnemy(e){
   if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
   if(e.finalBoss){ENEMIES=ENEMIES.filter(q=>!q.decoy);setTimeout(()=>victory(),900);return;}
   shadeFalls(e);toll(e);
-  if(e.mini)miniDown(e);if(G.ng)ngSpoils(e);
+  if(e.mini)miniDown(e);if(e.risen)risenDown(e);if(G.ng)ngSpoils(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
 }
@@ -1283,6 +1283,7 @@ function enemyAttack(e,cb){
   if(!crit&&atk<ac){msg(`The ${e.name} attacks but misses (${atk} vs AC ${ac}).`,'sys');spawnText(G.x,G.y,'miss','#9b8870',14);hear(Math.random()<.5?'parry':'miss',e);lungeEnemy(e);parry(e);setTimeout(cb,180*RUSH);return;}
   let dmg=roll(e.dmg);if(crit)dmg+=roll(e.dmg);
   dmg+=e.bonusDmg||0; // New Game+ ferocity
+  if(e.smiting)dmg*=2;
   // barbarian rage resistance
   if(G.raging)dmg=Math.floor(dmg/2);
   if(hasFeat('uncanny_dodge')&&!G.dodgedHit){G.dodgedHit=true;dmg=Math.floor(dmg/2);}
@@ -1772,7 +1773,7 @@ function loadFloor(floor){
     }
   }
   if(PET)DECOR=DECOR.filter(d=>d.type!=='wolfcage');
-  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();dealDaily(floor+200);layPits(floor);freeDice();placeMerchant(floor);
+  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();layFallen(floor);dealDaily(floor+200);layPits(floor);freeDice();placeMerchant(floor);
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -2569,7 +2570,7 @@ function loadGame(key=SAVE_KEY){
     updateSidebar();
     refreshView();
     if(key!==WON_KEY&&G.floor===10&&!ENEMIES.some(e=>e.finalBoss)){setTimeout(victory,500);return true;} // he fell just as the page closed
-    if(key!==WON_KEY&&owed().length)setTimeout(askOwed,600);
+    if(key!==WON_KEY&&owed().length)setTimeout(askOwed,600);if(G.spoils)setTimeout(offerSpoils,700);
     msg(`Welcome back, ${G.name}. The dungeon remembers…`,'loot');
     armHintAutoHide();if(!render._started){render._started=true;requestAnimationFrame(render);}
     return true;
@@ -2739,18 +2740,16 @@ function openCharSheet(){
 
 function doom(){
   if(gameOver)return;gameOver=true;sfx('death',{id:'death',wait:.5});hear(heroVoice('die'));
-  saveRun('died');clearSave();
-  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
-  p.innerHTML=`<h2 style="color:#e74c3c">☠ You Have Fallen ☠</h2>
-    <div class="psub">${G.name} the ${G.race.name} ${G.cls.name} was slain by ${G.diedTo||LAST_HIT} on Floor ${G.floor}.</div>
-    <div style="text-align:center;color:var(--muted);line-height:1.9;margin:10px 0">
-      Reached Level ${G.level}<br>Slew ${G.kills||0} foes for ${G.xp} XP<br>Hoarded ${G.gold} gold<br>
-      ${bestLine()}
-      <span style="color:#9b8870;font-style:italic">The dungeon claims another soul…</span>
-    </div>
-    <div class="panel-actions"><button class="btn btn-sm btn-blue" id="dm-share">📋 Share</button><button class="btn btn-red" id="dm-again">⚰ Try Again</button></div>`;
+  saveRun('died');const f=rememberFallen();clearSave();
+  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel'),name=plain(G.name);p.classList.add('dead');
+  p.innerHTML=`<h2 style="color:#e74c3c"><i>☠</i> You Have Fallen <i>☠</i></h2>
+    <div class="psub">${name} the ${G.race.name} ${G.cls.name} was slain by ${plain(G.diedTo||LAST_HIT)} on Floor ${G.floor}.</div>
+    ${fallenLine(f)}
+    <div class="dm-stats">Reached Level ${G.level} · Slew ${G.kills||0} foes for ${G.xp} XP · Hoarded ${G.gold} gold<div class="dm-best">${bestLine()}</div></div>
+    <div class="panel-actions"><button class="btn btn-red" id="dm-after">${f?`Go after ${name.length>12?'them':name}`:'Go again'}</button><button class="btn" id="dm-new">Someone new</button><button class="btn btn-sm btn-blue" id="dm-share">📋 Share</button></div>`;
   ov.classList.add('open');
-  document.getElementById('dm-again').onclick=()=>location.reload();
+  document.getElementById('dm-after').onclick=goAgain;
+  document.getElementById('dm-new').onclick=()=>comeBack('new');
   wireShareBtn('dm-share','died');
 }
 function victory(){
@@ -2894,7 +2893,7 @@ function startGame(){
   if(!sel.race){alert('Choose a lineage!');return;}
   if(!sel.cls){alert('Choose a class!');return;}
   const stats=applyStats();
-  const name=document.getElementById('hero-name').value.trim()||'Adventurer';
+  const name=plain(document.getElementById('hero-name').value).trim()||'Adventurer';
   const maxHp=sel.cls.hd+mod(stats.con)+(sel.race.id==='dwarf'?2:0);
   G={
     name,race:sel.race,cls:sel.cls,stats,

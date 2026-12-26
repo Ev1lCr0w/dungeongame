@@ -95,6 +95,16 @@ They show them if you watch, and the merchant sells rumors. Skip this part if yo
 
 </details>
 
+### When you fall
+
+Your hero does not lie still. They rise on the floor where they died, in the gear they wore, and wait there for your next hero, in a side room marked with a kneeling figure. The death screen can send you straight back for them.
+
+- **It is your choice to fight.** They kneel until you come within two tiles. Leave them, and they will still be there next run.
+- **They are as strong as the floor, not as strong as they were.** Each class has one trick, and it shows a turn before it lands: leave the striped tiles, or strike a Cleric who is praying.
+- **Win, and choose one thing they wore.**
+- One waits on each floor. If another hero dies there, the newer one takes the place and guards the best of both.
+- They never appear in the Daily Challenge.
+
 ### Your first run
 
 1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero. In a hurry? **Quick start** picks a random hero and drops you straight in.

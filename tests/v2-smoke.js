@@ -42,6 +42,13 @@ async function newHero(p, cls = 0, race = 0, start = '#btn-begin') {
 }
 const CLEAR = () => { while (DLG) endDialogue(); closeGeneric(); busy = false; };
 
+// puts a fallen hero on a floor, as a death would have
+const FELL = (floor, o = {}) => {
+  const items = {}, prizes = o.prizes || ['Legendary Tower Shield', 'Rare Iron Helm']; for (const n of prizes) { const m = n.match(/^(Rare|Legendary) (.*)$/); if (m) makeVariant(m[2], m[1].toLowerCase()); items[n] = { ...ITEMS[n] }; }
+  const cls = o.cls || 'fighter', f = { id: 'f' + floor + Math.random(), name: o.name || 'Bram', race: o.race || 'dwarf', cls, sex: 'm', diff: 'normal', floor, by: 'an Ogre', look: { weapon: CLASS_BY_ID[cls].weapon.name, shield: prizes[0] || null, armor: null, helm: prizes[1] || null, cloak: null, boots: null }, prizes, items };
+  keepFallen({ ...fallenAll(), [floor]: f }); return f;
+};
+
 // a bare floor with nobody on it, and a few helpers for the checks that run inside the page
 async function arena(open, cls, opt) {
   const p = await open('v2.html', opt); await newHero(p, cls);
@@ -58,6 +65,17 @@ async function arena(open, cls, opt) {
     };
   });
   return p;
+}
+// an arena where a risen hero stands d tiles off, its trick planned and its aim true
+async function tricks(open) {
+  const p = await arena(open, 0); await p.evaluate(FELL, 1); await p.evaluate(() => {
+    window.ready = (cls, d) => { ENEMIES = []; FIGHT = null; SURF = {}; busy = TURN_PENDING = false; G.x = G.rx = 20; G.y = G.ry = 16; G.hp = G.maxHp = 900; G.conds = []; VIS = computeFOV(20, 16); const e = spawnRisen({ ...fallenOn(1), cls }, 20 + d, 16); e.hp = e.maxHp = 400; wakeRisen(e); e.atk = 99; if (cls === 'cleric') e.hp = 100; e.planned = (EVERY[cls] || 1) - 1; e.prayWait = 0; planFor(e); refreshView(); return e; };
+  }); return p;
+}
+// a level 1 hero in the arena with a risen hero awake beside them
+async function felled(open, prizes, o = {}) {
+  const p = await arena(open, 0); await p.evaluate(`(${FELL})(1, ${JSON.stringify({ ...o, prizes })})`);
+  await p.evaluate(() => { wakeRisen(spawnRisen(fallenOn(1), G.x + 1, G.y)); }); return p;
 }
 // a real touch on a phone, held and moved step by step
 async function thumb(open) {
@@ -1045,6 +1063,203 @@ const checks = {
   async 'without the recordings, the old sounds still play'({ open }) {
     const p = await open('v2.html'); await p.route('**/v2/audio/**', r => r.abort()); await p.mouse.click(5, 5); await p.waitForTimeout(600);
     const n = await p.evaluate(() => { let n = 0; const t = tone; tone = (...a) => { n++; return t(...a); }; sfx('click'); sfx('spell', { id: 'frost-cast' }); hear('kill'); return n; }); assert(n >= 2, 'beeps: ' + n);
+  },
+  // ── THE FALLEN ──
+  async 'fallen: a death is kept with its gear'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 1, 2);
+    const r = await p.evaluate(CLEAR).then(() => p.evaluate(() => {
+      const sh = makeVariant('Tower Shield', 'legendary'), start = G.weapon.name; G.name = 'Bram'; G.floor = 4; G.equip.helm = 'Iron Helm'; G.equip.shield = sh; LAST_HIT = 'an Ogre'; doom();
+      const f = fallenOn(4); return { f, sh, start, race: G.race.id, cls: G.cls.id, sex: G.gender, diff: G.diff };
+    }));
+    assert(r.f); const f = r.f; assert.deepStrictEqual([f.name, f.race, f.cls, f.sex, f.diff, f.floor, f.by], ['Bram', r.race, r.cls, r.sex, r.diff, 4, 'an Ogre']);
+    assert.deepStrictEqual(f.prizes, [r.sh, 'Iron Helm']); assert.strictEqual(f.look.shield, r.sh); assert.strictEqual(f.look.helm, 'Iron Helm'); assert.strictEqual(f.look.weapon, r.start);
+    assert.strictEqual(f.items[r.sh].rarity, 'legendary'); assert.strictEqual(f.items['Iron Helm'].slot, 'helm');
+  },
+  async 'fallen: floor 10 waits on 9'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); G.floor = 10; doom(); return [!!fallenOn(9), fallenOn(9).floor, fallenOn(10)]; }), [true, 9, null]);
+  },
+  async 'fallen: a newer death takes over'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    const f = await p.evaluate(() => {
+      while (DLG) endDialogue(); const die = (n, eq) => { gameOver = false; G.name = n; G.floor = 3; G.equip = { weapon: G.weapon.name, ...eq }; doom(); };
+      die('First', { helm: makeVariant('Iron Helm', 'legendary'), shield: 'Wooden Shield' }); die('Second', { boots: makeVariant('Elven Boots', 'rare'), shield: upgradedName('Wooden Shield') }); return fallenOn(3);
+    });
+    assert.strictEqual(f.name, 'Second'); assert.deepStrictEqual(f.prizes, ['Legendary Iron Helm', 'Rare Elven Boots', 'Wooden Shield +1']); assert.deepStrictEqual(Object.keys(f.items).sort(), [...f.prizes].sort());
+  },
+  async 'fallen: bad records do no harm'({ open }) {
+    const p = await open('v2.html');
+    for (const bad of ['{', '[]', 'null', '7', '{"3":{}}', '{"3":{"cls":"nobody"}}', '{"3":{"id":"a","name":"X","race":"human","cls":"fighter","floor":3,"look":{},"prizes":["Nothing Real"],"items":{}}}', '{"3":{"id":"a","name":"X","race":"human","cls":"fighter","floor":3,"look":{"helm":5},"prizes":[],"items":{}}}']) {
+      await p.evaluate(b => localStorage.setItem('dreadlich_v2_fallen', b), bad); await p.reload(); await p.waitForTimeout(300); await newHero(p);
+      assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); const was = fallenOn(3); G.floor = 3; doom(); return [was, G.floor, !!fallenOn(3)]; }), [null, 3, true], bad); await p.evaluate(() => localStorage.clear());
+    }
+  },
+  async 'fallen: not from an overtaken tab'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); STALE = { name: 'x' }; doom(); return [localStorage.getItem('dreadlich_v2_fallen'), rememberFallen()]; }), [null, null]);
+  },
+  async 'fallen: waits on the right floor'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 4);
+    assert.deepStrictEqual(await p.evaluate(() => { const n = f => { const S = new Set(); for (let i = 0; i < 20; i++) { loadFloor(f); while (DLG) endDialogue(); S.add(ENEMIES.filter(e => e.risen).length); } return [...S]; }; return [3, 4, 5].map(n); }), [[0], [1], [0]]);
+  },
+  async 'fallen: never in a daily'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 0, 0, '#btn-daily'); await p.evaluate(CLEAR);
+    await p.evaluate('window.shot=()=>{const o=[];for(let f=1;f<10;f++){loadFloor(f);while(DLG)endDialogue();o.push(JSON.stringify([MAP,ENEMIES.map(e=>[e.id,e.x,e.y,e.name]),ITEMS_ON,DOORS,DECOR.map(d=>[d.type,d.x,d.y])]));}return o;}');
+    const a = await p.evaluate(() => shot()); for (let f = 1; f < 10; f++) await p.evaluate(FELL, f); const b = await p.evaluate(() => shot());
+    assert.strictEqual(await p.evaluate(() => Object.keys(fallenAll()).length), 9); a.forEach((s, i) => assert(s === b[i], 'floor ' + (i + 1)));
+  },
+  async 'fallen: always there, never in the way'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); for (let f = 1; f < 10; f++) await p.evaluate(FELL, f);
+    const r = await p.evaluate(() => {
+      const bad = [], real = carveRoom; let rooms = 0;
+      for (const cramped of [false, true]) for (let f = 1; f < 10; f++) for (let i = 0; i < 40; i++) {
+        carveRoom = cramped ? () => null : real; loadFloor(f); while (DLG) endDialogue(); const L = ENEMIES.filter(e => e.risen), e = L[0], tag = `floor ${f}${cramped ? ', cramped' : ''}`;
+        if (L.length !== 1) { bad.push(tag + ': ' + L.length + ' of them'); continue; } if (!cramped && roomOf(e.x, e.y)) rooms++;
+        if (!floorTile(e.x, e.y) || pitAt(e.x, e.y) || decorAt(e.x, e.y) || dist(e, G) < 3) bad.push(tag + ': a bad spot');
+        const S = new Set([K(G.x, G.y)]), q = [[G.x, G.y]]; let out = false, met = false; while (q.length) { const [x, y] = q.pop(); if (MAP[y][x] === T.STAIR) out = true; for (const [a, b] of N4) { const X = x + a, Y = y + b, k = K(X, Y), d = decorAt(X, Y); if (X === e.x && Y === e.y) { met = true; continue; } if (S.has(k) || MAP[Y][X] === T.WALL || PITS.has(k) || (d && d.solid && !/barrel|crate|coffin/.test(d.type))) continue; S.add(k); q.push([X, Y]); } }
+        if (!out) bad.push(tag + ': in the way of the stairs'); if (!met) bad.push(tag + ': out of reach');
+      }
+      carveRoom = real; return { bad: [...new Set(bad)], rooms };
+    });
+    assert.deepStrictEqual(r.bad, []); assert(r.rooms > 300, 'a room of their own: ' + r.rooms + ' of 360'); return r.rooms + ' of 360 in a room of their own';
+  },
+  async 'fallen: strength is this run\'s'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); const look = () => p.evaluate(() => { loadFloor(6); while (DLG) endDialogue(); const e = ENEMIES.find(e => e.risen); return [e.maxHp, e.ac, e.atk, e.dmg, e.bonusDmg]; });
+    await p.evaluate(FELL, 6); const a = await look(); await p.evaluate(() => { const all = fallenAll(); Object.assign(all[6], { level: 17, maxHp: 400, cls: 'wizard', diff: 'hard' }); keepFallen(all); }); assert.deepStrictEqual(await look(), a);
+    await p.evaluate(() => { G.diff = 'hard'; }); const h = await look(); assert.strictEqual(h[0], Math.floor(a[0] * 1.2)); await p.evaluate(() => { G.diff = 'normal'; G.ng = 1; }); assert((await look())[0] > a[0] * 1.4);
+  },
+  async 'fallen: kneels until you come close'({ open }) {
+    const p = await arena(open, 0); await p.evaluate(FELL, 1); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(), put = d => { ENEMIES = []; FIGHT = null; busy = false; G.x = G.rx = 20; G.y = 16; spawnRisen(fallenOn(1), 20 + d, 16); VIS = computeFOV(G.x, G.y); return ENEMIES[0]; };
+      let e = put(4); ok('named', e.name === 'Risen Bram'); tryMove(1, 0); await settled(); ok('at 3 tiles, still kneeling', dist(e, G) === 3 && e.asleep && !FIGHT); tryMove(1, 0); await settled(); ok('at 2 tiles, up', !e.asleep && e.aware && !!FIGHT); ok('no surprise', !e.surprised);
+      e = put(6); damageEnemy(e, 1, 'fire'); ok('struck from afar', !e.asleep && e.aware && !!FIGHT);
+      e = put(6); beginFight(true, e); damageEnemy(e, 1, 'physical'); ok('an arrow is no ambush', !e.surprised && !!e.plan); e = put(3); MAP[16][22] = T.WALL; buildWallDeco(); G.x = 21; VIS = computeFOV(21, 16); noticeCheck(); ok('not through a wall', e.asleep); done();
+    });
+  },
+  async 'fallen: survives a save'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 2); const look = () => p.evaluate(() => { const e = ENEMIES.find(e => e.risen); return e && [e.kneel, e.asleep, e.name, heroKey(monArt(e)[1].look), e.risen.prizes.map(n => !!(ITEMS[n] && ITEMS[n].slot && ITEMS[n].rarity))]; });
+    await p.evaluate(() => { loadFloor(2); while (DLG) endDialogue(); saveGame(); }); const a = await look(); assert.deepStrictEqual([a[0], a[1], a[4]], [true, true, [true, true]]); assert(a[3].includes('dwarf|fighter|m|') && a[3].includes('Tower Shield'));
+    await p.evaluate(() => localStorage.removeItem('dreadlich_v2_fallen')); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => loadGame()); assert.deepStrictEqual(await look(), a);
+  },
+  async 'fallen: every trick shows first, and lands on those who stand still'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit();
+      for (const [cls, d, words, tiles] of [['fighter', 1, 'twice', 8], ['barbarian', 1, 'sweep', 8], ['rogue', 3, 'vanish', 0], ['ranger', 4, 'volley', 8], ['wizard', 4, 'fire', 9], ['cleric', 1, 'pray', 0], ['paladin', 1, 'smite', 8]]) {
+        let e = ready(cls, d); ok(cls + ' says so: ' + planTag(e)[1], planTag(e)[1].includes(words)); ok(cls + ' stripes: ' + VIEW.tele.size, VIEW.tele.size === tiles); if (tiles) ok(cls + ' marks you', VIEW.tele.has(K(G.x, G.y)));
+        if (cls === 'rogue') { endTurn(); await settled(); ok('rogue ambush: ' + (e.plan && e.plan.k), e.veiled && e.plan.k === 'ambush' && VIEW.tele.size === 9 && VIEW.tele.has(K(G.x, G.y))); }
+        const hp = G.hp, was = e.hp; let blows = 0; const dp = damagePlayer; damagePlayer = n => { blows++; dp(n); }; endTurn(); await settled(); damagePlayer = dp;
+        if (cls === 'cleric') ok('the prayer heals: ' + (e.hp - was), e.hp - was === Math.ceil(e.maxHp * .2)); else ok(cls + ' lands', G.hp < hp); if (cls === 'fighter') ok('two blows: ' + blows, blows === 2); if (cls === 'wizard') ok('fire stays', surfAt(20, 16) === 'fire');
+      } done();
+    });
+  },
+  async 'fallen: a smite lands double'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(), rn = rnd, one = async k => { const e = ready('paladin', 1); e.dmg = '0d1+10'; e.bonusDmg = 3; e.plan = { k }; const hp = G.hp; rnd = n => n === 20 ? 10 : rn(n); endTurn(); await settled(); rnd = rn; return hp - G.hp; };
+      const a = await one('melee'), b = await one('smite'); ok(a + ' then ' + b, a > 0 && b === a * 2); done();
+    });
+  },
+  async 'fallen: every trick can be beaten'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit();
+      for (const [cls, d, dx, dy] of [['fighter', 1, -2, 0], ['barbarian', 1, -2, 0], ['paladin', 1, -2, 0], ['ranger', 4, 0, 1], ['wizard', 4, -2, 0], ['rogue', 3, -2, 0]]) {
+        const e = ready(cls, d); if (cls === 'rogue') { endTurn(); await settled(); } const hp = G.hp; G.x += dx; G.y += dy; G.rx = G.x; G.ry = G.y; refreshView(); endTurn(); await settled(); ok(cls + ' can be dodged: ' + (hp - G.hp), G.hp === hp); ok(cls + ' is still there', ENEMIES.includes(e) && floorTile(e.x, e.y));
+      }
+      const e = ready('cleric', 1); damageEnemy(e, 1, 'fire'); const was = e.hp, hp = G.hp; ok('it shows: ' + planTag(e)[1], /broken/.test(planTag(e)[1])); endTurn(); await settled(); ok('no healing', e.hp === was); ok('and the turn is lost', G.hp === hp);
+      const f = ready('cleric', 1); f.hp = f.maxHp; f.planned = 1; f.prayWait = 0; planFor(f); ok('no prayer when hale', f.plan.k !== 'pray'); f.hp = 1; const seen = []; for (let i = 0; i < 6; i++) { planFor(f); seen.push(f.plan.k === 'pray' ? 1 : 0); } ok('one turn in three at most: ' + seen, seen.join('') === '100100'); done();
+    });
+  },
+  async 'fallen: stepping away from a wind-up is free'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done } = kit(); const leave = async k => { const e = ready('fighter', 1); e.plan = { k, ...(/twice|smite|melee/.test(k) ? {} : { dmg: '1d6', tiles: around(e, 1) }) }; refreshView(); let n = 0; const ea = enemyAttack; enemyAttack = (q, cb) => { n++; cb(); }; const I = findIntent(18, 16, null); const w = !!(I.warn && /free hit/.test(I.warn)); tryMove(-1, 0); await new Promise(r => setTimeout(r, 200)); enemyAttack = ea; return [n, w]; };
+      for (const k of ['twice', 'sweep', 'smite', 'blaze', 'volley']) { const [n, w] = await leave(k); ok(k + ': ' + n + w, n === 0 && !w); } const [n, w] = await leave('melee'); ok('melee: ' + n + w, n === 1 && w); done();
+    });
+  },
+  async 'fallen: the rogue comes back'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(); let e = ready('rogue', 3); const [ex, ey] = [e.x, e.y]; endTurn(); await settled(); ok('nobody to click', e.veiled && !enemyAt(ex, ey) && !(findIntent(ex, ey, null) || {}).foe); const hp = e.hp; damageEnemy(e, 50, 'fire'); ok('nor to burn', e.hp === hp);
+      endTurn(); await settled(); ok('back beside the marks', !e.veiled && passable(e.x, e.y) && !(e.x === G.x && e.y === G.y) && dist(e, G) <= 2 && inView(e));
+      e = ready('rogue', 3); endTurn(); await settled(); for (const [a, b] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) MAP[G.y + b][G.x + a] = T.WALL; endTurn(); await settled(); ok('even hemmed in', !e.veiled && passable(e.x, e.y) && !(e.x === G.x && e.y === G.y));
+      for (let y = 10; y < 24; y++) for (let x = 15; x < 36; x++) MAP[y][x] = T.FLOOR; e = ready('rogue', 3); endTurn(); await settled(); endFight(); ok('and when the fight ends', !e.veiled && passable(e.x, e.y)); done();
+    });
+  },
+  async 'fallen: a win gives one piece, once'({ open }) {
+    const p = await felled(open, ['Legendary Tower Shield', 'Rare Iron Helm', 'Rare Elven Boots']); await p.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); });
+    await p.waitForSelector('[data-spoil]'); assert.strictEqual(await p.locator('[data-spoil]').count(), 3); assert(await p.evaluate(() => overlayOpen() && fallenOn(1) === null)); await p.locator('[data-spoil]').nth(1).click(); await p.waitForTimeout(200);
+    const has = () => p.evaluate(() => [G.inv['Rare Iron Helm'] || 0, G.inv['Legendary Tower Shield'] || 0, G.inv['Rare Elven Boots'] || 0, ENEMIES.filter(e => e.risen).length, overlayOpen(), busy, G.spoils || null]);
+    assert.deepStrictEqual(await has(), [1, 0, 0, 0, false, false, null]); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => loadGame()); await p.waitForTimeout(1200); assert.deepStrictEqual(await has(), [1, 0, 0, 0, false, false, null]);
+  },
+  async 'fallen: the choice survives a closed page'({ open }) {
+    const p = await felled(open); await p.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); }); await p.waitForSelector('[data-spoil]'); await p.keyboard.press('Escape'); assert(await p.isVisible('[data-spoil]'), 'Escape gives it up');
+    await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => loadGame()); await p.waitForSelector('[data-spoil]'); await p.locator('[data-spoil]').first().click(); assert.strictEqual(await p.evaluate(() => G.inv['Legendary Tower Shield']), 1);
+  },
+  async 'fallen: level-up and spoils both appear'({ open }) {
+    const p = await felled(open); await p.evaluate(() => { ENEMIES[0].xp = 400; G.xp = 0; damageEnemy(ENEMIES[0], 9999, 'fire'); }); let spoils = 0, others = 0;
+    for (let i = 0; i < 60; i++) { await p.waitForTimeout(250); const k = await p.evaluate(() => { if (!overlayOpen()) return !G.spoils && !busy ? 'done' : ''; const s = document.querySelector('[data-spoil]'), c = s || document.querySelector('#generic-panel .choice, #generic-panel .btn'); if (c) c.click(); return s ? 'spoils' : 'other'; }); if (k === 'spoils') spoils++; else if (k === 'other') others++; else if (k === 'done' && spoils && others) break; }
+    assert(spoils >= 1); assert(others >= 1, 'no level-up'); assert.deepStrictEqual(await p.evaluate(() => [busy, G.level > 1, G.inv['Legendary Tower Shield']]), [false, true, 1]);
+  },
+  async 'fallen: nothing worn leaves something rare'({ open }) {
+    const p = await felled(open, []); const n = await p.evaluate(async () => { G.xp = -9999; const c = () => Object.keys(G.inv).filter(n => ITEMS[n] && ITEMS[n].rarity === 'rare').reduce((s, n) => s + G.inv[n], 0), a = c(); damageEnemy(ENEMIES[0], 9999, 'fire'); await new Promise(r => setTimeout(r, 1500)); return [c() - a, overlayOpen(), G.spoils]; }); assert.deepStrictEqual(n, [1, false, null]);
+  },
+  async 'fallen: one tap to go after them'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 4, 1); await p.evaluate(() => { while (DLG) endDialogue(); G.name = 'Yarrow'; G.gender = 'f'; G.diff = 'hard'; G.floor = 2; doom(); });
+    const t = await p.innerText('#generic-panel'); assert(/Yarrow will not lie still\. They wait on floor 2\./.test(t), t); await p.click('#dm-after'); await p.waitForFunction(() => typeof G !== 'undefined' && G.cls && MAP.length && !gameOver && G.level === 1 && document.getElementById('s-game').style.display === 'flex');
+    const h = () => p.evaluate(() => [G.race.id, G.cls.id, G.gender, G.diff, G.level, G.floor, !!G.daily, G.name !== 'Yarrow' && QUICK_NAMES.includes(G.name), location.hash, !!fallenOn(2)]); const [r, c] = await p.evaluate(() => [RACES[1].id, CLASSES[4].id]); assert.deepStrictEqual(await h(), [r, c, 'f', 'hard', 1, 1, false, true, '', true]);
+    // after a daily, the ordinary run is asked about and not lost
+    const name = await p.evaluate(() => { while (DLG) endDialogue(); saveGame(); return G.name; }); await p.reload(); await p.waitForTimeout(400); await newHero(p, 0, 0, '#btn-daily'); await p.evaluate(() => { while (DLG) endDialogue(); doom(); }); await p.click('#dm-after'); await p.waitForSelector('[data-run="on"]'); assert((await p.innerText('#generic-panel')).includes(name)); await p.click('[data-run="on"]'); await p.waitForTimeout(400); assert.deepStrictEqual(await p.evaluate(() => [G.name, !!G.daily]), [name, false]);
+  },
+  async 'fallen: someone new goes straight to making a hero'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); doom(); }); await p.click('#dm-new'); await p.waitForFunction(() => document.getElementById('s-create').style.display === 'block'); assert.strictEqual(await p.evaluate(() => location.hash), '');
+  },
+  async 'fallen: no promise without saving'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 2); await p.evaluate(() => { while (DLG) endDialogue(); Storage.prototype.setItem = () => { throw new Error('full'); }; doom(); }); const t = await p.innerText('#generic-panel'); assert(!/lie still/.test(t)); assert.strictEqual(await p.innerText('#dm-after'), 'Go again');
+    await p.click('#dm-after'); await p.waitForFunction(() => typeof G !== 'undefined' && G.cls && !gameOver && G.level === 1 && document.getElementById('s-game').style.display === 'flex'); assert.strictEqual(await p.evaluate(() => G.cls.id === CLASSES[2].id), true);
+  },
+  async 'fallen: the death screen fits'({ open }) {
+    for (const d of ['iPhone SE', 'iPhone 13', 'iPhone SE landscape', 'iPhone 13 landscape']) {
+      const p = await open('v2.html', { ...devices[d], defaultBrowserType: undefined }); await newHero(p, 0, 6); await p.evaluate(() => { while (DLG) endDialogue(); localStorage.setItem('dnd_runs', JSON.stringify([{ floor: 10, kills: 222, gold: 4444, result: 'died' }])); G.name = 'Wwwwwwwwwwwwwwwwwwwwww'; G.floor = 9; G.gold = 4321; G.kills = 199; G.xp = 88888; G.equip.ring = makeVariant('Ring of Regeneration', 'legendary') ; G.diedTo = "the Risen Mmmmmmmmmmmmmmmmmmmmmm's ambush"; doom(); }); await p.waitForTimeout(250);
+      const r = await p.evaluate(() => { const P = document.getElementById('generic-panel'); return [P.scrollHeight <= P.clientHeight + 1, P.scrollWidth <= P.clientWidth + 1, ...['dm-after', 'dm-new', 'dm-share'].map(i => { const b = document.getElementById(i).getBoundingClientRect(); return b.top >= 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })]; }); assert.deepStrictEqual(r, [true, true, true, true, true], d);
+    }
+  },
+  async 'fallen: names are not markup'({ open }) {
+    const p = await open('v2.html'); await p.evaluate(() => { document.querySelector('#btn-begin').click(); document.getElementById('hero-name').value = '<img src=x>'; document.getElementById('btn-quick').click(); }); await p.waitForTimeout(300);
+    const imgs = () => p.evaluate(() => document.querySelectorAll('img[src="x"]').length); assert.strictEqual(await imgs(), 0, 'on starting'); await p.evaluate(() => { while (DLG) endDialogue(); G.name = '<img src=x>'; doom(); }); assert.strictEqual(await imgs(), 0, 'on dying');
+    const q = await felled(open, undefined, { name: '<img src=x>' }); await q.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); }); await q.waitForSelector('[data-spoil]'); assert.strictEqual(await q.evaluate(() => document.querySelectorAll('img[src="x"]').length), 0, 'on winning');
+  },
+  async 'fallen: you can blink about their room'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 2);
+    assert.deepStrictEqual(await p.evaluate(() => { loadFloor(2); while (DLG) endDialogue(); const r = PZ.find(r => r.kind === 'risen'); if (!r) return 'no room'; [G.x, G.y] = r.inside[0]; VIS = computeFOV(G.x, G.y); const why = new Set(); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (passable(x, y) && !enemyAt(x, y) && dist({ x, y }, G) > 0) why.add(landing({ x, y }) || ''); return [...why]; }), ['']);
+  },
+  async 'fallen: a kneeler turned by a cleric still kneels'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => { const { ok, done, settled } = kit(); ENEMIES = []; FIGHT = null; const e = spawnRisen(fallenOn(1), G.x + 4, G.y); e.sleepTurns = 2; for (let i = 0; i < 5; i++) { waitTurn(); await settled(); } ok('still kneeling', e.kneel && e.asleep && !FIGHT); done(); });
+  },
+  async 'fallen: striking first is no ambush, and brings no early trick'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done } = kit(), said = [], m = msg; msg = (t, c) => { said.push(t); m(t, c); };
+      for (const c of ['wizard', 'ranger', 'rogue']) { ENEMIES = []; FIGHT = null; said.length = 0; const e = spawnRisen({ ...fallenOn(1), cls: c }, G.x + 4, G.y); readyStrike(e); damageEnemy(e, 1, 'physical'); ok(c + ' opens plainly: ' + e.plan.k, /melee|shoot/.test(e.plan.k)); ok('no false promise', !said.some(t => /lose their first turn/.test(t))); }
+      done();
+    });
+  },
+  async 'fallen: what was won but not yet chosen is not lost'({ open }) {
+    const p = await felled(open); const f = await p.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); G.hp = 0; doom(); return fallenOn(1); }); assert.deepStrictEqual(f.prizes, ['Legendary Tower Shield', 'Rare Iron Helm']); assert(f.items['Legendary Tower Shield'].slot);
+  },
+  async 'fallen: a number pressed in the heat of it chooses nothing'({ open }) {
+    const p = await felled(open); await p.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); return new Promise(r => { const i = setInterval(() => { if (document.querySelector('[data-spoil]')) { clearInterval(i); dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })); r(); } }, 5); }); });
+    assert(await p.isVisible('[data-spoil]'), 'it chose'); await p.waitForTimeout(700); await p.keyboard.press('2'); await p.waitForTimeout(100); assert.strictEqual(await p.evaluate(() => G.inv['Rare Iron Helm']), 1);
+  },
+  async 'fallen: they stop growing where all else does, and share floor 8 with the Shade'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 8);
+    const at = ng => p.evaluate(ng => { G.ng = ng; setRules(); G.hp = G.maxHp = 200; loadFloor(8); while (DLG) endDialogue(); const e = ENEMIES.find(e => e.risen); return [e.maxHp, e.atk, ENEMIES.filter(e => e.shade).length]; }, ng);
+    const [one, five, nine] = [await at(1), await at(5), await at(9)]; assert(five[0] > one[0] && five[1] > one[1]); assert.deepStrictEqual(nine, five); assert.deepStrictEqual([one[2], five[2]], [0, 1]);
+  },
+  async 'fallen: the Mirror Shield sends a risen wizard\'s fire back'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => { const { ok, done, settled } = kit(), e = ready('wizard', 4), hp = e.hp; ok('fire comes', e.plan.k === 'blaze'); G.relics = G.relicsOn = ['mirror']; endTurn(); await settled(); ok('and goes back: ' + (hp - e.hp), e.hp < hp); done(); });
+  },
+  async 'fallen: the hourglass brings back a vanished rogue, and a fallen one'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(); let e = ready('rogue', 3); G.xp = -9999; G.relics = G.relicsOn = ['hourglass']; PAST = []; markTurn(); const [x, y] = [e.x, e.y]; endTurn(); await settled(); ok('gone', ENEMIES[0].veiled); PAST = PAST.filter(q => q.round === 1 || PAST.length === 1).slice(0, 1); turnGlass(); e = ENEMIES[0]; ok('here again', !e.veiled && e.x === x && e.y === y && e.risen.cls === 'rogue');
+      e = ready('fighter', 2); G.glassAt = null; spawnMonster('orc', G.x + 1, G.y + 1); const o = ENEMIES.at(-1); o.aware = true; o.hp = o.maxHp = 400; planFor(o); PAST = []; markTurn(); damageEnemy(e, 9999, 'fire'); ok('won', !!G.spoils); turnGlass(); ok('not won after all', !G.spoils && ENEMIES.some(q => q.risen)); await new Promise(r => setTimeout(r, 900)); ok('nothing to choose', !document.querySelector('[data-spoil]') && !overlayOpen());
+      damageEnemy(ENEMIES.find(q => q.risen), 9999, 'fire'); await new Promise(r => setTimeout(r, 1200)); ok('won again, once', document.querySelectorAll('[data-spoil]').length === 2); done();
+    });
   },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);

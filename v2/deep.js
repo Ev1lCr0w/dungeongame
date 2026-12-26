@@ -52,7 +52,7 @@ function give(name){ // a gift goes in the pack, or to your feet if there is no 
 }
 
 // ── TROLLS, WRAITHS, VAMPIRES ──
-const gone=e=>!!(e.walled||e.mist); // no blade will find it
+const gone=e=>!!(e.walled||e.mist||e.veiled); // no blade will find it
 const coffinOf=e=>DECOR.filter(d=>d.lair&&mdist(d,e)<=22).sort((a,b)=>mdist(a,e)-mdist(b,e))[0];
 // a coffin for each vampire, where it blocks nobody's way
 function layCoffins(){
