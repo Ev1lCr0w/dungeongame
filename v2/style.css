@@ -313,3 +313,5 @@ body.lowbar #msg-log{max-height:26%;width:min(38%,300px)}body.lowbar #boss-bar{t
   #s-title{overflow-y:auto;padding-bottom:max(12px,var(--sab))}#s-title h1 span{display:inline;font-size:.62em;margin-right:.35em}
 }
 @media (orientation:landscape) and (max-height:500px) and (max-width:700px){.title-front{gap:5px 8px}#s-title{padding-left:12px;padding-right:12px;padding-bottom:8px}#s-title h1{font-size:2rem}.title-front .btn{height:44px;padding:0 10px;font-size:.95rem}.save-note{font-size:.88rem;padding:3px 8px}}
+
+.credits{margin:14px 4px;line-height:1.45;color:var(--muted)}.credits p{margin:0 0 14px}.credits b{color:var(--text)}.credits a{color:inherit;text-decoration:underline;text-underline-offset:3px}.credits a:hover,.credits a:focus-visible{color:var(--text)}
