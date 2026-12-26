@@ -12,6 +12,8 @@ const CHANGED = new Set([
   // gear text and tools, puzzle rooms and bosses
   'makeVariant', 'upgradedName',
   'enemyTrapCheck', 'damagePlayer', 'makeElite', 'isUpgrade', 'spellSlotsFor', 'computeFOV', 'dropItem', 'startNewGamePlus', 'lichAct', 'openLevelUp', 'openSpellMenu', 'checkSecrets', 'clearSave', 'runShareText', 'openHall', 'enemyAttackPet', 'statBump', 'armHintAutoHide', 'pickup', 'freePrisoner', 'victory', 'msg', 'lichBolt', 'solidAt', 'stairPrompt', 'autoNextStepCalc',
+  // recorded sound: only which sound plays, and from where
+  'applyVolumes', 'sfx', 'musTickInner', 'playAmbience', 'openSecret', 'checkBossIntros', 'checkDragonFright', 'freeWolf', 'resolveShrine', 'resolveRescue', 'equipItem', 'doom',
   // class features and balance
   'waitTurn', 'tryShove', 'finishPlayerAttack', 'castSpell', 'useItem', 'breathWeapon', 'interactDecor', 'disarmTrap', 'lichAct', 'openCharSheet', 'bindCanvas', 'detectMobile', 'setupMobile', 'saveGame', 'playerAC',
   'resolvePlayerDamage', 'rangedAttack', 'triggerTrap', 'enemyAttack', 'damageEnemy', 'spellAttack', 'saveSpell', 'nextFeatHint', 'featUsed', 'resetClassUses', 'useFeature', 'shortRest', 'showShop', 'lvlXP', 'spawnMonster', 'lichBlink', 'lichSummon',
@@ -850,10 +852,56 @@ const checks = {
   async 'the main link opens v2'({ open }) {
     const p = await open(''); await p.waitForURL('**/v2.html');
   },
+  async 'every sound the game asks for exists'() {
+    const { fx } = new Function(fs.readFileSync(path.join(ROOT, 'v2/sounds.js'), 'utf8') + ';return SOUNDS')(), src = fs.readdirSync(path.join(ROOT, 'v2')).filter(f => f.endsWith('.js') && !/^sounds?\.js$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, 'v2', f), 'utf8')).join('\n');
+    const ids = [...src.matchAll(/hear\('([\w-]+)'/g), ...src.matchAll(/sfx\([^;\n]*?\{id:'([\w-]+)'/g)].map(m => m[1]), v = fs.readFileSync(path.join(ROOT, 'v2/voices.js'), 'utf8'), beasts = [...new Set([...v.match(/BEAST=\{(.*?)\}/)[1].matchAll(/:'(\w+)'/g)].map(m => m[1])), 'dragon'];
+    ids.push(...[...v.match(/HEARD=\{([\s\S]*?)\}/)[1].matchAll(/:'([\w-]+)'/g)].map(m => m[1]), ...[...v.match(/BLOWS=\{(.*?)\}/)[1].matchAll(/:'(\w+)'/g)].map(m => m[1]));
+    beasts.forEach(b => ids.push(...['notice', 'attack', 'hurt', 'die'].map(a => `${b}-${a}`))); ['fire', 'frost', 'lightning', 'acid', 'poison', 'necrotic', 'arcane', 'holy'].forEach(e => ids.push(e + '-cast', e + '-hit'));
+    assert.deepStrictEqual([...new Set(ids)].filter(i => !fx[i]), []); assert(!/\b(RAND|rnd|R0)\(/.test(v.replace(/\/\/.*/g, '') + fs.readFileSync(path.join(ROOT, 'v2/sound.js'), 'utf8')), 'sound draws from the seeded numbers');
+    return new Set(ids).size + ' sounds';
+  },
+  async 'a fight is heard: weapon, foe, spell, place and music'({ open }) {
+    const p = await arena(open, 0); await p.mouse.click(5, 5);
+    await p.waitForFunction(() => SND.on && SND.state().ready > 200, null, { timeout: 30000 });
+    const r = await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), heard = [], play = SND.play; SND.play = (id, o) => { heard.push([id, o || {}]); return play(id, o); };
+      const got = id => heard.find(h => h[0] === id), wait = t => new Promise(r => setTimeout(r, t));
+      soundtrack(); ok('explore: ' + SND.state().theme, SND.state().theme === 'stone' && SND.state().bed === 'stone');
+      const real = rnd; tryMove(1, 0); await settled(); ok('step', got('step-stone'));
+      const e = foe('skeleton', -4, 0); e.aware = false; noticeCheck(); await wait(50); ok('notice', got('skeleton-notice') && got('skeleton-notice')[1].pan < 0); ok('alarm', got('alarm'));
+      soundtrack(); ok('combat: ' + SND.state().theme, SND.state().theme === 'combat');
+      G.weapon = { name: 'Greataxe', dmg: '1d12', abil: 'str' }; strikeSound(e, true, G.weapon); ok('axe and crit', got('axe') && got('crit')); damageEnemy(e, 1, 'physical'); ok('hurt', got('skeleton-hurt'));
+      heard.length = 0; busy = false; G.hp = G.maxHp; await new Promise(r => enemyAttack(e, r)); ok('its attack', got('skeleton-attack'));
+      heard.length = 0; damagePlayer(3); ok('you are hurt', heard.some(h => /^hero-[mf]-hurt$/.test(h[0])));
+      landSpell('Fireball', SPELLS.Fireball, e); ok('fireball', got('explosion')); damageEnemy(e, 9999, 'fire'); ok('death', got('skeleton-die'));
+      FIGHT = null; SURF[G.x + ',' + G.y] = { k: 'water' }; ok('water', stepOn() === 'step-water'); SURF = {};
+      const d = foe('reddragon', 3, 0); d.aware = true; heard.length = 0; FIGHT = { move: 5 }; d.plan = { k: 'breath' }; breathIn(d); ok('breath', got('dragon-inhale')); soundtrack(); ok('boss', SND.state().theme === 'boss');
+      ENEMIES = []; const l = foe('lich', 3, 0); l.aware = true; soundtrack(); ok('lich', SND.state().theme === 'lich'); ENEMIES = []; FIGHT = null;
+      soundtrack(); ok('and back', SND.state().theme === 'stone'); G.metMerchant = true; busy = false; showShop(() => {}); soundtrack(); ok('merchant ' + SND.state().theme, SND.state().theme === 'shop'); closeGeneric();
+      gameOver = true; soundtrack(); ok('silence', SND.state().theme === null); done(); return SND.state().failed;
+    }); assert.deepStrictEqual(r, []);
+  },
+  async 'mute and the three sliders are remembered'({ open }) {
+    const p = await open('v2.html'); await p.click('#btn-opts');
+    await p.evaluate(() => { const set = (i, v) => { const e = document.getElementById(i); e.value = v; e.oninput({ target: e }); }; set('opt-music', 80); set('opt-bed', 20); set('opt-sfx', 25); document.getElementById('opt-mute').click(); });
+    const s = await p.evaluate(() => SND.state()); assert(s.muted); assert.deepStrictEqual(Object.values(s.level).map(v => +v.toFixed(2)), [.8, .5, .2]);
+    await p.reload(); await p.waitForTimeout(300); await p.mouse.click(5, 5); const t = await p.evaluate(() => [soundOn, SND.state().muted, OPTS.bed, Math.round(OPTS.music * 100)]); assert.deepStrictEqual(t, [false, true, .2, 32]);
+    await p.evaluate(() => setSound(true)); assert.strictEqual(await p.evaluate(() => SND.state().muted), false);
+  },
+  async 'without the recordings, the old sounds still play'({ open }) {
+    const p = await open('v2.html'); await p.route('**/v2/audio/**', r => r.abort()); await p.mouse.click(5, 5); await p.waitForTimeout(600);
+    const n = await p.evaluate(() => { let n = 0; const t = tone; tone = (...a) => { n++; return t(...a); }; sfx('click'); sfx('spell', { id: 'frost-cast' }); hear('kill'); return n; }); assert(n >= 2, 'beeps: ' + n);
+  },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(500); await newHero(p);
     assert.strictEqual(await p.evaluate(() => G.floor), 1);
+    // the recordings are kept too, once the game has been touched
+    await p.context().setOffline(false); await p.reload(); await p.waitForTimeout(400); await p.mouse.click(5, 5);
+    const n = await p.evaluate(() => Object.values(SOUNDS.fx).reduce((a, b) => a + b, 0) + SOUNDS.beds.length + SOUNDS.music.length);
+    assert(await p.evaluate(async n => { const c = await caches.open('dreadlich-audio-1'); for (let i = 0; i < 80; i++) { if ((await c.keys()).length === n) return true; await new Promise(r => setTimeout(r, 500)); } }, n), 'the recordings were not kept');
+    await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(400); await p.mouse.click(5, 5);
+    await p.waitForFunction(() => SND.state().ready > 200 && SND.state().themePlaying, null, { timeout: 30000 }); assert.deepStrictEqual(await p.evaluate(() => SND.state().failed), []);
   },
 };
 

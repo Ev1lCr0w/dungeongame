@@ -72,10 +72,10 @@ function elementAt(x,y,type,r=0,make=false){
     else if(type==='lightning'&&s==='water'&&!zapped.has(K(a,b)))pool(a,b,'water').forEach(([p,q])=>zapped.add(K(p,q)));
   });
   lit.forEach(([a,b])=>{pour(a,b,'fire');spawnParticle(a,b,'#ff8a2e',3,1.2);});
-  if(lit.length){did('oil');sfx('fire');const L=new Set(lit.map(([a,b])=>K(a,b)));DECOR.filter(d=>d.type==='oilbarrel'&&[...L].some(k=>dist({x:XY(k)[0],y:XY(k)[1]},d)<=1)).forEach(explodeBarrel);burnThose(L);}
+  if(lit.length){did('oil');sfx('fire',{id:'ignite',at:{x,y}});const L=new Set(lit.map(([a,b])=>K(a,b)));DECOR.filter(d=>d.type==='oilbarrel'&&[...L].some(k=>dist({x:XY(k)[0],y:XY(k)[1]},d)<=1)).forEach(explodeBarrel);burnThose(L);}
   if(zapped.size){
     did('water');
-    msg('Lightning leaps through the water!','magic');sfx('spell');
+    msg('Lightning leaps through the water!','magic');sfx('spell',{id:'lightning-hit',at:{x,y}});
     zapped.forEach(k=>{const [a,b]=XY(k);spawnParticle(a,b,'#8fd8ff',4,1.6);const e=enemyAt(a,b);if(e)damageEnemy(e,roll('2d8')+G.floor,'lightning');if(G.x===a&&G.y===b){LAST_HIT='lightning in the water';damagePlayer(roll('2d8')+Math.floor(G.floor/2));}});
   }
 }
@@ -83,20 +83,20 @@ function burnThose(keys){ENEMIES.filter(e=>!e.dead&&keys.has(K(e.x,e.y))&&!float
 function explodeBarrel(d){
   if(!DECOR.includes(d))return;
   DECOR=DECOR.filter(q=>q!==d);
-  spawnExplosion(d.x,d.y,2,'#ff8a2e');sfx('fire');msg('A barrel of oil explodes!','warn');
+  spawnExplosion(d.x,d.y,2,'#ff8a2e');sfx('fire',{id:'explosion',at:d});msg('A barrel of oil explodes!','warn');
   const dmg=roll('3d6')+G.floor;
   ENEMIES.filter(e=>!e.dead&&dist(e,d)<=1).forEach(e=>damageEnemy(e,dmg,'fire'));
   if(dist(G,d)<=1&&G.hp>0){LAST_HIT='an exploding barrel';let h=saveForHalf(dmg,rollSavePlayer('dex',13));if(G.fireResist)h=Math.floor(h/2);if(h>0)damagePlayer(h);}
   within(d.x,d.y,1,(x,y)=>pour(x,y,'fire'));
   elementAt(d.x,d.y,'fire',2);
 }
-function spillBarrel(d){DECOR=DECOR.filter(q=>q!==d);sfx('hit');spawnParticle(d.x,d.y,'#6d4326',14,2);within(d.x,d.y,1,(x,y)=>pour(x,y,'oil'));msg('Oil spreads across the floor.','loot');}
+function spillBarrel(d){DECOR=DECOR.filter(q=>q!==d);sfx('hit',{id:'smash',at:d});hear('splash',d,{wait:.12});spawnParticle(d.x,d.y,'#6d4326',14,2);within(d.x,d.y,1,(x,y)=>pour(x,y,'oil'));msg('Oil spreads across the floor.','loot');}
 // what the floor does to someone who steps on it, or starts a turn there. Returns true if they fall.
 function footing(a,entering){
   const s=surfAt(a.x,a.y),me=a===G;if(!s||floats(a))return false;
   if(s==='fire'&&!(me&&onPath('evoker'))){const d=hurtBySurface();if(me){LAST_HIT='the flames';damagePlayer(G.fireResist?Math.ceil(d/2):d);}else damageEnemy(a,d,'fire');}
   if(s==='ice'&&entering&&(me?!rollSavePlayer('dex',11):rnd(20)+(a.save.dex||0)<13)){
-    spawnText(a.x,a.y,'slips','#bfe6ff',15);sfx('miss');
+    spawnText(a.x,a.y,'slips','#bfe6ff',15);sfx('miss',{id:'fist',at:a});
     if(me){if(FIGHT)FIGHT.move=0;msg(`${G.name} slips on the ice!`,'warn');}else{a.prone=true;if(inView(a))msg(`The ${a.name} falls on the ice!`,'loot');}
     return true;
   }
@@ -120,6 +120,7 @@ function noticeCheck(){
   const n=ENEMIES.filter(e=>!e.dead&&!e.aware&&!e.asleep&&!e.flees&&sees(e)&&dist(e,G)<=noticeRange(e)+(FIGHT?2:0));
   if(!n.length)return;
   n.forEach(e=>{e.aware=true;spawnText(e.x,e.y-.6,'!','#ffb02e',24);});
+  n.slice(0,3).forEach((e,i)=>say(e,'notice',{wait:.1+i*.35}));
   if(!FIGHT)beginFight(false);else{rouse();n.forEach(planFor);}
 }
 function rouse(){let more=true;while(more){more=false;ENEMIES.forEach(e=>{if(!e.dead&&!e.aware&&!e.asleep&&!e.flees&&inView(e)&&ENEMIES.some(a=>alert(a)&&dist(a,e)<=5&&los(a.x,a.y,e.x,e.y))){e.aware=true;more=true;}});}}
@@ -134,7 +135,7 @@ function beginFight(surprise,victim){
   flashBanner(surprise?'Ambush!':'To arms!',surprise?'#8dffb8':'#e8a05a');
   msg(surprise?'They never saw you coming: your foes lose their first turn.':'You have been noticed. Your move.','warn');
   if(!OPTS.fought){OPTS.fought=true;optsSave();armHintAutoHide();msg('Blue floor is where you can go. Dotted orange is where foes can reach you. Striped tiles are about to be hit.','magic');}
-  sfx(surprise?'crit':'bosshorn');refreshView();updateSidebar();
+  sfx(surprise?'crit':'bosshorn',{id:'alarm'});refreshView();updateSidebar();
 }
 function endFight(text){
   if(!FIGHT)return;FIGHT=null;AIM=null;WALK=null;G.hidden=G.disengaged=false;
@@ -150,7 +151,7 @@ function fightOver(){
 function spend(kind,quiet){
   if(!FIGHT)return true;
   if(FIGHT[kind]){FIGHT[kind]=false;if(kind==='bonus')did('spare');if(kind==='action'&&G.again>0){G.again--;FIGHT.action=true;}return true;}
-  if(!quiet){msg(`No ${kind==='action'?'action':'bonus action'} left this turn. Space ends it.`,'sys');spawnText(G.x,G.y-.5,kind==='action'?'no action':'no bonus action','#a8998a',13);sfx('miss');}
+  if(!quiet){msg(`No ${kind==='action'?'action':'bonus action'} left this turn. Space ends it.`,'sys');spawnText(G.x,G.y-.5,kind==='action'?'no action':'no bonus action','#a8998a',13);sfx('miss',{id:'refuse'});}
   return false;
 }
 // after anything you do in a fight: look again, and move on by itself when nothing is left
@@ -189,7 +190,7 @@ function planFor(e){
   e.held=false;
   const d=dist(e,G),see=sees(e),r=RAND();
   e.plan={k:'melee'};
-  if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;return;}}
+  if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;breathIn(e);return;}}
   {const m=deepPlan(e);if(m){e.plan=m;return;}}
   if(e.mini){const m=miniPlan(e);if(m)e.plan=m;return;}
   if(e.flees){e.plan={k:'flee'};return;}
@@ -199,7 +200,7 @@ function planFor(e){
     if(see&&e.planned%3===0&&!copies().length)e.plan={k:'storm',el:'necrotic',dmg:ph===3?'7d8':ph===2?'6d8':'5d8',tiles:around(G,2)};
     else e.plan={k:d<=1?'melee':'bolt'};return;
   }
-  if(e.breath&&!(e.breathWait>0)&&d<=5&&see&&r<.6&&!breathless(e)){e.plan={k:'breath',el:e.breathType||'fire',dmg:e.breath,tiles:cone(e,G,e.big?6:4,.5)};return;}
+  if(e.breath&&!(e.breathWait>0)&&d<=5&&see&&r<.6&&!breathless(e)){e.plan={k:'breath',el:e.breathType||'fire',dmg:e.breath,tiles:cone(e,G,e.big?6:4,.5)};breathIn(e);return;}
   if(e.id==='ogre'&&d<=2&&r<.45){e.plan={k:'smash',dmg:'3d8+6',tiles:around(G,1)};return;}
   if(e.id==='mindflayer'&&!(e.blastWait>0)&&d<=4&&see&&r<.55){e.plan={k:'blast',el:'force',dmg:'4d8',stun:true,tiles:cone(e,G,4,.55)};return;}
   if(e.id==='goblin'&&d>1&&d<=6&&see&&r<.5){e.plan={k:'shoot'};return;}
@@ -319,8 +320,8 @@ function petTurn(){
   if(dist(goal,PET)>1){const D=flood(PET,60),k=besideTile(D,goal);if(k)for(const [x,y] of routeTo(D,k).slice(0,FIGHT?6:2)){if(surfAt(x,y)==='fire'||enemyAt(x,y))break;PET.x=x;PET.y=y;}}
   const e=near();if(!FIGHT||!e||dist(e,PET)>1)return;
   const a=rnd(20),b=e.prone?Math.max(a,rnd(20)):a;
-  if(b!==1&&(b===20||b+PET.atk>=foeAC(e))){let d=roll(PET.dmg);if(b===20)d+=roll(PET.dmg);msg(`${PET.name} savages the ${e.name} for ${d}!`,'hit');damageEnemy(e,d,'physical');}
-  else msg(`${PET.name} snaps at the ${e.name} and misses.`,'sys');
+  if(b!==1&&(b===20||b+PET.atk>=foeAC(e))){let d=roll(PET.dmg);if(b===20)d+=roll(PET.dmg);msg(`${PET.name} savages the ${e.name} for ${d}!`,'hit');hear('wolf-attack',PET);hear('bite',e,{wait:.1});damageEnemy(e,d,'physical');}
+  else msg(`${PET.name} snaps at the ${e.name} and misses.`,'sys'),hear('wolf-attack',PET);
 }
 // walk a foe toward you, tile by tile
 function moveFoe(e,speed,cb,goal=G){
@@ -339,7 +340,7 @@ function moveFoe(e,speed,cb,goal=G){
     // something will happen on that tile: be seen to get there first
     if((door||trapAt(x,y)||(surfAt(x,y)&&surfAt(x,y)!=='water'&&!floats(e)))&&lag(e)>0){caughtUp(e,go);return;}
     left-=c;path.shift();
-    if(door){door.open=true;if(VIS[y]&&VIS[y][x]||dist(e,G)<=8){sfx('door');msg('A door bursts open!','warn');VIS=computeFOV(G.x,G.y);}}
+    if(door){door.open=true;if(VIS[y]&&VIS[y][x]||dist(e,G)<=8){sfx('door',{at:door});msg('A door bursts open!','warn');VIS=computeFOV(G.x,G.y);}}
     const was=inView(e);e.x=x;e.y=y;if(was||inView(e))trailTo(e,x,y);enemyTrapCheck(e);
     if(!e.dead&&footing(e,true))left=0;
    }
@@ -347,7 +348,7 @@ function moveFoe(e,speed,cb,goal=G){
   go();
 }
 function fleeTurn(e,cb){
-  if(e.escapeT===undefined){e.escapeT=6;e.aware=true;msg('A Treasure Goblin! Catch it before it escapes!','warn');sfx('gold');cb();return;}
+  if(e.escapeT===undefined){e.escapeT=6;e.aware=true;msg('A Treasure Goblin! Catch it before it escapes!','warn');sfx('gold',{at:e});say(e,'notice');cb();return;}
   if(--e.escapeT<=0){if(inView(e))msg('The Treasure Goblin vanishes in a puff of gold dust!','warn');spawnParticle(e.x,e.y,'#f0d472',22,2.2);e.dead=true;ENEMIES=ENEMIES.filter(q=>q!==e);cb();return;}
   const D=flood(e,FIGHT?4:2);let best=null,bd=dist(e,G);for(const [k] of D){const [x,y]=XY(k),d=dist({x,y},G);if(d>bd||(d===bd&&RAND()<.2)){bd=d;best=k;}}
   if(best){[e.x,e.y]=XY(best);}cb();
@@ -357,7 +358,7 @@ function areaAttack(e,p,cb){
   const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',hurl:'hurls the boulder',lunge:'bursts from the wall',storm:'calls down a storm of souls'}[p.k];
   if(p.k==='breath')e.breathWait=3;if(p.k==='blast')e.blastWait=3;
   if(p.k==='smash'){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1};}
-  msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'||p.k==='hurl'?'hit':p.el==='fire'?'fire':'spell');shake=Math.max(shake,9);
+  msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'||p.k==='hurl'?'hit':p.el==='fire'?'fire':'spell',areaSound(e,p));shake=Math.max(shake,9);
   let n=0;S.forEach(k=>{const [x,y]=XY(k);if(n++<26)spawnParticle(x,y,col,5,1.5);});
   const c=XY(p.tiles[p.tiles.length>>1]);flash(c[0],c[1],col,6,1.2);
   const base=roll(p.dmg)+(e.bonusDmg||0);
@@ -563,12 +564,12 @@ function throwItem(name,t){
   if(!spend(it.use==='throw'?flaskCost():'action'))return;
   G.inv[name]--;busy=true;
   if(it.use==='scroll'){
-    const sp=SPELLS[it.spell];msg(`You read the ${name}!`,'magic');sfx(sp.vfx==='fire'?'fire':'spell');
+    const sp=SPELLS[it.spell];msg(`You read the ${name}!`,'magic');sfx(sp.vfx==='fire'?'fire':'spell',castSound(it.spell,sp));hear('page');
     fireProjectile(G,t,sp.col,()=>{landSpell(it.spell,sp,t);updateSidebar();endPlayerTurn();});return;
   }
-  did('flask');sfx('miss');msg(`${G.name} throws a ${name.toLowerCase()}.`,'loot');
+  did('flask');sfx('miss',{id:'swing-light'});msg(`${G.name} throws a ${name.toLowerCase()}.`,'loot');
   fireProjectile(G,t,it.col,()=>{
-    sfx('hit');spawnParticle(t.x,t.y,it.col,16,2);
+    sfx('hit',{id:'glass',at:t});if(it.el!=='oil')hear((elementOf(it.el)||'acid')+'-hit',t);else hear('splash',t);spawnParticle(t.x,t.y,it.col,16,2);
     if(it.el==='oil')within(t.x,t.y,1,(x,y)=>{pour(x,y,'oil');const d=decorAt(x,y);if(d&&d.type==='brazier')elementAt(x,y,'fire',1);});
     else{
       const dmg=(roll(it.dmg)+Math.floor(G.level/2))*flaskX();
@@ -581,6 +582,7 @@ function throwItem(name,t){
 }
 // a spell arrives: its own effect, then whatever it does to the floor
 function landSpell(name,sp,t){
+  landSound(name,sp,t);
   const barrel=decorAt(t.x,t.y);
   if(t.hp!==undefined||sp.aoe||sp.tile){if(!(t.dead))sp.cast(G,t);}
   const el={fire:'fire',frost:'frost',lightning:'lightning'}[sp.vfx];
@@ -590,6 +592,6 @@ function landSpell(name,sp,t){
 }
 // an overturned brazier throws its coals across the floor
 function toppleBrazier(d,dx,dy){
-  DECOR=DECOR.filter(q=>q!==d);sfx('hit');shake=Math.max(shake,5);msg('The brazier crashes over. Burning coals scatter!','loot');
+  DECOR=DECOR.filter(q=>q!==d);sfx('hit',{id:'smash',at:d});hear('ignite',d,{wait:.1});shake=Math.max(shake,5);msg('The brazier crashes over. Burning coals scatter!','loot');
   [[1,0],[2,0],[2,1],[2,-1],[3,0]].forEach(([f,s])=>{const x=G.x+dx*(f)+(dx?0:s),y=G.y+dy*(f)+(dy?0:s);if(floorTile(x,y)){spawnParticle(x,y,'#ff8a2e',6,1.6);const e=enemyAt(x,y);pour(x,y,'fire',4);elementAt(x,y,'fire');if(e&&!e.dead){e.aware=true;damageEnemy(e,hurtBySurface()+roll('1d6'),'fire');}}});
 }
