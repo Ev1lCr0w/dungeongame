@@ -55,14 +55,14 @@ function layJars(){
 function useJar(d){
   if(!spend('action'))return;busy=true;G.lunge={dx:Math.sign(d.x-G.x),dy:Math.sign(d.y-G.y),t:1};
   if(d.sealed){
-    d.sealed--;sfx('hit');shake=Math.max(shake,5);spawnParticle(d.x,d.y,'#a9a2b4',14,2);
+    d.sealed--;sfx('hit',{id:'boulder',at:d,vol:.7});shake=Math.max(shake,5);spawnParticle(d.x,d.y,'#a9a2b4',14,2);
     if(d.sealed>0){spawnText(d.x,d.y,`${d.sealed} more`,'#e8dcc4',15);msg('Stone flakes away. Something in the dark has heard you.','warn');raiseDead(1,d);endPlayerTurn();return;}
   }
   breakJar(d);endPlayerTurn();
 }
 function breakJar(d){
   if(!DECOR.includes(d))return;
-  DECOR=DECOR.filter(q=>q!==d);sfx('crit');shake=Math.max(shake,9);
+  DECOR=DECOR.filter(q=>q!==d);sfx('crit',{id:'glass',at:d});if(d.soul)hear('lich-hurt',null,{far:.6,wait:.2});shake=Math.max(shake,9);
   if(!d.soul){spawnParticle(d.x,d.y,'#8a7f94',20,2.2);msg('Only dust, and something that was sleeping in it.','warn');raiseDead(2,d);return;}
   freeSoul(d);
   const n=souls().length,L=ENEMIES.find(e=>e.finalBoss&&!e.dead);
@@ -87,7 +87,7 @@ function raiseDead(n,c){
 function reviveLich(e){
   const d=pick(souls());DECOR=DECOR.filter(q=>q!==d);freeSoul(d);const n=souls().length;
   e.deaths=(e.deaths||0)+1;e.hp=Math.ceil(e.maxHp/3);e.atk+=1;e.bonusDmg=(e.bonusDmg||0)+3;e.p2=e.p3=true;e.prone=e.asleep=e.surprised=false;e.stunnedT=0;e.plan=null;
-  learn('jars');spawnExplosion(e.x,e.y,3,'#8dffb8');spawnText(e.x,e.y-1,'HE RISES','#8dffb8',26);flashBanner('He rises again','#8dffb8');sfx('bosshorn');hitStop=6;shake=16;
+  learn('jars');spawnExplosion(e.x,e.y,3,'#8dffb8');spawnText(e.x,e.y-1,'HE RISES','#8dffb8',26);flashBanner('He rises again','#8dffb8');sfx('bosshorn',{id:'lich-notice',at:e});hitStop=6;shake=16;
   msg(`Somewhere, a jar goes dark. Vol'tharix stands up. ${n?`${n} jar${n>1?'s':''} still hold${n>1?'':'s'} him here.`:'There are no jars left.'}`,'warn');
   lichBlink(e);if(FIGHT)planFor(e);
 }
@@ -97,12 +97,12 @@ function reviveLich(e){
 const opened=(e,d)=>e.throat?Math.ceil(d*1.5):d;
 function chokeOnBomb(e){ // a bomb thrown at a dragon that is drawing breath
   const d=roll('6d6')+G.floor*3;e.plan=null;e.breathWait=3;e.stunnedT=1;e.throat=false;
-  spawnExplosion(e.x,e.y-1,2,'#ffb04a');sfx('fire');shake=Math.max(shake,16);hitStop=5;spawnText(e.x,e.y-1.2,'SWALLOWED','#ffd36b',22);
+  spawnExplosion(e.x,e.y-1,2,'#ffb04a');sfx('fire',{id:'explosion',at:e});shake=Math.max(shake,16);hitStop=5;spawnText(e.x,e.y-1.2,'SWALLOWED','#ffd36b',22);
   msg(`The ${e.name} swallows the bomb!`,'loot');damageEnemy(e,d,'physical');e.throat=!e.dead;learn('choke');
 }
 function takeWing(e){
   if(!isDrake(e)||e.flown||e.stunnedT>0||!FIGHT||e.dead||e.hp>e.maxHp/2||e.hp<=0)return;
-  e.flown=true;e.aloft=2;e.throat=false;sfx('bosshorn');shake=Math.max(shake,10);msg(`The ${e.name} takes to the air!`,'warn');spawnText(e.x,e.y-1,'takes wing','#e8dcc4',18);
+  e.flown=true;e.aloft=2;e.throat=false;sfx('bosshorn',{id:'dragon-wings',at:e});shake=Math.max(shake,10);msg(`The ${e.name} takes to the air!`,'warn');spawnText(e.x,e.y-1,'takes wing','#e8dcc4',18);
   if(FIGHT)planFor(e);
 }
 function groundDrake(e){

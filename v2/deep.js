@@ -36,7 +36,7 @@ function layHoard(r,id){
 }
 function wakeHoard(e){
   if(!e||e.dead||!e.asleep)return;
-  e.asleep=false;e.aware=true;sfx('bosshorn');shake=Math.max(shake,12);msg(`The ${e.name} opens one eye.`,'warn');spawnText(e.x,e.y-1,'IT WAKES','#ffb52e',24);
+  e.asleep=false;e.aware=true;sfx('bosshorn',{id:'boss'});say(e,'notice',{wait:.3});shake=Math.max(shake,12);msg(`The ${e.name} opens one eye.`,'warn');spawnText(e.x,e.y-1,'IT WAKES','#ffb52e',24);
   if(!FIGHT)beginFight(false,e);else planFor(e);
 }
 
@@ -68,12 +68,12 @@ function layCoffins(){
 }
 function fallTroll(e){ // struck down, but not finished
   if(e.id!=='troll'||G.floor<6||e.fell||e.scorched||!FIGHT)return false;
-  e.fell=true;e.downT=2;e.hp=1;e.boulder=false;e.plan=null;sfx('hit');shake=Math.max(shake,8);
+  e.fell=true;e.downT=2;e.hp=1;e.boulder=false;e.plan=null;sfx('hit',{id:'troll-die',at:e});shake=Math.max(shake,8);
   spawnText(e.x,e.y-.6,'still breathing','#c9a2e8',18);msg(`The ${e.name} falls, but its wounds are closing. Finish it!`,'warn');learn('troll');return true;
 }
 function mistForm(e){
   if(e.id!=='vampire'||e.misted||e.lit||e.stunnedT>0||!FIGHT||e.dead||e.hp<=0||e.hp>e.maxHp/2||!coffinOf(e))return;
-  e.misted=true;e.mist=1;e.plan={k:'mist'};sfx('spell');spawnParticle(e.x,e.y,'#c9b8d8',30,2);spawnText(e.x,e.y-.8,'turns to mist','#d8c8ea',18);
+  e.misted=true;e.mist=1;e.plan={k:'mist'};sfx('spell',{id:'necrotic-cast',at:e});spawnParticle(e.x,e.y,'#c9b8d8',30,2);spawnText(e.x,e.y-.8,'turns to mist','#d8c8ea',18);
   msg(`The ${e.name} comes apart into mist and makes for its coffin. Break it, or stand beside it!`,'warn');learn('coffin');
 }
 function reform(e,caught){
@@ -118,7 +118,7 @@ function deepTick(e){
   if(e.liftWait>0)e.liftWait--;if(e.seepWait>0)e.seepWait--;
   if(!(e.downT>0))return false;
   if(--e.downT>0)return true;
-  e.hp=Math.ceil(e.maxHp*.4);e.plan=null;sfx('enemyhit');spawnText(e.x,e.y-.8,'GETS UP','#c9a2e8',22);msg(`The ${e.name} heaves itself back to its feet.`,'warn');return true;
+  e.hp=Math.ceil(e.maxHp*.4);e.plan=null;sfx('enemyhit',{id:'troll-notice',at:e});spawnText(e.x,e.y-.8,'GETS UP','#c9a2e8',22);msg(`The ${e.name} heaves itself back to its feet.`,'warn');return true;
 }
 function deepAct(e,p,cb){ // true if this was one of its tricks
   if(e.mist){mistTurn(e,cb);return true;}
@@ -126,11 +126,11 @@ function deepAct(e,p,cb){ // true if this was one of its tricks
     if(!p.tiles)p=deepPlan(e);
     areaAttack(e,p,()=>{if(!e.dead){comeOut(e,p.tiles);e.guided=true;if(inView(e))spawnText(e.x,e.y-.7,'exposed','#8dffb8',16);}cb();});return true;
   }
-  if(p.k==='lift'){e.boulder=true;sfx('door');if(inView(e)){spawnText(e.x,e.y-1,'heaves up a boulder','#d9a24a',16);msg(`The ${e.name} tears a boulder out of the floor.`,'warn');}spawnParticle(e.x,e.y,'#8a7a66',16,1.6);setTimeout(cb,220);return true;}
+  if(p.k==='lift'){e.boulder=true;sfx('door',{id:'stone-slide',at:e});if(inView(e)){spawnText(e.x,e.y-1,'heaves up a boulder','#d9a24a',16);msg(`The ${e.name} tears a boulder out of the floor.`,'warn');}spawnParticle(e.x,e.y,'#8a7a66',16,1.6);setTimeout(cb,220);return true;}
   if(p.k==='hurl'){e.boulder=false;e.liftWait=3;const c=XY(p.tiles[p.tiles.length>>1]);fireProjectile(e,{x:c[0],y:c[1]},'#a89a88',()=>areaAttack(e,p,cb));return true;}
   if(p.k==='seep'){
     if(enemyAt(...p.at)||e.lit)return false;
-    spawnParticle(e.x,e.y,'#80cbc4',22,1.8);[e.x,e.y]=p.at;e.mouth=p.mouth;e.walled=1;e.prone=false;sfx('spell');learn('wall');setTimeout(cb,220);return true;
+    spawnParticle(e.x,e.y,'#80cbc4',22,1.8);[e.x,e.y]=p.at;e.mouth=p.mouth;e.walled=1;e.prone=false;sfx('spell',{id:'wraith-notice',at:e});learn('wall');setTimeout(cb,220);return true;
   }
   return false;
 }
@@ -139,7 +139,7 @@ function mistTurn(e,cb){
   if(!c||e.mist>5){reform(e,true);setTimeout(cb,220);return;}
   if(dist(e,c)<=1&&e.mist>2){
     if(dist(G,c)<=1){spawnText(c.x,c.y-.6,'barred','#8dffb8',18);reform(e,true);setTimeout(cb,260);return;}
-    DECOR=DECOR.filter(d=>d!==c);e.hp=Math.max(e.hp,Math.ceil(e.maxHp*.75));reform(e,false);sfx('heal');spawnParticle(c.x,c.y,'#c0392b',30,2);spawnText(e.x,e.y-.8,'MENDED','#ff6b5a',22);
+    DECOR=DECOR.filter(d=>d!==c);e.hp=Math.max(e.hp,Math.ceil(e.maxHp*.75));reform(e,false);sfx('heal',{id:'vampire-notice',at:e});spawnParticle(c.x,c.y,'#c0392b',30,2);spawnText(e.x,e.y-.8,'MENDED','#ff6b5a',22);
     msg(`The ${e.name} rises from its coffin, whole again. The wood crumbles.`,'warn');setTimeout(cb,260);return;
   }
   moveFoe(e,4,cb,c);

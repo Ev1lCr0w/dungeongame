@@ -145,7 +145,7 @@ function handleClick(mx,my){
   act(I);
 }
 function act(I){
-  if(!I.ok){msg(I.why+'.','sys');spawnText(G.x,G.y-.5,I.why.toLowerCase(),'#a8998a',13);sfx('miss');return;}
+  if(!I.ok){msg(I.why+'.','sys');spawnText(G.x,G.y-.5,I.why.toLowerCase(),'#a8998a',13);sfx('miss',{id:'refuse'});return;}
   TAPPED=null;NOWKEY='';NOW=null;showForecast();I.go(); // the choice is made: its odds come down
 }
 function cycleFoe(back){
@@ -199,7 +199,7 @@ function barSlots(){ // → places in SLOTS, in their usual order
 function togglePin(id){
   const P={...(G.bar||{})},i=SLOTS.findIndex(s=>s.id===id);
   if(BAR.includes(i))P[id]=false;
-  else{if(SLOTS.filter(s=>P[s.id]===true).length>=BAR_MAX){msg(`The bar holds ${BAR_MAX}. Take something off first.`,'sys');sfx('miss');return;}P[id]=true;}
+  else{if(SLOTS.filter(s=>P[s.id]===true).length>=BAR_MAX){msg(`The bar holds ${BAR_MAX}. Take something off first.`,'sys');sfx('miss',{id:'refuse'});return;}P[id]=true;}
   G.bar=P;sfx('click');renderActions();saveGame();
 }
 function toggleTray(){if(MOBILE)return;if(TRAY){closeTray();return;}if(!document.querySelector('#hud-acts [data-more]')||overlayOpen()||DLG)return;TRAY='all';showTip(null);sfx('click');renderActions();}

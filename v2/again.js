@@ -79,7 +79,7 @@ function askOwed(){ // when the moment allows, offer what is due
 function riseAgain(e){ // the restless dead: once a fight
   if(!cursed('restless')||!FIGHT||FIGHT.risen||e.finalBoss||e.guardian||e.mini||e.decoy||e.fell||e.summoned)return false;
   FIGHT.risen=true;e.hp=Math.ceil(e.maxHp*.5);e.undead=true;e.fell=true;e.asleep=false;e.stunnedT=1;e.plan=null;e.boulder=false;
-  sfx('death');spawnParticle(e.x,e.y,'#8dffb8',22,1.8);spawnText(e.x,e.y-.7,'RISES','#8dffb8',20);msg(`The ${e.name} will not lie still.`,'warn');return true;
+  sfx('death',{id:'toll',at:e});say(e,'notice',{wait:.3});spawnParticle(e.x,e.y,'#8dffb8',22,1.8);spawnText(e.x,e.y-.7,'RISES','#8dffb8',20);msg(`The ${e.name} will not lie still.`,'warn');return true;
 }
 function jarStrength(){
   if(!cursed('fourth'))return;G.soulPower=(G.soulPower||0)+1;G.maxHp+=10;heal(G,Math.ceil(G.maxHp*.25));msg('Something of his strength runs into you.','loot');
@@ -106,11 +106,11 @@ function splitLich(e){
   if(at.length<3)return;
   spawnExplosion(e.x,e.y,3,'#a569bd');[e.x,e.y]=at[0];e.rx=e.x;e.ry=e.y;e.plan=null;
   for(const [x,y] of at.slice(1))ENEMIES.push({...e,x,y,rx:x,ry:y,finalBoss:false,decoy:true,xp:0,gold:[0,0],loot:null,sd:undefined,plan:null,marked:false,lit:0,venom:0});
-  shuffle(ENEMIES);sfx('bosshorn');shake=16;flashBanner('Which of him?','#b77bff');msg("Vol'tharix is suddenly three. Only one of them casts a shadow.",'warn');learn('split');
+  shuffle(ENEMIES);sfx('bosshorn',{id:'lich-notice'});shake=16;flashBanner('Which of him?','#b77bff');msg("Vol'tharix is suddenly three. Only one of them casts a shadow.",'warn');learn('split');
   ENEMIES.forEach(q=>{if(alert(q))planFor(q);});
 }
 function popCopy(e){ // struck a copy
-  e.dead=true;ENEMIES=ENEMIES.filter(q=>q!==e);spawnExplosion(e.x,e.y,2,'#b77bff');sfx('fire');shake=Math.max(shake,12);
+  e.dead=true;ENEMIES=ENEMIES.filter(q=>q!==e);spawnExplosion(e.x,e.y,2,'#b77bff');sfx('fire',{id:'glass',at:e});shake=Math.max(shake,12);
   const L=ENEMIES.find(q=>q.finalBoss&&!q.dead);if(L){const h=Math.ceil(L.maxHp*.06);L.hp=Math.min(L.maxHp,L.hp+h);spawnText(e.x,e.y-.7,'only a shape','#d8c8ea',18);msg('It bursts. Somewhere behind you, he laughs, and mends.','warn');}
   if(dist(e,G)<=2&&G.hp>0){LAST_HIT="one of Vol'tharix's shapes";damagePlayer(soften(ward(roll('5d8')+G.floor),e));}
 }

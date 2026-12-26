@@ -50,7 +50,7 @@ function shopSmith(){ // worn gear, honed up to +3
           G.weapon={name:next,dmg:w.dmg,abil:w.abil,bonus:w.bonus,ranged:w.ranged,range:w.range};
           G.weaponAtk=w.atk||0;G.equip.weapon=next;
         }else{applyGear(cur,-1);G.equip[slot]=next;applyGear(next,+1);}
-        sfx('buy');msg(`⚒ The blacksmith reforges your gear: ${next}!`,'loot');return `It is ${next} now.`;
+        sfx('buy',{id:'anvil'});msg(`⚒ The blacksmith reforges your gear: ${next}!`,'loot');return `It is ${next} now.`;
       }};
   });
 }
