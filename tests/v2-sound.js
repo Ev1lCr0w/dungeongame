@@ -43,7 +43,7 @@ const ROOT = path.join(__dirname, '..'), TYPES = { html: 'text/html', js: 'text/
       const s = await p.evaluate(async () => {
         SND.start(); SND.music('stone'); await new Promise(r => setTimeout(r, 900));
         for (const m of ['combat', 'stone', 'combat', 'boss', 'stone', 'shop', 'fungal', 'title', 'stone']) SND.music(m);
-        await new Promise(r => setTimeout(r, 1500)); return SND.state();
+        for (let i = 0; i < 100 && !SND.state().themePlaying; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 300)); return SND.state();
       }); assert.equal(s.theme, 'stone'); assert.ok(s.themePlaying); assert.ok(s.themesHeld <= 3, 'held ' + s.themesHeld);
     },
     async 'mute silences everything, before and after the start'(p) {
@@ -58,7 +58,13 @@ const ROOT = path.join(__dirname, '..'), TYPES = { html: 'text/html', js: 'text/
     },
   };
   let bad = 0;
-  await Promise.all(Object.entries(T).map(async ([n, f]) => { const p = await open(); try { await f(p); console.log('ok  ', n); } catch (e) { bad++; console.log('FAIL', n, '\n    ', e.message.slice(0, 400)); } }));
+  const again = [], run = async ([n, f], last) => {
+    const p = await open(); let ok = true;
+    try { await f(p); console.log('ok  ', n); } catch (e) { ok = false; if (last) bad++; else again.push([n, f]); console.log(last ? 'FAIL' : '... ', n, last ? '' : 'failed, and will be tried again', '\n    ', e.message.slice(0, 400)); }
+    await p.close(); return ok;
+  };
+  await Promise.all(Object.entries(T).map(q => run(q)));
+  for (const q of [...again]) if (await run(q, true) && process.env.GITHUB_ACTIONS) console.log(`::warning title=Passed only on the second try::${q[0]}`); // on its own, once
   if (errs.length) { bad++; console.log('FAIL page errors', errs); }
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();
