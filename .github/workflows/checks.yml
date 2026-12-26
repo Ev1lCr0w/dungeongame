@@ -1,0 +1,47 @@
+# Runs every browser check on each change. Four machines share the work.
+# A red mark here does not stop the site from publishing: look before you merge.
+name: Checks
+
+on:
+  push:
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # a newer push replaces an older run, except on main
+
+jobs:
+  game:
+    # a branch in this repository is already checked when it is pushed
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    name: game ${{ matrix.part }} of 4
+    env:
+      PLAYWRIGHT: '1.63.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Keep the browser between runs
+        id: browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ env.PLAYWRIGHT }}
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@$PLAYWRIGHT
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/v2-smoke.js --part=${{ matrix.part }}/4 --at-once=2
+      - if: matrix.part == 1 && !cancelled()
+        run: node tests/v2-sound.js

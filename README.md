@@ -190,7 +190,7 @@ Not affiliated with or endorsed by Wizards of the Coast. Rules are inspired by t
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. There's nothing to build: edit, reload, play. If you change v2, run `node tests/v2-smoke.js` first (needs Playwright). `Main.html` is a frozen classic; new work goes into v2.
+Bug reports, ideas and pull requests are welcome. There's nothing to build: edit, reload, play. If you change v2, run `node tests/v2-smoke.js` first (needs Playwright). GitHub runs the same checks on every push: look for the green tick before you merge. `Main.html` is a frozen classic; new work goes into v2.
 
 ## License
 

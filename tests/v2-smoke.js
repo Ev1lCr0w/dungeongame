@@ -1,4 +1,6 @@
 // Checks for v2. Run: node tests/v2-smoke.js   (needs Playwright with Chromium)
+//   node tests/v2-smoke.js offline       only the checks with that in their name
+//   --part=1/4   the first of four equal shares     --at-once=2   how many run together (4 if not given)
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const ROOT = path.join(__dirname, '..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
@@ -1058,16 +1060,23 @@ const checks = {
 if (require.main === module) (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
   const base = `http://localhost:${srv.address().port}/`, b = await chromium.launch(); let failed = 0;
-  const only = process.argv[2]; // e.g. node tests/v2-smoke.js offline
-  const queue = Object.entries(checks).filter(([n]) => !only || n.includes(only));
-  const run = async ([name, fn]) => {
+  const args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1], only = args.find(a => !a.startsWith('--'));
+  const [part, parts] = (opt('part') || '1/1').split('/').map(Number), atOnce = +opt('at-once') || 4; assert(part >= 1 && part <= parts, 'no such part: ' + opt('part'));
+  const queue = Object.entries(checks).filter(([n]) => !only || n.includes(only)).filter((_, i) => i % parts === part - 1); assert(queue.length, 'no check has that name');
+  const again = []; // a check that fails gets one more try at the end, with the machine to itself
+  const run = async ([name, fn], last) => {
     const errs = [], ctxs = [];
     const open = async (f, o = {}) => { const c = await b.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block', ...o }); ctxs.push(c); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.stack)); await p.goto(base + f, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400); return p; };
     try { const note = await Promise.race([fn({ open }), new Promise((_, no) => setTimeout(no, 100000, new Error('timed out')))]); assert.deepStrictEqual(errs, []); console.log('ok   ' + name + (note ? ' (' + note + ')' : '')); }
-    catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.message + '\n' + errs.join('\n')).slice(0, 900)); }
-    await Promise.all(ctxs.map(c => c.close()));
+    catch (e) {
+      const why = (e.message + '\n' + errs.join('\n')).slice(0, 900);
+      if (last) { failed++; console.log('FAIL ' + name + '\n     ' + why); } else { again.push([name, fn]); console.log('...  ' + name + ' failed, and will be tried again\n     ' + why); }
+      await Promise.all(ctxs.map(c => c.close())); return false;
+    }
+    await Promise.all(ctxs.map(c => c.close())); return true;
   };
   const timed = queue.findIndex(([n]) => n.includes('under a second')); if (timed >= 0) await run(queue.splice(timed, 1)[0]); // timing needs a quiet machine
-  await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) await run(queue.shift()); })); // four at a time
+  await Promise.all(Array.from({ length: atOnce }, async () => { while (queue.length) await run(queue.shift()); }));
+  for (const q of [...again]) if (await run(q, true) && process.env.GITHUB_ACTIONS) console.log(`::warning title=Passed only on the second try::${q[0]}`);
   await b.close(); srv.close(); process.exit(failed ? 1 : 0);
 })();
