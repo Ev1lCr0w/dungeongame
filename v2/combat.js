@@ -413,7 +413,7 @@ function readyStrike(e){
 }
 // stepping out of a foe's reach invites a blow. Runs `then` if you are still able to go.
 function provoke(nx,ny,then){
-  const L=G.disengaged||pw('Slippery')?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!gone(e)&&!winding(e)&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
+  const L=G.disengaged||pw('Slippery')?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!gone(e)&&!readied(e)&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
   if(!L.length){then();return;}
   did('leave');
   busy=true;
@@ -530,7 +530,7 @@ function moveIntent(t,I){
 }
 function pathWarnings(I){
   let x=G.x,y=G.y,n=0;const hit=new Set();
-  if(!G.disengaged&&!pw('Slippery'))for(const [a,b] of I.path){ENEMIES.forEach(e=>{if(alert(e)&&canAct(e)&&!e.prone&&!gone(e)&&!winding(e)&&!e.reacted&&dist(e,{x,y})<=1&&dist(e,{x:a,y:b})>1&&!hit.has(e)){hit.add(e);n++;}});x=a;y=b;}
+  if(!G.disengaged&&!pw('Slippery'))for(const [a,b] of I.path){ENEMIES.forEach(e=>{if(alert(e)&&canAct(e)&&!e.prone&&!gone(e)&&!readied(e)&&!e.reacted&&dist(e,{x,y})<=1&&dist(e,{x:a,y:b})>1&&!hit.has(e)){hit.add(e);n++;}});x=a;y=b;}
   if(n)I.warn=`${n===1?'A foe gets':n+' foes get'} a free hit as you leave.`;
   if(I.path.some(([a,b])=>surfAt(a,b)==='fire'))I.warn='Your path runs through fire.';
   const end=I.path.length?K(...I.path[I.path.length-1]):K(G.x,G.y);

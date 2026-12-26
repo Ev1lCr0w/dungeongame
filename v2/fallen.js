@@ -31,13 +31,13 @@ function rememberFallen(){ // as the hero dies. Null if nothing could be kept
 const lookOfFallen=f=>f?{race:f.race,cls:f.cls,sex:f.sex,...f.look}:{race:'human',cls:'fighter',sex:'m',weapon:'Longsword'};
 
 // ── THE RISEN ── one waits on its floor, kneeling, until you come close
-const RISEN_HP=[22,34,48,66,88,115,150,180,215]; // floors 1 to 9. Its strength is this run's, never the old hero's
+const RISEN_HP=[25,43,116,172,218,258,218,264,238]; // floors 1 to 9. Its strength is this run's, never the old hero's
 MONSTERS.risen={name:'Risen Hero',glyph:'🧟',col:'#8dffb8',hp:'1d1',ac:12,atk:4,dmg:'1d6',xp:90,gold:[10,20],save:{dex:2,con:2},undead:true,boss:true,tier:9};
 BEAST.risen='zombie';
 function spawnRisen(f,x,y){
   for(const n in f.items)if(!ITEMS[n])ITEMS[n]=f.items[n]; // so that a save carries them
   spawnMonster('risen',x,y);const e=ENEMIES[ENEMIES.length-1],n=G.floor,hp=Math.floor(RISEN_HP[n-1]*(G.diff==='hard'?1.2:1)*(1+.45*(G.ng||0)));
-  return Object.assign(e,{risen:f,name:'Risen '+plain(f.name),hp,maxHp:hp,ac:12+Math.floor(n/2),atk:3+n+(G.ng||0),dmg:n<4?'1d6':n<7?'1d10':'2d8',xp:90*n,gold:[10*n,20*n],loot:null,kneel:true,asleep:true,sleepTurns:1e9,screamedAt:true});
+  return Object.assign(e,{risen:f,name:'Risen '+plain(f.name),hp,maxHp:hp,ac:12+Math.floor(n/2),atk:6+n+(G.ng||0),dmg:n<4?'1d6':n<7?'1d10':'2d8',xp:90*n,gold:[10*n,20*n],loot:null,kneel:true,asleep:true,sleepTurns:1e9,screamedAt:true});
 }
 function layFallen(floor){ // nobody can be missed: a room of their own, or a quiet corner
   const f=!G.daily&&fallenOn(floor);if(!f)return;
@@ -68,9 +68,10 @@ function wakeRisen(e){
 function risenNotice(){const e=ENEMIES.find(q=>q.kneel&&!q.dead&&dist(q,G)<=2&&sees(q));if(e)wakeRisen(e);}
 
 // ── SEVEN TRICKS ── one for each class, shown a turn ahead, and each with an answer
-const TRICK_DMG=['2d6','2d10','4d8'];
-const trickDmg=()=>TRICK_DMG[G.floor<4?0:G.floor<7?1:2];
-const winding=e=>!!(e.risen&&e.plan&&/^(twice|sweep|smite)$/.test(e.plan.k)); // too busy to punish you for stepping away
+const TRICK_DMG={barbarian:['3d6','3d10','5d8'],rogue:['2d6','2d10','4d8'],ranger:['2d6','2d10','4d8'],wizard:['1d8','2d8','3d8']}; // on floors 1, 4 and 7
+const trick=(e,k,tiles,o)=>({k,tiles,dmg:TRICK_DMG[e.risen.cls][G.floor<4?0:G.floor<7?1:2],...o});
+const winding=e=>!!(e.risen&&e.plan&&/^(twice|sweep|smite)$/.test(e.plan.k));
+const readied=e=>!!(e.risen&&e.plan&&(e.plan.tiles||winding(e))); // too busy to punish you for stepping away
 const block=t=>{const o=[];for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if(floorTile(t.x+i,t.y+j))o.push(K(t.x+i,t.y+j));return o;}; // corners too: a blade reaches them
 const besideOf=e=>block(e).filter(k=>k!==K(e.x,e.y));
 function volleyLine(e){
@@ -78,16 +79,17 @@ function volleyLine(e){
   for(let i=1;i<=8;i++){const x=Math.round(e.x+(G.x-e.x)*i/n),y=Math.round(e.y+(G.y-e.y)*i/n);if(!floorTile(x,y))break;out.push(K(x,y));}
   return out.includes(K(G.x,G.y))?out:null;
 }
-function risenPlan(e){ // every second turn, if it can; otherwise a plain blow
-  if(e.veiled)return{k:'ambush',dmg:trickDmg(),tiles:block(G)};
+const EVERY={fighter:3,barbarian:4,paladin:3,rogue:4,ranger:2,wizard:3}; // a wind-up you step away from costs them the turn. The first comes on their second turn
+function risenPlan(e){ // its trick, when one is due; otherwise a plain blow
+  if(e.veiled)return trick(e,'ambush',block(G));
   const c=e.risen.cls,d=dist(e,G),see=los(e.x,e.y,G.x,G.y);
-  e.planned=(e.planned||0)+1;if(e.prayWait>0)e.prayWait--;
+  e.planned=(e.planned??(EVERY[c]||2)-2)+1;if(e.prayWait>0)e.prayWait--;
   if(c==='cleric'){if(e.hp<e.maxHp*.6&&!(e.prayWait>0)){e.prayWait=3;return{k:'pray'};}return null;}
-  if(e.planned%2===0){
-    if(d<=1){if(c==='fighter')return{k:'twice'};if(c==='paladin')return{k:'smite'};if(c==='barbarian')return{k:'sweep',dmg:trickDmg(),tiles:besideOf(e)};}
+  if(e.planned%EVERY[c]===0){
+    if(d<=1){if(c==='fighter')return {k:'twice'};if(c==='paladin')return{k:'smite'};if(c==='barbarian')return trick(e,'sweep',besideOf(e));}
     if(see&&d<=8){
-      if(c==='rogue')return{k:'vanish'};if(c==='wizard')return{k:'blaze',el:'fire',dmg:trickDmg(),tiles:block(G)};
-      if(c==='ranger'&&d>1){const tiles=volleyLine(e);if(tiles)return{k:'volley',dmg:trickDmg(),tiles};}
+      if(c==='rogue')return{k:'vanish'};if(c==='wizard')return trick(e,'blaze',block(G),{el:'fire'});
+      if(c==='ranger'&&d>1){const tiles=volleyLine(e);if(tiles)return trick(e,'volley',tiles);}
     }
   }
   return (c==='ranger'||c==='wizard')&&see&&d>1&&d<=7?{k:'shoot'}:null;
@@ -109,7 +111,7 @@ function risenAct(e,p,cb){ // true if this was its own
     else{e.smiting=true;spawnParticle(G.x,G.y,'#ffe08a',18,1.8);enemyAttack(e,()=>{e.smiting=false;cb();});}
     return true;
   }
-  if(p.k==='blaze'){areaAttack(e,p,()=>{p.tiles.map(XY).forEach(([x,y])=>pour(x,y,'fire'));cb();});return true;}
+  if(p.k==='blaze'){areaAttack(e,p,()=>{p.tiles.map(XY).forEach(([x,y])=>pour(x,y,'fire',2));cb();});return true;}
   if(p.k==='vanish'){
     e.from=[e.x,e.y];spawnParticle(e.x,e.y,'#8a7d9a',30,2);sfx('spell',{id:'teleport',at:e});if(inView(e))msg(`The ${e.name} is gone. Leave the marked tiles!`,'warn');
     e.x=e.y=e.rx=e.ry=-9;e.trail=null;e.trailEnd=0;e.pinned=0;e.veiled=true;setTimeout(cb,220*RUSH);return true; // off the map: nothing can see, reach or hit it

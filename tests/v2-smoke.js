@@ -66,7 +66,7 @@ async function arena(open, cls, opt) {
 // an arena where a risen hero stands d tiles off, its trick planned and its aim true
 async function tricks(open) {
   const p = await arena(open, 0); await p.evaluate(FELL, 1); await p.evaluate(() => {
-    window.ready = (cls, d) => { ENEMIES = []; FIGHT = null; SURF = {}; busy = TURN_PENDING = false; G.x = G.rx = 20; G.y = G.ry = 16; G.hp = G.maxHp = 900; G.conds = []; VIS = computeFOV(20, 16); const e = spawnRisen({ ...fallenOn(1), cls }, 20 + d, 16); e.hp = e.maxHp = 400; wakeRisen(e); e.atk = 99; if (cls === 'cleric') e.hp = 100; e.planned = 1; e.prayWait = 0; planFor(e); refreshView(); return e; };
+    window.ready = (cls, d) => { ENEMIES = []; FIGHT = null; SURF = {}; busy = TURN_PENDING = false; G.x = G.rx = 20; G.y = G.ry = 16; G.hp = G.maxHp = 900; G.conds = []; VIS = computeFOV(20, 16); const e = spawnRisen({ ...fallenOn(1), cls }, 20 + d, 16); e.hp = e.maxHp = 400; wakeRisen(e); e.atk = 99; if (cls === 'cleric') e.hp = 100; e.planned = (EVERY[cls] || 1) - 1; e.prayWait = 0; planFor(e); refreshView(); return e; };
   }); return p;
 }
 // a level 1 hero in the arena with a risen hero awake beside them
@@ -1048,8 +1048,8 @@ const checks = {
   },
   async 'fallen: stepping away from a wind-up is free'({ open }) {
     const p = await tricks(open); await p.evaluate(async () => {
-      const { ok, done } = kit(); const leave = async k => { const e = ready('fighter', 1); e.plan = { k, ...(k === 'sweep' ? { dmg: '1d6', tiles: around(e, 1) } : {}) }; refreshView(); let n = 0; const ea = enemyAttack; enemyAttack = (q, cb) => { n++; cb(); }; const I = findIntent(18, 16, null); const w = !!(I.warn && /free hit/.test(I.warn)); tryMove(-1, 0); await new Promise(r => setTimeout(r, 200)); enemyAttack = ea; return [n, w]; };
-      for (const k of ['twice', 'sweep', 'smite']) { const [n, w] = await leave(k); ok(k + ': ' + n + w, n === 0 && !w); } const [n, w] = await leave('melee'); ok('melee: ' + n + w, n === 1 && w); done();
+      const { ok, done } = kit(); const leave = async k => { const e = ready('fighter', 1); e.plan = { k, ...(/twice|smite|melee/.test(k) ? {} : { dmg: '1d6', tiles: around(e, 1) }) }; refreshView(); let n = 0; const ea = enemyAttack; enemyAttack = (q, cb) => { n++; cb(); }; const I = findIntent(18, 16, null); const w = !!(I.warn && /free hit/.test(I.warn)); tryMove(-1, 0); await new Promise(r => setTimeout(r, 200)); enemyAttack = ea; return [n, w]; };
+      for (const k of ['twice', 'sweep', 'smite', 'blaze', 'volley']) { const [n, w] = await leave(k); ok(k + ': ' + n + w, n === 0 && !w); } const [n, w] = await leave('melee'); ok('melee: ' + n + w, n === 1 && w); done();
     });
   },
   async 'fallen: the rogue comes back'({ open }) {
