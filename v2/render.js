@@ -94,7 +94,7 @@ function monArt(e){ // → [id, options, scale]
 const figureOf=e=>{const [id,opt]=monArt(e);return creatureFigure(id,opt);};
 const inks=(D,sc)=>ART_SCALE*Math.max(1,sc||1);
 function castList(){ // get everyone on this floor painted before they are met, nearest first
-  WARM=[];warm(heroFigure(heroNow()));const d=e=>Math.abs(e.x-G.x)+Math.abs(e.y-G.y);
+  WARM=[];JOBS.clear();warm(heroFigure(heroNow()));const d=e=>Math.abs(e.x-G.x)+Math.abs(e.y-G.y);
   [...ENEMIES].sort((a,b)=>d(a)-d(b)).forEach(e=>{const sc=monArt(e)[2];warm(figureOf(e),inks(0,sc));if(e.finalBoss)for(const phase of[2,3])warm(creatureFigure('lich',{phase}),inks(0,sc));});if(PET)warm(creatureFigure('wolf'));if(DECOR.some(d=>d.type==='merchant'))warm(creatureFigure('merchant'),ART_SCALE,1);
 }
 const ease=(k,dt)=>1-Math.pow(1-k,dt/16.7);

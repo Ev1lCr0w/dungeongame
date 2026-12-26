@@ -438,7 +438,7 @@ const checks = {
         for (const s of Object.keys(G.equip)) if (s !== 'weapon' && G.equip[s]) unequipSlot(s); closeGeneric(); G.inv = { 'Health Potion': 1 }; updateSidebar(); ok('lit for nothing', !lit());
         dropItem(G.x + 1, G.y, 'Iron Helm'); tryMove(1, 0); await settled(); ok('picked up, not lit', G.inv['Iron Helm'] === 1 && lit());
         if (MOBILE) { pressGroup('Items'); const t = [...document.querySelectorAll('#hud-tray .tr')].filter(e => e.querySelector('.bag-up')); ok('the tray points at the pack', t.length === 1 && /Pack/.test(t[0].textContent)); closeTray(); }
-        else { const n = SLOTS.findIndex(s => s.id === 'pack'), many = Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)); many.forEach(k => G.inv[k] = 1); G.bar = { pack: false }; updateSidebar(); ok('off the bar, More is lit', !bag() && document.querySelector('#hud-acts .more .bag-up')); many.forEach(k => delete G.inv[k]); G.bar = {}; updateSidebar(); }
+        else { const many = Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)); many.forEach(k => G.inv[k] = 1); G.bar = { pack: false }; updateSidebar(); ok('still on a full bar, and lit', document.querySelector('#hud-acts .more') && lit()); many.forEach(k => delete G.inv[k]); G.bar = {}; updateSidebar(); }
         openInventory(); P.querySelector('[data-item="Iron Helm"]').click(); ok('compared with nothing', !P.querySelector('.pk-vs')); P.querySelector('#pk-do').click(); P.querySelector('[data-slot="helm"]').click(); ok('worn gear beside itself', !P.querySelector('.pk-vs') && /take it off/.test(P.textContent)); closeGeneric(); ok('worn, still lit', !lit());
         const better = makeVariant('Iron Helm', 'legendary'); G.inv[better] = 1; updateSidebar(); ok('better helm', lit()); openInventory();
         [...P.querySelectorAll('.pk-item')].find(e => e.dataset.item === better).click(); const side = [...P.querySelectorAll('.pk-vs .pk-side')].map(e => e.textContent);
@@ -753,12 +753,26 @@ const checks = {
     await p.evaluate(() => { const { foe } = kit(); OPTS.tips = false; G.level = 17; G.classLevels = { cleric: 17 }; G.path = { cleric: 'war' }; G.powers = ['Flame Strike', 'Spirit Guardians', 'Life Ward']; recalcFeats(); G.slots = G.maxSlots = 13; G.tools = { lantern: true, bombs: true, hook: true }; Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)).slice(0, 5).forEach(k => G.inv[k] = 1); beginFight(false, foe('ogre', 4, 0)); updateSidebar(); });
     const first = await bar(), all = await p.evaluate(() => SLOTS.map(s => s.name)); assert.strictEqual(first.length, 10); assert(all.length > 20); for (const n of ['Sacred Flame', 'Health Potion', 'Guiding Bolt', 'Healing Word', 'Flame Strike', 'Spirit Guardians', 'Life Ward']) assert(first.includes(n), n + ' belongs on the bar');
     const rows = await p.evaluate(() => new Set([...document.querySelectorAll('#hud-acts .slot2')].map(b => b.offsetTop)).size); assert.strictEqual(rows, 1, 'one row');
-    await key('v'); assert.deepStrictEqual((await p.locator('#hud-tray .tn').allTextContents()).sort(), [...all].sort(), 'the tray has everything'); assert(await p.evaluate(() => { const r = document.getElementById('hud-tray').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0; }));
+    await key('v'); assert.deepStrictEqual((await p.locator('#hud-tray .tn').allTextContents()).sort(), all.filter(n => n !== 'Pack').sort(), 'the tray has everything but the pack, which is always on the bar'); assert(await p.evaluate(() => { const r = document.getElementById('hud-tray').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0; }));
     await p.locator('.trw', { hasText: 'Hookshot' }).locator('.pin').click(); let now = await bar(); assert(now.includes('Hookshot') && now.length === 10, 'pinned'); await p.locator('.trw', { hasText: 'Flame Strike' }).locator('.pin').click(); assert(!(await bar()).includes('Flame Strike'), 'sent away'); assert.strictEqual(await p.evaluate(() => TRAY), 'all', 'and it stays open');
     now = await bar(); await key('Escape'); assert.strictEqual(await p.evaluate(() => TRAY), null); await key(String((now.indexOf('Hookshot') + 1) % 10)); assert.strictEqual(await p.evaluate(() => AIM && AIM.name), 'hook', 'number keys follow the bar'); await key('Escape');
     await key('v'); await p.locator('.tr', { hasText: 'Flame Strike' }).click(); assert.deepStrictEqual(await p.evaluate(() => [AIM.name, TRAY, document.querySelector('[data-more]').classList.contains('on')]), ['Flame Strike', null, true]); await key('Escape');
     await p.evaluate(() => saveGame()); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => { loadGame(); }); assert.deepStrictEqual(await bar(), now, 'remembered'); await p.evaluate(() => { while (DLG) endDialogue(); busy = false; }); await key('v'); await p.click('[data-unpin]'); assert.deepStrictEqual(await bar(), first, 'back to the usual');
     await key('Escape'); await p.evaluate(() => { OPTS.tips = false; ENEMIES = []; endFight(); }); assert.strictEqual(await p.locator('#hud-acts .slot2', { has: p.locator('.sn2') }).count() > 0, true); assert.strictEqual(await p.evaluate(() => document.querySelector(`[data-i="${SLOTS.findIndex(s => s.id === 'rest')}"]`) !== null), true, 'rest has its own place'); return `${all.length} things, 10 on the bar`;
+  },
+  async 'the More tray never sticks, and the pack stays on the bar'({ open }) {
+    const p = await arena(open, 5, { viewport: { width: 1366, height: 768 } }), key = async k => { await p.keyboard.press(k); await p.waitForTimeout(60); }, bad = [], ok = (n, v) => { if (!v) bad.push(n); };
+    const shown = () => p.evaluate(() => getComputedStyle(document.getElementById('hud-tray')).display !== 'none'), pack = () => p.locator('#hud-acts [aria-label^="Pack"]').count(), resize = async (width, height) => { await p.setViewportSize({ width, height }); await p.waitForTimeout(150); };
+    await p.evaluate(() => { OPTS.tips = false; G.level = 17; G.classLevels = { cleric: 17 }; G.path = { cleric: 'war' }; G.powers = ['Flame Strike', 'Spirit Guardians', 'Life Ward']; recalcFeats(); G.slots = G.maxSlots = 13; G.tools = { lantern: true, bombs: true, hook: true }; Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)).slice(0, 5).forEach(k => G.inv[k] = 1); G.bar = { pack: false }; updateSidebar(); });
+    ok('the pack is on the bar, even if once sent away', await pack() === 1); ok('beside ten others', await p.evaluate(() => BAR.length === 10 && !BAR.some(i => SLOTS[i].id === 'pack')));
+    ok('one row', await p.evaluate(() => new Set([...document.querySelectorAll('#hud-acts .slot2')].map(b => b.offsetTop)).size) === 1);
+    await p.click('[data-more]'); ok('opens', await shown()); await p.locator('.tr', { hasText: 'Flame Strike' }).click(); ok('picking puts it away', !await shown()); await key('Escape');
+    await p.click('[data-more]'); ok('opens again', await shown()); await p.click('[data-more]'); ok('More shuts it', !await shown());
+    await key('v'); await p.mouse.click(300, 300); ok('a click outside shuts it', !await shown());
+    await key('v'); await resize(700, 800); ok('shut on a small window', !await shown()); await p.click('[data-g="Items"]'); ok('a group opens', await shown()); ok('as a group, not as More', await p.evaluate(() => !document.getElementById('hud-tray').classList.contains('all'))); await resize(1366, 768); ok('shut on a large window', !await shown());
+    await key('v'); await p.evaluate(() => { G.inv = {}; G.tools = {}; G.powers = []; G.spells = []; G.bar = null; updateSidebar(); }); ok('nothing left for More', await p.locator('[data-more]').count() === 0); ok('so its tray goes too', !await shown());
+    ok('the pack is still there', await pack() === 1); await p.click('#hud-acts [aria-label^="Pack"]'); ok('and opens', await p.evaluate(() => overlayOpen()));
+    assert.deepStrictEqual(bad, []);
   },
   async 'the daily is one dungeon, however you play it'({ open }) {
     const play = async (o = {}) => {
@@ -817,7 +831,7 @@ const checks = {
     const p = await open('v2.html'); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); G.name = 'Mira'; G.level = 9; ENEMIES = []; saveGame(); }); const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForTimeout(400); const note = t => t.evaluate(() => getComputedStyle(document.getElementById('tab-note')).display !== 'none'), kept = () => p.evaluate(() => runIn(SAVE_KEY));
     await q.click('#btn-continue'); await q.waitForTimeout(300); await q.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; G.gold = 555; saveGame(); }); await p.waitForTimeout(200); assert.deepStrictEqual([await note(p), await note(q)], [true, false], 'the older tab is told');
     await p.evaluate(() => { G.gold = 1; saveGame(); clearSave(); }); assert.strictEqual((await kept()).gold, 555, 'and saves nothing'); const at = await p.evaluate(() => [G.x, G.y]); for (const k of 'wasd') await p.keyboard.press(k); await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => [G.x, G.y]), at, 'nor plays on');
-    await p.click('#tab-here'); await p.waitForTimeout(250); assert.deepStrictEqual([await note(p), await note(q), (await kept()).gold], [false, true, 1], 'unless you take it back');
+    await p.click('#tab-here'); for (let i = 0; i < 40 && !(await note(q)); i++) await q.waitForTimeout(100); assert.deepStrictEqual([await note(p), await note(q), (await kept()).gold], [false, true, 1], 'unless you take it back');
     await p.evaluate(() => { doom(); }); await q.waitForTimeout(150); await q.click('#tab-here'); await q.waitForTimeout(200); await q.evaluate(() => { gameOver = false; }); assert.strictEqual((await kept()).name, 'Mira');
   },
   async 'a phone on its side keeps its view'({ open }) {
@@ -913,6 +927,24 @@ const checks = {
     const s = await p.evaluate(() => SND.state()); assert(s.muted); assert.deepStrictEqual(Object.values(s.level).map(v => +v.toFixed(2)), [.8, .5, .2]);
     await p.reload(); await p.waitForTimeout(300); await p.mouse.click(5, 5); const t = await p.evaluate(() => [soundOn, SND.state().muted, OPTS.bed, Math.round(OPTS.music * 100)]); assert.deepStrictEqual(t, [false, true, .2, 32]);
     await p.evaluate(() => setSound(true)); assert.strictEqual(await p.evaluate(() => SND.state().muted), false);
+  },
+  async 'music that has stopped is let go, and the way back is kept'({ open }) {
+    const p = await open('v2.html'); await p.mouse.click(5, 5); await p.waitForFunction(() => SND.on);
+    const r = await p.evaluate(async () => {
+      const out = []; for (const [m, b] of [['title', null], ['stone', 'stone'], ['combat', 'stone'], ['stone', 'stone'], ['shop', 'stone'], ['fungal', 'fungal'], ['boss', 'fungal'], ['ember', 'ember'], ['lich', 'sanctum']]) {
+        SND.music(m); SND.bed(b); for (let i = 0; i < 100 && !SND.state().themePlaying; i++) await new Promise(r => setTimeout(r, 50)); const s = SND.state(); out.push([m, s.themePlaying, s.themesHeld <= 2, s.bedsHeld <= 1]); } return out; });
+    assert.deepStrictEqual(r.filter(q => !(q[1] && q[2] && q[3])), []);
+  },
+  async 'the makers of the sounds are credited in the game'({ open }) {
+    const p = await open('v2.html', { ...devices['iPhone SE'], defaultBrowserType: undefined }); await p.evaluate(() => openSettings()); await p.tap('#opt-credits');
+    const t = await p.evaluate(() => { const q = document.getElementById('generic-panel'); return [q.innerText, [...q.querySelectorAll('a')].map(a => a.href), q.scrollWidth <= q.clientWidth]; });
+    for (const w of ['Brandon Morris', 'Justin Jacobs', 'rubberduck', 'Holly Daniel', 'remaxim', 'Clint Bellanger', 'cynicmusic', 'Kenney', 'Freedoom']) assert(t[0].includes(w), w + ' is not credited');
+    assert(t[1].includes('https://creativecommons.org/licenses/by-sa/3.0/')); assert(t[2], 'too wide'); await p.tap('#cr-back'); assert(await p.isVisible('#opt-close'));
+  },
+  async 'portraits stop being painted once their screen is left'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; WARM = []; });
+    await p.waitForFunction(() => !SITTERS.some(sitting)); const n = await p.evaluate(() => SITTERS.length); await p.waitForTimeout(1200);
+    assert.strictEqual(await p.evaluate(() => SITTERS.length), n); assert.deepStrictEqual(await p.evaluate(() => [...JOBS.values()].filter(j => j.q && /^hero/.test(j.k)).map(j => j.k)), [], 'a half-painted portrait is still held');
   },
   async 'without the recordings, the old sounds still play'({ open }) {
     const p = await open('v2.html'); await p.route('**/v2/audio/**', r => r.abort()); await p.mouse.click(5, 5); await p.waitForTimeout(600);

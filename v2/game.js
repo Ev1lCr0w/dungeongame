@@ -2588,7 +2588,7 @@ function openSettings(){
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-tips" type="checkbox" ${tipsOn()?'checked':''}> <span><b>Tips</b><br>Short notes the first time something useful comes up. <button class="btn-link" id="opt-tips-again" type="button">Show tips again</button></span></label>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-shake" type="checkbox" ${calm()?'':'checked'}> <span><b>Screen shake and flashes</b><br>Turn off if they bother you.</span></label>
     <label class="opt-low"><input id="opt-low" type="checkbox" ${OPTS.low?'checked':''}> <span><b>Low effects</b><br>Simpler light and fewer particles, for older phones.</span></label>
-    <div class="panel-actions"><button class="btn btn-sm" id="opt-close">Done</button></div>`;
+    <div class="panel-actions"><button class="btn btn-sm" id="opt-credits">Credits</button><button class="btn btn-sm" id="opt-close">Done</button></div>`;
   ov.classList.add('open');
   const mu=document.getElementById('opt-music'),sf=document.getElementById('opt-sfx');
   mu.oninput=()=>{OPTS.music=mu.value/100*0.4;document.getElementById('opt-music-v').textContent=mu.value+'%';optsSave();applyVolumes();};
@@ -2601,6 +2601,21 @@ function openSettings(){
   document.getElementById('opt-shake').onchange=e=>{OPTS.shake=e.target.checked;optsSave();};
   document.getElementById('opt-low').onchange=e=>{OPTS.low=e.target.checked;optsSave();if(canvas)resizeCanvas();};
   document.getElementById('opt-close').onclick=closeGeneric;
+  document.getElementById('opt-credits').onclick=openCredits;
+}
+// who made what; the full terms are in THIRD-PARTY.md
+function openCredits(){
+  const p=document.getElementById('generic-panel'),to=(url,name)=>`<a href="${url}" target="_blank" rel="noopener">${name}</a>`,repo='https://github.com/Ev1lCr0w/dungeongame';
+  p.innerHTML=`<h2>Credits</h2><div class="credits">
+    <p><b>Game, code and painted art</b><br>${to(repo,'Ev1lCr0w')}, MIT license</p>
+    <p><b>Sounds, voices and music from ${to('https://flarerpg.org','Flare')}</b><br>Sounds by Brandon Morris, Justin Jacobs and rubberduck. Voices by Brandon Morris and Holly Daniel. Music by Brandon Morris and remaxim. © Clint Bellanger and others. Trimmed, layered and re-levelled for this game, and shared under ${to('https://creativecommons.org/licenses/by-sa/3.0/','CC BY-SA 3.0')}.</p>
+    <p><b>Lich's theme</b><br>“Battle Theme A” by cynicmusic, slowed down. CC0.</p>
+    <p><b>More sounds</b><br>${to('https://kenney.nl','Kenney')}, and authors on ${to('https://opengameart.org','OpenGameArt')} and ${to('https://freesound.org','Freesound')}. ${to('https://sonic-pi.net','Sonic Pi')} samples by Exsomniel, EcoDTR, kaligari and AlaskaRobotics. CC0.</p>
+    <p><b>${to('https://freedoom.github.io','Freedoom')}</b><br>© 2001-2024 Contributors to the Freedoom project. BSD 3-Clause license.</p>
+    <p><b>Lettering</b><br>Alegreya, Alegreya SC and Grenze Gotisch. SIL Open Font License 1.1.</p>
+    <p>${to(repo+'/blob/main/THIRD-PARTY.md','Read every license in full')}</p>
+  </div><div class="panel-actions"><button class="btn btn-sm" id="cr-back">Back to options</button></div>`;
+  p.scrollTop=0;document.getElementById('cr-back').onclick=openSettings;
 }
 
 // ── ACHIEVEMENTS (localStorage, lifetime) ──
