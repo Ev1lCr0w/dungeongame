@@ -21,7 +21,7 @@ function shopWares(stock){
     }});}
   stock.forEach((s,i)=>{const it=ITEMS[s.name],full=!canCarry(s.name),can=canPay(s.price)&&!full,tag=priceTag(s.price);
     L.push({key:'buy'+i,attr:`data-buy="${i}"`,sym:it.sym,name:s.name,col:it.rarity&&it.col,cost:tag,can,up:isUpgrade(s.name),verb:`Buy ${tag.replace(/<[^>]*>/g,'')}`,
-      about:()=>thingWords(s.name,G.inv[s.name]?`you have ${G.inv[s.name]}`:isUpgrade(s.name)?'an upgrade':'',can?'':`<b class="down">${full?`You already carry ${maxPotions()} healing potions, the most you can.`:shortBy(s.price)}</b>`,wearWords(s.name)),
+      about:()=>thingWords(s.name,G.inv[s.name]?`you have ${G.inv[s.name]}`:isUpgrade(s.name)?'an upgrade':'',can?'':`<b class="down">${full?`You already carry ${maxPotions()} healing potions, the most you can.`:shortBy(s.price)}</b>`,wearWords(s.name),true),
       run(){
         const was=tag.replace(/<[^>]*>/g,'');pay(s.price);G.inv[s.name]=(G.inv[s.name]||0)+1;sfx('buy');
         msg(`Bought ${s.name} for ${was}. (Equip gear from your Pack.)`,'loot');notifyIfUpgrade(s.name);return `Bought for ${was}.${it.slot?' Put it on from your pack.':''}`;
@@ -57,7 +57,7 @@ function shopSmith(){ // worn gear, honed up to +3
 const shortBy2=price=>`You need ${price-G.gold} more gold.`; // the smith takes gold, whatever the merchant takes
 const shopSell=()=>[...packItems('gear'),...packItems('supplies')].map(n=>{const it=ITEMS[n],p=sellPrice(n);
   return {key:'sell'+n,attr:`data-sell="${attr(n)}"`,sym:it.sym,name:n,col:it.rarity&&it.col,cost:'+'+goldTag(p),can:true,up:isUpgrade(n),badge:G.inv[n]>1?`×${G.inv[n]}`:'',verb:`Sell ${goldTag(p)}`,
-    about:()=>thingWords(n,G.inv[n]>1?`you have ${G.inv[n]}`:isUpgrade(n)?'better than what you wear':'','',wearWords(n)),
+    about:()=>thingWords(n,G.inv[n]>1?`you have ${G.inv[n]}`:isUpgrade(n)?'better than what you wear':'','',wearWords(n),true),
     run(){G.inv[n]--;G.gold+=p;sfx('gold');msg(`Sold ${n} for ${p}g.`,'loot');if(!G.inv[n]){SHOP.pick=null;return `You sold ${n} for ${p}g.`;}return `Sold one for ${p}g.`;}};});
 
 // ── DRAWING IT ──

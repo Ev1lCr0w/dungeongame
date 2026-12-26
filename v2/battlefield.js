@@ -170,7 +170,7 @@ function slots(){
   Object.keys(G.inv).filter(n=>G.inv[n]>0&&ITEMS[n]&&(ITEMS[n].use==='throw'||ITEMS[n].use==='scroll')).forEach(n=>add('it-'+n,`⟦${n}⟧`,n,ITEMS[n].use==='throw'?flaskCost():'action',!!AIM&&AIM.name===n,()=>useItem(n),ITEMS[n].desc,false,G.inv[n]));
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
   for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,t==='bombs'?flaskCost():Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
-  add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)');
+  add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)'+(packUpgrade()?'. Something in it beats what you wear.':''));L.at(-1).up=packUpgrade();
   if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. '+(restsPerFloor()>1?'Two':'One')+' per floor.',(G.rests??2)<=0,G.rests??2);
   return L;
 }
@@ -179,7 +179,7 @@ function renderActions(){
   SLOTS=slots();const bar=document.getElementById('hud-acts');
   if(MOBILE){renderGroups(bar);return;}
   BAR=barSlots();const rest=SLOTS.findIndex(s=>s.id==='rest'),more=BAR.length<SLOTS.length-(rest>=0?1:0),lost=more&&SLOTS.find((s,i)=>s.on&&!BAR.includes(i));
-  bar.innerHTML=[...BAR,...(rest>=0?[rest]:[])].map((i,n)=>{const s=SLOTS[i];return `<button class="slot2${s.on?' on':''}${s.off?' off':''}" data-i="${i}" aria-label="${s.name.replace(/"/g,'&quot;')}"><span class="si">${s.icon}</span>${s.n!==undefined&&s.n!==''?`<span class="sn2">${s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}${n<10&&s.id!=='rest'?`<span class="sk">${(n+1)%10}</span>`:''}</button>`;}).join('')+(more?`<button class="slot2 more${lost?' on':''}${TRAY==='all'?' open':''}" data-more="1" aria-expanded="${TRAY==='all'}" title="Everything you can do (V)">${lost?`<span class="si">${lost.icon}</span>`:''}<span class="ml">More</span></button>`:'');
+  bar.innerHTML=[...BAR,...(rest>=0?[rest]:[])].map((i,n)=>{const s=SLOTS[i];return `<button class="slot2${s.on?' on':''}${s.off?' off':''}" data-i="${i}" aria-label="${s.name.replace(/"/g,'&quot;')}${s.up?', upgrade inside':''}"><span class="si">${s.icon}</span>${s.up?BAG_UP:''}${s.n!==undefined&&s.n!==''?`<span class="sn2">${s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}${n<10&&s.id!=='rest'?`<span class="sk">${(n+1)%10}</span>`:''}</button>`;}).join('')+(more?`<button class="slot2 more${lost?' on':''}${TRAY==='all'?' open':''}" data-more="1" aria-expanded="${TRAY==='all'}" title="Everything you can do (V)">${lost?`<span class="si">${lost.icon}</span>`:''}<span class="ml">More</span>${SLOTS.some((s,i)=>s.up&&!BAR.includes(i))?BAG_UP:''}</button>`:'');
   if(TRAY!=='all')return;
   const t=document.getElementById('hud-tray'),at=t.scrollTop;t.style.display='grid';t.classList.add('all');
   t.innerHTML=`<div class="trh">Pin what you want on the bar. It holds ${BAR_MAX}.${G.bar&&Object.keys(G.bar).length?' <button class="btn-link" data-unpin="1">Back to the usual</button>':''}</div>`+SLOTS.map((s,i)=>s.id==='rest'?'':`<div class="trw">${trayButton(s,i)}<button class="pin${BAR.includes(i)?' in':''}" data-pin="${s.id.replace(/"/g,'&quot;')}" aria-pressed="${BAR.includes(i)}" aria-label="${BAR.includes(i)?'Take off the bar':'Put on the bar'}: ${s.name.replace(/"/g,'&quot;')}"></button></div>`).join('');t.scrollTop=at;
@@ -204,7 +204,7 @@ function togglePin(id){
 }
 function toggleTray(){if(MOBILE)return;if(TRAY){closeTray();return;}if(!document.querySelector('#hud-acts [data-more]')||overlayOpen()||DLG)return;TRAY='all';showTip(null);sfx('click');renderActions();}
 const pressKey=n=>pressSlot(BAR[n]);
-const trayButton=(s,i)=>`<button class="tr${s.on?' on':''}${s.off?' off':''}" data-i="${i}"><span class="si">${s.icon}</span><span class="tn">${s.name}</span>${s.n!==undefined&&s.n!==''?`<span class="tc">${s.group==='Spells'?`${s.n} slot${s.n>1?'s':''}`:'×'+s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}</button>`;
+const trayButton=(s,i)=>`<button class="tr${s.on?' on':''}${s.off?' off':''}" data-i="${i}"><span class="si">${s.icon}</span><span class="tn">${s.name}</span>${s.up?BAG_UP:''}${s.n!==undefined&&s.n!==''?`<span class="tc">${s.group==='Spells'?`${s.n} slot${s.n>1?'s':''}`:'×'+s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}</button>`;
 // ── ON A PHONE ── four groups, each opening a tray where everything has its name
 let TRAY=null;
 const GROUP_ICON={Spells:'✨',Skills:'🤜',Items:'🎒',Rest:'🏕'};
@@ -213,7 +213,7 @@ function renderGroups(bar){
   bar.innerHTML=G4.map(g=>{
     const L=SLOTS.filter(s=>s.group===g);if(!L.length)return '';
     const on=L.find(s=>s.on),one=g==='Attack'||g==='Rest',s=one?L[0]:on||null;
-    return `<button class="slot2 grp${on?' on':''}${TRAY===g?' open':''}${L.every(q=>q.off)?' off':''}" data-g="${g}" aria-expanded="${TRAY===g}"><span class="si">${s?s.icon:GROUP_ICON[g]}</span>${g==='Rest'?`<span class="sn2">${L[0].n}</span>`:''}<span class="gl">${g}</span></button>`;}).join('');
+    return `<button class="slot2 grp${on?' on':''}${TRAY===g?' open':''}${L.every(q=>q.off)?' off':''}" data-g="${g}" aria-expanded="${TRAY===g}"${L.some(q=>q.up)?` aria-label="${g}, upgrade inside"`:''}>${L.some(q=>q.up)?BAG_UP:''}<span class="si">${s?s.icon:GROUP_ICON[g]}</span>${g==='Rest'?`<span class="sn2">${L[0].n}</span>`:''}<span class="gl">${g}</span></button>`;}).join('');
   if(TRAY&&!SLOTS.some(s=>s.group===TRAY))TRAY=null;
   const t=document.getElementById('hud-tray');t.style.display=TRAY?'grid':'none';
   if(TRAY)t.innerHTML=SLOTS.map((s,i)=>s.group!==TRAY?'':trayButton(s,i)).join('');

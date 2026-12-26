@@ -413,6 +413,23 @@ const checks = {
   async 'archers keep their bows'({ open }) {
     const p = await arena(open, 3); assert.deepStrictEqual(await p.evaluate(() => { const r = [isUpgrade('Greataxe +1'), isUpgrade('Longbow +1')]; G.cls = CLASS_BY_ID.fighter; G.weapon = { ...G.cls.weapon }; return [...r, isUpgrade('Longbow +1'), isUpgrade('Greataxe +1')]; }), [false, true, false, true]);
   },
+  async 'gear is compared with what you wear, and the bag shows an upgrade'({ open }) {
+    for (const opt of [{}, { ...devices['iPhone 13'], defaultBrowserType: undefined }]) {
+      const p = await arena(open, 0, opt); assert.deepStrictEqual(await p.evaluate(async () => {
+        const bad = [], ok = (n, v) => { if (!v) bad.push(n); }, { settled } = kit(), P = document.getElementById('generic-panel'), bag = () => document.querySelector(MOBILE ? '#hud-acts [data-g="Items"]' : '#hud-acts [aria-label^="Pack"]'), lit = () => !!bag().querySelector('.bag-up') && /upgrade/.test(bag().getAttribute('aria-label') || '');
+        for (const s of Object.keys(G.equip)) if (s !== 'weapon' && G.equip[s]) unequipSlot(s); closeGeneric(); G.inv = { 'Health Potion': 1 }; updateSidebar(); ok('lit for nothing', !lit());
+        dropItem(G.x + 1, G.y, 'Iron Helm'); tryMove(1, 0); await settled(); ok('picked up, not lit', G.inv['Iron Helm'] === 1 && lit());
+        if (MOBILE) { pressGroup('Items'); const t = [...document.querySelectorAll('#hud-tray .tr')].filter(e => e.querySelector('.bag-up')); ok('the tray points at the pack', t.length === 1 && /Pack/.test(t[0].textContent)); closeTray(); }
+        else { const n = SLOTS.findIndex(s => s.id === 'pack'), many = Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)); many.forEach(k => G.inv[k] = 1); G.bar = { pack: false }; updateSidebar(); ok('off the bar, More is lit', !bag() && document.querySelector('#hud-acts .more .bag-up')); many.forEach(k => delete G.inv[k]); G.bar = {}; updateSidebar(); }
+        openInventory(); P.querySelector('[data-item="Iron Helm"]').click(); ok('compared with nothing', !P.querySelector('.pk-vs')); P.querySelector('#pk-do').click(); P.querySelector('[data-slot="helm"]').click(); ok('worn gear beside itself', !P.querySelector('.pk-vs') && /take it off/.test(P.textContent)); closeGeneric(); ok('worn, still lit', !lit());
+        const better = makeVariant('Iron Helm', 'legendary'); G.inv[better] = 1; updateSidebar(); ok('better helm', lit()); openInventory();
+        [...P.querySelectorAll('.pk-item')].find(e => e.dataset.item === better).click(); const side = [...P.querySelectorAll('.pk-vs .pk-side')].map(e => e.textContent);
+        ok('both sides: ' + side, side.length === 2 && side[0].includes('Iron Helm') && side[0].includes(ITEMS['Iron Helm'].desc) && side[1].includes(better) && side[1].includes(ITEMS[better].desc)); ok('better in green', P.querySelector('.pk-diff .up'));
+        P.querySelector('#pk-do').click(); [...P.querySelectorAll('.pk-item')].find(e => e.dataset.item === 'Iron Helm').click(); ok('worse in red', P.querySelector('.pk-diff .down')); closeGeneric(); ok('nothing better left', !lit());
+        G.inv = { Greataxe: 1 }; openInventory(); P.querySelector('[data-item="Greataxe"]').click(); ok('the weapon in hand', P.querySelector('.pk-side').textContent.includes(G.weapon.name) && !/undefined/.test(P.textContent)); return bad;
+      }), []);
+    }
+  },
   async 'gear says what it gives'({ open }) {
     const p = await open('v2.html');
     return p.evaluate(() => {
