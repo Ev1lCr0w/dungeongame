@@ -46,7 +46,7 @@ const CLEAR = () => { while (DLG) endDialogue(); closeGeneric(); busy = false; }
 async function arena(open, cls, opt) {
   const p = await open('v2.html', opt); await newHero(p, cls);
   await p.evaluate(() => {
-    ENEMIES = []; DECOR = []; TRAPS = []; ITEMS_ON = []; DOORS = []; SECRETS = []; SURF = {}; PET = null; FIGHT = null;
+    ENEMIES = []; DECOR = []; TRAPS = []; ITEMS_ON = []; DOORS = []; SECRETS = []; SURF = {}; PET = null; FIGHT = null; PZ = []; PITS = new Set(); BOMBS = []; // a puzzle room or a pit left under the arena would move the hero
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) MAP[y][x] = y > 9 && y < 24 && x > 14 && x < 36 ? T.FLOOR : T.WALL;
     G.x = 24; G.y = 16; G.hp = G.maxHp = 900; buildWallDeco(); VIS = computeFOV(G.x, G.y); enterFloor(); updateSidebar();
     window.kit = () => {
