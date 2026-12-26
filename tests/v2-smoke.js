@@ -6,7 +6,7 @@ module.exports = { functions };
 // Main.html is the frozen classic. v2 may differ from it only in these functions: a surprise here is a mistake.
 const CHANGED = new Set([
   // drawing and interface
-  'showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
+  'showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'closeGeneric', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
@@ -446,6 +446,30 @@ const checks = {
       return bad;
     }, [top, foot]);
     assert.deepStrictEqual(await look(59, 34), []); assert.deepStrictEqual(await look(0, 0), []);
+  },
+  async 'the pack fits one screen, and a tap only shows a thing'({ open }) {
+    for (const [width, height] of [[440, 956], [375, 667], [375, 553], [956, 440], [667, 375], [1280, 800]]) {
+      const p = await arena(open, 0, { ...devices['iPhone 13'], viewport: { width, height }, defaultBrowserType: undefined });
+      const bad = await p.evaluate(async () => {
+        const { foe } = kit(), bad = [], say = (n, v) => { if (!v) bad.push(n); }, P = document.getElementById('generic-panel'), q = s => P.querySelector(s), at = e => e.getBoundingClientRect(), tap = s => q(s).click();
+        const whole = n => { // nothing but the list may scroll, and Close is always there to press
+          say(n + ': the panel scrolls', P.scrollHeight <= P.clientHeight + 1 && P.scrollWidth <= P.clientWidth + 1); const c = at(q('#inv-close')); say(n + ': Close is out of reach', c.top > 0 && c.bottom <= innerHeight && c.height >= 44);
+          for (const e of P.querySelectorAll('button')) { const r = at(e); if (r.width < 44 || r.height < 44) say(n + ': too small to tap, ' + e.className, false); }
+          const i = q('.pk-info'), a = q('.pk-acts'); say(n + ': words under the buttons', i.scrollHeight <= i.clientHeight + 1 && (at(i).bottom <= at(a).top + 1 || i.lastElementChild.getBoundingClientRect().bottom <= at(a).top + 1));
+        };
+        G.inv = {}; openInventory(); whole('empty'); closeGeneric();
+        G.inv = { 'Health Potion': 2, 'Iron Helm': 1, 'Leather Boots': 1 }; G.hp = 5; openInventory(); whole('a few'); say('a few things scroll', q('.pk-list').scrollHeight <= q('.pk-list').clientHeight + 1);
+        tap('[data-item="Iron Helm"]'); say('a tap put it on', !G.equip.helm); whole('picked'); tap('#pk-do'); say('Equip', G.equip.helm === 'Iron Helm' && overlayOpen()); tap('[data-slot="helm"]'); say('a tap took it off', G.equip.helm === 'Iron Helm'); tap('#pk-do'); say('Take off', !G.equip.helm);
+        tap('[data-tab="supplies"]'); tap('[data-item="Health Potion"]'); say('a tap drank it', G.inv['Health Potion'] === 2 && overlayOpen()); tap('#pk-do'); say('Drink', G.inv['Health Potion'] === 1 && G.hp > 5 && !overlayOpen()); await kit().settled();
+        for (const b of Object.keys(ITEMS)) { G.inv[b] = 2; if (ITEMS[b].slot) for (const r of ['rare', 'legendary']) { let n = makeVariant(b, r); G.inv[n] = 1; for (let i = 0; i < 3; i++) { n = upgradedName(n) || n; G.inv[n] = 1; } } }
+        for (const s of ['shield', 'armor', 'helm', 'cloak', 'boots', 'ring', 'amulet']) equipItem(Object.keys(G.inv).filter(n => ITEMS[n].slot === s).sort((a, b) => b.length - a.length)[0]);
+        openInventory(); whole('full'); const L = () => q('.pk-list'); L().scrollTop = 200; const was = L().scrollTop, it = [...P.querySelectorAll('.pk-item')].find(e => at(e).top > at(L()).top && at(e).bottom < at(L()).bottom) || q('.pk-item'); it.click(); const now = L().scrollTop; tap('#pk-do'); say('the list jumped from ' + now + ' to ' + L().scrollTop, was > 0 && Math.abs(L().scrollTop - now) < 90);
+        const longest = packItems('gear').sort((a, b) => b.length - a.length)[0]; [...P.querySelectorAll('.pk-item')].find(e => e.dataset.item === longest).click(); whole('the longest name'); closeGeneric();
+        busy = false; beginFight(false, foe('ogre', 1, 3)); FIGHT.bonus = false; openInventory(); tap('[data-item="Health Potion"]'); say('drank with no bonus action', q('#pk-do').disabled); closeGeneric(); FIGHT.bonus = true; openInventory(); tap('[data-item="Health Potion"]'); tap('#pk-do'); say('the bonus action is still there', !FIGHT || !FIGHT.bonus);
+        return bad;
+      });
+      assert.deepStrictEqual(bad, [], width + ' by ' + height);
+    }
   },
   async 'a click on the bar never reaches the map behind it'({ open }) {
     const p = await arena(open, 4); await p.evaluate(() => { window.leaks = 0; const h = handleClick; handleClick = (...a) => { leaks++; h(...a); }; const { foe } = kit(); beginFight(false, foe('ogre', 4, 0)); updateSidebar(); });

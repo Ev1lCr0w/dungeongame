@@ -2515,49 +2515,7 @@ function portraitHTML(name,emoji){
 }
 function openInventory(reopen){
   if((busy&&!reopen)||gameOver)return;
-  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
-  p.classList.add('wide');
-  // paper doll: character figure surrounded by gear slots
-  const cells=['helm','FIG','armor','weapon','shield','cloak','boots','amulet','ring'];
-  let doll='<div class="pdoll">';
-  cells.forEach(cslot=>{
-    if(cslot===null){doll+='<div></div>';return;}
-    if(cslot==='FIG'){
-      doll+='<div class="pd-fig"><span class="fig" data-fig="me" data-px="150"></span></div>';
-      return;
-    }
-    const n=cslot==='weapon'?(G.weapon&&G.weapon.name):(G.equip&&G.equip[cslot]);
-    const it=n?ITEMS[n]:null;
-    const bcol=it?(it.rarity?it.col:(smithLevel(n)>0?'#e6a35c':'var(--border2)')):'var(--border)';
-    const tip=n?`${n} — ${it&&it.desc||''}${cslot==='weapon'?'':' (click to unequip)'}`:`${cslot} — empty`;
-    doll+=`<div class="pd-slot ${n?'':'empty'}" data-slot="${cslot}" style="border-color:${bcol}" title="${tip.replace(/"/g,'&quot;')}">
-      <div class="ic">${n?(it&&it.sym||SLOT_ICONS[cslot]):SLOT_ICONS[cslot]}</div><div class="lb">${cslot}</div></div>`;
-  });
-  doll+='</div>';
-  // set badges under the doll
-  let badges='';
-  if(setCount('rare')>=3)badges+=`<div class="cond" style="color:#5dade2;border-color:#5dade2;justify-content:center">💠 Rare Set</div>`;
-  if(setCount('legendary')>=3)badges+=`<div class="cond" style="color:#f0d472;border-color:#f0d472;justify-content:center">🌟 Legendary Set</div>`;
-  const dollCol=`<div style="display:flex;flex-direction:column;gap:8px;align-items:center">${doll}${badges?`<div style="display:flex;gap:6px">${badges}</div>`:''}
-    <div style="font-size:.78rem;color:var(--muted)">AC <b style="color:#5dade2">${playerAC()}</b> · ⚔ ${G.weapon.dmg}+${mod(G.stats[G.weapon.abil])}</div></div>`;
-  // pack list
-  let list='<div style="flex:1;min-width:230px;max-height:52vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px">';
-  const keys=Object.keys(G.inv).filter(k=>G.inv[k]>0);
-  if(!keys.length)list+='<p style="text-align:center;color:var(--muted);margin-top:20px">Your pack is empty.</p>';
-  keys.forEach(name=>{
-    const it=ITEMS[name];if(!it)return;
-    list+=`<div class="choice" data-item="${name}" style="padding:9px 12px">
-      <h4 style="color:${it.col};font-size:.92rem">${isUpgrade(name)?'<span style=\"color:#7ee2a8\">⬆</span> ':''}${it.sym} ${name} ×${G.inv[name]} <span style="font-size:.72rem;color:var(--muted);margin-left:auto">${it.slot?(isUpgrade(name)?'upgrade!':'equip'):it.type}</span></h4>
-      <p style="font-size:.8rem">${it.desc}</p></div>`;
-  });
-  list+='</div>';
-  p.innerHTML=`<h2>🎒 Pack & Equipment</h2><div class="psub">Click pack gear to equip · click a worn slot to unequip</div>
-    <div style="display:flex;gap:20px;flex-wrap:wrap;justify-content:center">${dollCol}${list}</div>
-    <div class="panel-actions"><button class="btn btn-sm btn-red" id="inv-close">Close</button></div>`;
-  ov.classList.add('open');
-  document.getElementById('inv-close').onclick=closeGeneric;
-  p.querySelectorAll('[data-item]').forEach(el=>{el.onclick=()=>{useItem(el.dataset.item);};});
-  p.querySelectorAll('[data-slot]').forEach(el=>{el.onclick=()=>{unequipSlot(el.dataset.slot);};});
+  drawPack(reopen); // see pack.js
 }
 function unequipSlot(slot){
   if(slot==='weapon'){msg('Swap weapons by equipping another from your pack.','sys');return;}
@@ -2625,7 +2583,7 @@ function equipItem(name){
 }
 function closeGeneric(){
   document.getElementById('generic-overlay').classList.remove('open');
-  document.getElementById('generic-panel').classList.remove('wide');
+  document.getElementById('generic-panel').classList.remove('pack','tight');
 }
 
 // ═══════════════════════════════════════════════════════════════

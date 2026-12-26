@@ -14,10 +14,13 @@ function pickKeys(e){
   const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;
   const L=[...root.querySelectorAll(PICKS+',button')].filter(canPick);if(!L.length)return;
   const i=L.indexOf(a),k=e.key,go=n=>{L[(n+L.length)%L.length].focus();e.preventDefault();e.stopPropagation();};
-  if(k==='ArrowDown'||k==='ArrowRight')go(i+1);
+  if((k==='ArrowDown'||k==='ArrowUp')&&a&&a.matches('.pk-item')){ // the pack is a grid: up and down go by rows, and leave it at the edges
+    const I=[...a.parentElement.children],w=I.filter(q=>q.offsetTop===I[0].offsetTop).length,to=I[I.indexOf(a)+(k==='ArrowDown'?w:-w)];go(to?L.indexOf(to):k==='ArrowDown'?L.indexOf(I.at(-1))+1:L.indexOf(I[0])-1);
+  }
+  else if(k==='ArrowDown'||k==='ArrowRight')go(i+1);
   else if(k==='ArrowUp'||k==='ArrowLeft')go(i<0?L.length-1:i-1);
   else if((k==='Enter'||k===' ')&&i>=0&&a.matches(PICKS)){e.preventDefault();e.stopPropagation();choose(a,root);}
-  else if(open&&/^[1-9]$/.test(k)&&!e.repeat){const c=L.filter(q=>q.matches('.choice'))[+k-1];if(c){e.preventDefault();e.stopPropagation();c.click();}}
+  else if(open&&/^[1-9]$/.test(k)&&!e.repeat){const c=L.filter(q=>q.matches('.choice,.pk-item'))[+k-1];if(c){e.preventDefault();e.stopPropagation();c.click();}}
 }
 function choose(el,root){ // cards are redrawn when one is picked, so find our place again
   const grid=el.parentElement&&el.parentElement.id,n=[...el.parentElement.children].indexOf(el);el.click();
