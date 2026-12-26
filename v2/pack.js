@@ -57,6 +57,13 @@ function packAction(){ // → {label, off, note, run} for whatever is picked
   return {label:it.use==='throw'?'Throw':it.use==='scroll'?'Aim':it.type==='Potion'?'Drink':'Read',off,
     note:off?'Your bonus action is spent this turn.':cost?`Takes your ${cost==='bonus'?'bonus action':'action'}.`:'',run(){useItem(item);}};
 }
+const itemKind=it=>it.rarity?it.rarity[0].toUpperCase()+it.rarity.slice(1)+' '+(it.type||'').toLowerCase():it.type||'';
+const heading=(pic,name,kind,col)=>`<div class="pk-what"><span class="pk-pic">${pic}</span><div><h3${col?` style="color:${col}"`:''}>${name}</h3><p class="pk-kind">${kind}</p></div></div>`;
+function thingWords(n,have,note,diff){ // a thing by name: what it is, what it does, what it would change
+  const it=ITEMS[n]||{};
+  return heading(it.sym||SLOT_ICONS[it.slot]||'',n,itemKind(it)+(have?', '+have:''),it.rarity&&it.col)+`<p>${(it.desc||'').replace(' (click distant foes)','')}${it.use==='heal'?` You have ${G.hp} of ${G.maxHp}.`:''}${note?' '+note:''}</p>${diff||''}`;
+}
+function wearWords(n){const it=ITEMS[n],old=it&&it.slot&&wornIn(it.slot);return it&&it.slot?`<p class="pk-diff"><i>${old?`Instead of ${old}:`:'If you put it on:'}</i> ${gearChange(it.slot,n)}</p>`:'';}
 function packAbout(){ // the words for whatever is picked
   const {item,slot}=PACK.pick||{},n=slot?wornIn(slot):item,act=packAction();
   if(!PACK.pick){
@@ -65,27 +72,22 @@ function packAbout(){ // the words for whatever is picked
   }
   if(!n){const fit=packItems('gear').filter(k=>ITEMS[k].slot===slot).length;
     return `<div class="pk-what"><span class="pk-pic empty">${SLOT_ICONS[slot]}</span><div><h3>No ${slot}</h3><p class="pk-kind">Nothing worn here</p></div></div><p>${fit?`${fit===1?'One thing':fit+' things'} in your pack will fit.`:'Nothing in your pack fits here yet.'}</p>`;}
-  const it=ITEMS[n]||{},rare=it.rarity?it.rarity[0].toUpperCase()+it.rarity.slice(1)+' ':'',kind=rare?rare+(it.type||'').toLowerCase():it.type||'';
-  const have=slot?(slot==='weapon'?'in your hand':'worn'):G.inv[n]>1?`you have ${G.inv[n]}`:isUpgrade(n)?'an upgrade':'';
-  const old=!slot&&it.slot&&wornIn(it.slot);
-  return `<div class="pk-what"><span class="pk-pic">${it.sym||SLOT_ICONS[slot]}</span><div><h3${it.rarity?` style="color:${it.col}"`:''}>${n}</h3><p class="pk-kind">${kind}${have?', '+have:''}</p></div></div>
-    <p>${(it.desc||'').replace(' (click distant foes)','')}${it.use==='heal'?` You have ${G.hp} of ${G.maxHp}.`:''}${act.note?` <b class="${act.off?'down':''}">${act.note}</b>`:''}</p>`
-    +(slot?slot==='weapon'?'':`<p class="pk-diff"><i>If you take it off:</i> ${gearChange(slot,null)}</p>`:it.slot?`<p class="pk-diff"><i>${old?`Instead of ${old}:`:'If you put it on:'}</i> ${gearChange(it.slot,n)}</p>`:'');
+  const it=ITEMS[n]||{},have=slot?(slot==='weapon'?'in your hand':'worn'):G.inv[n]>1?`you have ${G.inv[n]}`:isUpgrade(n)?'an upgrade':'';
+  return thingWords(n,have,act.note?`<b class="${act.off?'down':''}">${act.note}</b>`:'',slot?slot==='weapon'?'':`<p class="pk-diff"><i>If you take it off:</i> ${gearChange(slot,null)}</p>`:wearWords(n));
 }
 
 // ── DRAWING IT ──
 function drawPack(again){ // again: something was equipped or taken off, so keep the tab and the place in the list
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel'),was=again&&p.querySelector('.pk-list'),top=was?was.scrollTop:0;
   if(!again){
-    PACK.pick=null;PACK.said='';p.classList.remove('tight');const gear=packItems('gear');
+    PACK.pick=null;PACK.said='';p.className='panel fit pack';const gear=packItems('gear');
     PACK.tab=FIGHT?'supplies':gear.some(isUpgrade)?'gear':PACK.tab;if(!packItems(PACK.tab).length)PACK.tab=PACK.tab==='gear'&&packItems('supplies').length?'supplies':'gear';
   }
   const t=gearTotals(),slotHTML=s=>{const n=wornIn(s),it=ITEMS[n],up=n?smithLevel(n):0;
     return `<button class="pd-slot${n?'':' empty'}" data-slot="${s}" style="${it&&it.rarity?`border-color:${it.col}`:n?'border-color:var(--border2)':''}" aria-label="${attr(s+': '+(n||'nothing'))}"><span class="ic">${it&&it.sym||SLOT_ICONS[s]}</span><span class="lb">${s}</span>${up?`<span class="pk-n">+${up}</span>`:''}</button>`;};
-  p.classList.add('pack');
   p.innerHTML=`<div class="pk-head"><h2>Pack</h2><div class="pk-stats"><span><b>${t.ac}</b> AC</span><span><b>${t.dmg}</b> damage</span><span><b>${G.hp}/${G.maxHp}</b> health</span></div></div>
     <div class="pk-doll"><div class="pd-fig"><span class="fig" data-fig="me" data-px="240"></span>${t.rare||t.legendary?`<div class="pk-set">${t.rare?'<span class="rare">Rare set</span> ':''}${t.legendary?'<span class="legendary">Legendary set</span>':''}</div>`:''}</div>${DOLL_ORDER.map(slotHTML).join('')}</div>
-    <div class="pk-tabs" role="tablist"></div><div class="pk-list"></div><div class="pk-info" aria-live="polite"></div>
+    <div class="pk-tabs" role="tablist"></div><div class="pk-list scr"></div><div class="pk-info" aria-live="polite"></div>
     <div class="pk-acts"><button class="btn" id="pk-do"></button><button class="btn btn-red" id="inv-close">Close</button></div>`;
   ov.classList.add('open');
   const list=p.querySelector('.pk-list');list.onscroll=()=>packFade(list);
@@ -123,4 +125,4 @@ function packPicked(){ // only the words and the button change, so nothing moves
   b.style.visibility=a.label?'':'hidden';b.textContent=a.label||'';b.disabled=!!a.off;
   packFade(p.querySelector('.pk-list'));
 }
-window.addEventListener('resize',()=>{if(overlayOpen())packFit();});
+window.addEventListener('resize',()=>{if(!overlayOpen())return;packFit();document.querySelectorAll('#generic-panel .scr').forEach(packFade);});

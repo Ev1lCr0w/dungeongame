@@ -2125,96 +2125,7 @@ function showShop(cb){
   // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
   if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
   if(inBlood())stock.splice(0,stock.length,...bloodStock(stock));
-  freeDice();
-  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
-  p.style.borderColor='#c9a227';
-  let heard='';
-  function render(){
-    let html=`<h2>🪙 The Wandering Merchant</h2><div class="psub">"Wares for the brave, traveler. Your purse: <b style="color:#f0d472">${G.gold} gold</b>"${inBlood()?` He eyes your throat. You have <b style="color:#ff8b7d">${G.hp} health</b>.`:''}</div><div class="choice-list">`;
-    const restAfford=G.gold>=restCost();
-    if(!inBlood())html+=`<div class="choice ${restAfford?'':'disabled'}" data-buy="__rest" style="border-color:#2980b9;${restAfford?'':'opacity:.45;pointer-events:none'}">
-      <h4 style="color:#9fd6f5">🏕 Full Rest <span style="margin-left:auto;color:#f0d472">${restCost()}g</span></h4>
-      <p>Restore all HP, spell slots, and once-per-rest abilities.</p></div>`;
-    // blacksmith: reforge equipped gear up to +3
-    GEAR_SLOTS.forEach(slot=>{
-      const cur=slot==='weapon'?(G.weapon&&G.weapon.name):(G.equip&&G.equip[slot]);
-      if(!cur)return;
-      const lvl=smithLevel(cur);
-      if(lvl>=3){
-        html+=`<div class="choice disabled" style="opacity:.45;pointer-events:none"><h4 style="color:#e67e22">⚒ ${cur} <span style="margin-left:auto;font-size:.75rem;color:var(--muted)">fully reforged</span></h4></div>`;
-        return;
-      }
-      const cost=smithCost(lvl),afford=G.gold>=cost;
-      html+=`<div class="choice ${afford?'':'disabled'}" data-smith="${slot}" style="border-color:#8a5a2a;${afford?'':'opacity:.45;pointer-events:none'}">
-        <h4 style="color:#e6a35c">⚒ Reforge ${cur} → +${lvl+1} <span style="margin-left:auto;color:#f0d472">${cost}g</span></h4>
-        <p>The blacksmith hones your ${SLOT_ICONS[slot]} ${slot}: ${slot==='weapon'?'+1 to hit and damage'+(lvl+1>=3?', adds 1d4 bonus damage':''):'improved bonuses'}.</p></div>`;
-    });
-    const rum=nextRumor(),rc=15+5*G.floor;
-    if(rum)html+=`<div class="choice" data-rumor="${rum[0]}" style="${G.gold>=rc?'':'opacity:.45;pointer-events:none'}"><h4>👂 Hear a rumor <span style="margin-left:auto;color:#f0d472">${rc}g</span></h4><p>Something useful about what waits below.</p></div>`;
-    if(heard)html+=`<div class="feat-line" style="font-style:italic;padding:4px 6px">${heard}</div>`;
-    stock.forEach((s,i)=>{
-      const it=ITEMS[s.name],full=!canCarry(s.name),afford=canPay(s.price)&&!full;
-      html+=`<div class="choice ${afford?'':'disabled'}" data-buy="${i}" style="${afford?'':'opacity:.45;pointer-events:none'}">
-        <h4 style="color:${it.col}">${it.sym} ${s.name} <span style="margin-left:auto;color:#f0d472">${priceTag(s.price)}</span></h4>
-        <p>${full?`You already carry ${maxPotions()} healing potions, the most you can.`:it.desc} <span style="color:var(--muted)">(${it.type})</span></p></div>`;
-    });
-    // sell from your pack (merchant pays half value; rarity & reforges appraised)
-    const sellables=Object.keys(G.inv).filter(k=>G.inv[k]>0&&ITEMS[k]);
-    if(sellables.length){
-      html+=`</div><div class="sb-sec-title" style="margin:14px 0 8px">💰 Sell from your pack</div><div class="choice-list" style="margin-top:0">`;
-      sellables.forEach(n=>{
-        const it=ITEMS[n];
-        html+=`<div class="choice" data-sell="${n}" style="padding:7px 12px">
-          <h4 style="color:${it.col};font-size:.88rem">${it.sym} ${n} ×${G.inv[n]} <span style="margin-left:auto;color:#7ee2a8">+${sellPrice(n)}g</span></h4></div>`;
-      });
-    }
-    html+=`</div><div class="panel-actions"><button class="btn" id="shop-leave">Descend to Floor ${G.floor+1} →</button></div>`;
-    p.innerHTML=html;ov.classList.add('open');
-    document.getElementById('shop-leave').onclick=()=>{p.style.borderColor='';closeGeneric();cb();};
-    p.querySelectorAll('[data-rumor]').forEach(el=>el.onclick=()=>{const q=RUMORS.find(z=>z[0]===el.dataset.rumor),c=15+5*G.floor;if(G.gold<c)return;G.gold-=c;G.known={...(G.known||{}),[q[0]]:true};heard=q[2];sfx('buy');updateSidebar();render();});
-    p.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
-      const key=el.dataset.buy;
-      if(key==='__rest'){
-        if(G.gold<restCost())return;
-        G.gold-=restCost();G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;resetClassUses();G.conds=[];
-        if(PET){PET.hp=PET.maxHp;PET.downed=false;}
-        sfx('heal');msg("You rest at the merchant's camp — fully restored"+(PET?` (${PET.name} too)`:'')+".",'heal');
-      }else{
-        const s=stock[+key];if(!canPay(s.price)||!canCarry(s.name))return;
-        const was=priceTag(s.price).replace(/<[^>]*>/g,'');pay(s.price);G.inv[s.name]=(G.inv[s.name]||0)+1;sfx('buy');
-        msg(`Bought ${s.name} for ${was}. (Equip gear from your Pack.)`,'loot');
-        notifyIfUpgrade(s.name);
-      }
-      updateSidebar();render();
-    });
-    p.querySelectorAll('[data-sell]').forEach(el=>el.onclick=()=>{
-      const n=el.dataset.sell;
-      if(!G.inv[n])return;
-      const pay=sellPrice(n);
-      G.inv[n]--;G.gold+=pay;
-      sfx('gold');
-      msg(`Sold ${n} for ${pay}g.`,'loot');
-      updateSidebar();render();
-    });
-    p.querySelectorAll('[data-smith]').forEach(el=>el.onclick=()=>{
-      const slot=el.dataset.smith;
-      const cur=slot==='weapon'?G.weapon.name:G.equip[slot];
-      const lvl=smithLevel(cur),cost=smithCost(lvl);
-      if(G.gold<cost)return;
-      const next=upgradedName(cur);if(!next)return;
-      G.gold-=cost;
-      if(slot==='weapon'){
-        const it=ITEMS[next];
-        G.weapon={name:next,dmg:it.dmg,abil:it.abil,bonus:it.bonus,ranged:it.ranged,range:it.range};
-        G.weaponAtk=it.atk||0;G.equip.weapon=next;
-      }else{
-        applyGear(cur,-1);G.equip[slot]=next;applyGear(next,+1);
-      }
-      sfx('buy');msg(`⚒ The blacksmith reforges your gear: ${next}!`,'loot');
-      updateSidebar();render();
-    });
-  }
-  render();
+  freeDice();drawShop(stock,cb); // see shop.js
 }
 
 function checkLevelUp(){
@@ -2583,7 +2494,7 @@ function equipItem(name){
 }
 function closeGeneric(){
   document.getElementById('generic-overlay').classList.remove('open');
-  document.getElementById('generic-panel').classList.remove('pack','tight');
+  document.getElementById('generic-panel').className='panel';
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2781,75 +2692,12 @@ function fallbackCopy(txt,done){
   try{document.execCommand('copy');}catch(e){}
   ta.remove();done();
 }
-function openHall(){
-  const runs=runsLoad(),b=bestStats();
-  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
-  let html='<h2>🏆 Hall of Legends</h2><div class="psub">Deeds of heroes past</div>';
-  if(!runs.length){
-    html+='<p style="text-align:center;color:var(--muted);margin:14px 0">No runs yet. Forge a hero and descend!</p>';
-  }else{
-    html+=`<div class="feat-line" style="text-align:center;margin-bottom:10px">Deepest: <b>Floor ${b.depth}</b> · Most kills: <b>${b.kills}</b> · Richest: <b>${b.gold}g</b> · Victories: <b style="color:#f0d472">${b.wins}</b> of ${b.total}</div><div class="choice-list">`;
-    runs.slice(0,10).forEach(r=>{
-      html+=`<div class="choice" style="pointer-events:none">
-        <h4 style="color:${r.result==='won'?'#f0d472':'#ff8b7d'}">${r.result==='won'?'⚜':'☠'} ${r.daily?'📅 ':''}${r.diff==='hard'?'💀 ':''}${r.n} <span style="margin-left:auto;font-size:.72rem;color:var(--muted);font-family:'Crimson Text',serif">${r.date}</span></h4>
-        <p>${r.race} ${r.cls} · Lv ${r.lvl} · Floor ${r.floor} · ${r.kills||0} kills · ${r.gold}g${r.cause?` · slain by ${r.cause}`:''}</p></div>`;
-    });
-    html+='</div>';
-  }
-  // trophy case
-  const earned=achvLoad();
-  const got=ACHV.filter(a=>earned[a.id]).length;
-  html+=`<div class="sb-sec-title" style="margin-top:14px">🏆 Achievements <span style="font-weight:400;color:var(--muted)">${got}/${ACHV.length}</span></div>
-    <div class="deeds">`;
-  const so=statsLoad(),COUNT={goblin_bane:['goblinKills',25],dragonslayer:['dragonKills',5],coward:['screams',10]};
-  [...ACHV].sort((a,b)=>!!earned[b.id]-!!earned[a.id]).forEach(a=>{
-    const has=!!earned[a.id],c=!has&&COUNT[a.id];
-    html+=`<div class="deed${has?' has':''}"><span class="de">${has?a.emoji:'🔒'}</span><div><b>${a.name}</b><p>${a.desc}${c?` <i>${Math.min(c[1],so[c[0]]||0)} of ${c[1]}</i>`:''}</p></div></div>`;
-  });
-  html+='</div>';
-  html+='<div class="panel-actions"><button class="btn btn-sm" id="hall-close">Close</button></div>';
-  p.innerHTML=html;ov.classList.add('open');
-  document.getElementById('hall-close').onclick=closeGeneric;
-}
+function openHall(){drawHall();} // see sheet.js
 
 // ── CHARACTER SHEET (C key / click your name) ──
 function openCharSheet(){
   if(gameOver||busy||!G.cls)return; // busy guard: never overwrite an open decision panel
-  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
-  const clsStr=Object.keys(G.classLevels).map(id=>`${CLASS_BY_ID[id].emoji} ${CLASS_BY_ID[id].name} ${G.classLevels[id]}`).join(' / ');
-  const sb=setBonuses();
-  let html=`<h2>📜 ${G.name}</h2><div class="psub">${(G.emoji||G.race.emoji)} ${G.race.name} · ${clsStr} · Level ${G.level}</div>`;
-  html+='<div class="stat-row" style="margin-bottom:12px">';
-  STAT_NAMES.forEach(s=>{const v=G.stats[s],m=mod(v);html+=`<div class="sbox"><div class="sn">${s}</div><div class="sv">${v}</div><div class="sm">${m>=0?'+':''}${m}</div></div>`;});
-  html+='</div>';
-  const toHit=wMod()+profBonus(G.level)+(G.weaponAtk||0)+sb.atk;
-  html+=`<div class="feat-line">🛡 AC <b>${playerAC()}</b>${rawAC()>20?' <span style="color:var(--muted)">(past 20, armor counts a third)</span>':''} · ⚔ To hit <b>+${toHit}</b> · Damage <b>${G.weapon.dmg}+${mod(G.stats[G.weapon.abil])}${G.weapon.bonus?' +'+G.weapon.bonus:''}</b> · Prof <b>+${profBonus(G.level)}</b>${G.spells?` · Spell DC <b>${spellDC(G)}</b>`:''}</div>`;
-  html+=`<div class="feat-line">❤ HP <b>${G.hp}/${G.maxHp}</b>${G.tempHP?` (+${G.tempHP} temp)`:''} · 🪙 <b>${G.gold}g</b> · ☠ Kills <b>${G.kills||0}</b> · Floor <b>${G.floor}</b>${G.maxSlots?` · ✦ Slots <b>${G.slots}/${G.maxSlots}</b>`:''}</div>`;
-  const defs=[];
-  if(G.fireResist)defs.push('fire resistance');
-  if(G.dodge)defs.push(Math.round(G.dodge*100)+'% dodge');
-  if(G.race.id==='elf')defs.push('18% Fey Step dodge');
-  if(G.regenItem)defs.push(`regenerate ${G.regenItem} a turn in fights and on new ground`);
-  if((G.saveBonus||0)+sb.save>0)defs.push('+'+((G.saveBonus||0)+sb.save)+' saves');
-  if(G.raging)defs.push('rage: half damage');
-  if(G.race.id==='dwarf')defs.push('poison resist, +2 CON saves');
-  html+=`<div class="feat-line">🛡 Defenses: ${defs.length?defs.join(', '):'—'}</div>`;
-  html+=`<div class="feat-line">✦ Features: <b>${(G.activeFeats||[]).map(f=>FEAT_NAMES[f]||f).concat(G.featsTaken||[]).join(', ')||'—'}</b></div>`;
-  html+=`<div class="feat-line">🩸 ${G.race.trait}</div>`;
-  if(G.ng)html+=`<div class="feat-line">🔁 New Game+${G.ng}${(G.curses||[]).length?`: <b>${G.curses.map(c=>`${CURSES[c][0]}</b> (${CURSES[c][2]} ${CURSES[c][3]})`).join('<br><b>')}`:''}</div>`;
-  if(Object.keys(G.path||{}).length||(G.powers||[]).length)html+=`<div class="feat-line">🎯 Path: <b>${Object.keys(G.path||{}).map(c=>PATHS[c].find(q=>q[0]===G.path[c])[1]).join(', ')||'—'}</b>${(G.powers||[]).length?` · Powers: <b>${G.powers.join(', ')}</b>`:''}</div>`;
-  if(G.spells&&G.spells.length)html+=`<div class="feat-line">📖 Spells: ${G.spells.join(', ')}</div>`;
-  if(PET)html+=`<div class="feat-line">🐺 ${PET.name}: <b>${PET.downed?'down':PET.hp+'/'+PET.maxHp+' HP'}</b></div>`;
-  html+='<div class="sb-sec-title" style="margin-top:10px">Equipment</div>';
-  GEAR_SLOTS.forEach(s=>{
-    const n=s==='weapon'?G.weapon.name:(G.equip&&G.equip[s]);
-    const col=n?((ITEMS[n]&&ITEMS[n].rarity)?ITEMS[n].col:'var(--gold2)'):'#4a3f30';
-    html+=`<div class="feat-line">${SLOT_ICONS[s]} ${s}: <b style="color:${col}">${n||'—'}</b></div>`;
-  });
-  html+=`<div class="feat-line" style="margin-top:6px">💠 Rare set <b>${setCount('rare')}/3</b> · 🌟 Legendary set <b>${setCount('legendary')}/3</b>${sb.ac?` — active: +${sb.ac} AC, +${sb.save} saves${sb.atk?', +'+sb.atk+' to hit':''}`:''}</div>`;
-  html+='<div class="panel-actions"><button class="btn btn-sm" id="cs-close">Close</button></div>';
-  p.innerHTML=html;ov.classList.add('open');
-  document.getElementById('cs-close').onclick=closeGeneric;
+  drawSheet(); // see sheet.js
 }
 
 function doom(){
@@ -3103,7 +2951,9 @@ function bindCanvas(){
     const rect=canvas.getBoundingClientRect();
     handleClick(e.clientX-rect.left,e.clientY-rect.top);
   });
-  const st=document.getElementById('stage');
+  const st=document.getElementById('stage');let shut=-1e9; // the second half of a double tap on a panel's button must not land on the map or the bar behind it
+  document.getElementById('generic-overlay').addEventListener('click',()=>{if(!overlayOpen())shut=performance.now();});
+  st.addEventListener('click',e=>{if(performance.now()-shut<350){e.stopPropagation();e.preventDefault();}},true);
   st.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(e.target.closest('#hud,#hud-tray')){POINT=null;return;}const b=canvas&&canvas.getBoundingClientRect();if(b){POINT=[e.clientX-b.left,e.clientY-b.top];KEYFOE=null;}});
   st.addEventListener('pointerleave',()=>{POINT=null;});
   st.addEventListener('contextmenu',e=>{e.preventDefault();if(AIM)setAim(null);});
