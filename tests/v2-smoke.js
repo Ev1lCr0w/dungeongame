@@ -527,6 +527,32 @@ const checks = {
       assert.deepStrictEqual([...new Set(bad)], [], width + ' by ' + height);
     }
   },
+  async 'the merchant waits at the start of the next floor, with the same wares'({ open }) {
+    const p = await open('v2.html'); await newHero(p);
+    const r = await p.evaluate(async () => {
+      const { ok, done } = (() => { const bad = []; return { ok: (n, v) => { if (!v) bad.push(n); }, done: () => { if (bad.length) throw new Error([...new Set(bad)].join('; ')); } }; })();
+      const him = () => DECOR.filter(d => d.interact === 'merchant'), quiet = () => { while (DLG) endDialogue(); closeGeneric(); busy = false; }, P = document.getElementById('generic-panel');
+      const wares = () => [...P.querySelectorAll('[data-buy]:not([data-buy="__rest"])')].map(h => h.getAttribute('aria-label').replace(', upgrade', '')).join();
+      quiet(); ok('nobody on floor 1', !him().length); G.metMerchant = true; G.gold = 5000; G.hp = G.maxHp = 500;
+      const reach = () => { const seen = new Set([K(G.x, G.y)]), q = [[G.x, G.y]]; while (q.length) { const [x, y] = q.pop(); for (const [a, b] of N4) { const k = K(x + a, y + b); if (!seen.has(k) && MAP[y + b][x + a] !== T.WALL && !solidAt(x + a, y + b)) { seen.add(k); q.push([x + a, y + b]); } } } return seen; };
+      // he is always there, close by, in sight, and never in the way
+      let far = 0, n = 0; const t0 = performance.now();
+      for (; n < 270 && performance.now() - t0 < 40000; n++) { const f = 2 + n % 9; PET = n % 3 ? null : { name: 'Ash', hp: 9, maxHp: 9, ac: 9, atk: 1, dmg: '1d4', x: 0, y: 0 }; loadFloor(f); quiet(); const [m] = him(); ok('one of him on floor ' + f + ': ' + him().length, him().length === 1); if (!m) continue;
+        far = Math.max(far, mdist(m, G)); ok('in sight', VIS[m.y][m.x]); ok('not underfoot', mdist(m, G) > 1 && MAP[m.y][m.x] === T.FLOOR && !enemyAt(m.x, m.y) && !trapAt(m.x, m.y) && !doorClosedAt(m.x, m.y) && !ITEMS_ON.some(i => i.x === m.x && i.y === m.y) && DECOR.filter(d => d.x === m.x && d.y === m.y).length === 1);
+        const w = reach(); DECOR = DECOR.filter(d => d !== m); const o = reach(); ok('he blocks the way on floor ' + f, o.size === w.size + 1); }
+      ok('far off: ' + far, far <= 8); PET = null;
+      // down the stairs, up to him, the same goods; and again; and after closing the tab
+      loadFloor(4); quiet(); ENEMIES = []; nextFloor(); const first = wares(); P.querySelector('#shop-leave').click(); for (let i = 0; i < 100 && G.floor !== 5; i++) await new Promise(r => setTimeout(r, 20)); quiet(); ENEMIES = [];
+      const visit = async () => { const [m] = him(); moveIntent(m, {}).go(); for (let i = 0; i < 200 && !overlayOpen(); i++) await new Promise(r => setTimeout(r, 20)); ok('walking up to him opens the shop', overlayOpen() && !!P.querySelector('#shop-leave')); return wares(); };
+      ok('something to sell', first.length > 20); ok('the same wares', await visit() === first); ok('the way out says so: ' + P.querySelector('#shop-leave').textContent, !/floor/i.test(P.querySelector('#shop-leave').textContent));
+      const g = G.gold; P.querySelector('[data-buy="0"]').click(); P.querySelector('#pk-do').click(); ok('he sells', G.gold < g); SHOP.dealt = 0; P.querySelector('#shop-leave').click(); ok('left, and still on floor 5', !overlayOpen() && !busy && G.floor === 5 && him().length === 1);
+      ok('as often as you like', await visit() === first); SHOP.dealt = 0; P.querySelector('#shop-leave').click(); const paid = G.gold; loadGame(); quiet(); ok('kept what was bought', G.gold === paid); ok('and after coming back', await visit() === first); SHOP.dealt = 0; P.querySelector('#shop-leave').click();
+      // a save from before he waited, and a hero who begins on floor 6, still find something to buy
+      delete G.stock; ok('no wares kept', (await visit()).length > 20); SHOP.dealt = 0; P.querySelector('#shop-leave').click();
+      const [m] = him(); spawnMonster('orc', m.x, m.y); const e = ENEMIES.at(-1); beginFight(false, e); interactDecor(m); ok('no trade in a fight', !overlayOpen()); FIGHT = null; ENEMIES = [];
+      ITEMS_ON = []; PZ = []; DECOR = him(); stairPrompt(); ok('he is not a chest left unopened', /Floor cleared/.test(P.textContent)); quiet(); loadFloor(3); quiet(); done(); return `${n} floors, at most ${far} steps away`;
+    }); await p.waitForTimeout(1500); return r; // long enough to be drawn, and for the floor to be painted ahead
+  },
   async 'a click on the bar never reaches the map behind it'({ open }) {
     const p = await arena(open, 4); await p.evaluate(() => { window.leaks = 0; const h = handleClick; handleClick = (...a) => { leaks++; h(...a); }; const { foe } = kit(); beginFight(false, foe('ogre', 4, 0)); updateSidebar(); });
     const n = await p.locator('#hud-acts [data-i]').count(); for (let i = 0; i < Math.min(n, 5); i++) await p.locator('#hud-acts [data-i]').nth(i).click();
