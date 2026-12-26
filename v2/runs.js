@@ -37,6 +37,15 @@ function showRuns(){ // what the title screen offers
   document.getElementById('btn-daily').textContent=runIn(DAILY_KEY)?'📅 Continue daily':'📅 Daily challenge';
 }
 
+// ── NOWHERE TO SAVE ── some browsers, and some private windows, keep nothing for the game. Say so while it still matters.
+const NO_SAVE='This browser is not letting the game save. You can play, but your hero is lost when you close or reload the page.';
+let SAVES=(()=>{try{localStorage.setItem('dreadlich_v2_try','1');const ok=localStorage.getItem('dreadlich_v2_try')==='1';localStorage.removeItem('dreadlich_v2_try');return ok;}catch(e){return false;}})(),toldNoSave=false;
+function saveFailed(){ // a save was refused: from the start, or because the browser has run out of room
+  SAVES=false;if(toldNoSave)return;toldNoSave=true;msg(NO_SAVE,'warn');
+}
+function showSaving(){const n=document.getElementById('save-note');n.style.display=SAVES?'none':'';n.textContent=SAVES?'':NO_SAVE;}
+addEventListener('beforeunload',e=>{if(!SAVES&&G&&G.cls&&!gameOver&&!STALE)e.preventDefault();}); // the browser asks before the page goes
+
 // ── ANOTHER TAB ──
 function overtaken(name){ // another tab has saved over this run (or ended it, if there is no name)
   STALE={name};const el=document.getElementById('tab-note');
@@ -54,4 +63,4 @@ addEventListener('storage',e=>{ // only ever told of what other tabs do
 
 // Dailies used to share the one place. Give an unfinished one its own.
 (function(){const r=runIn(SAVE_KEY);if(r&&r.daily&&!runIn(DAILY_KEY)){try{localStorage.setItem(DAILY_KEY,localStorage.getItem(SAVE_KEY));localStorage.removeItem(SAVE_KEY);}catch(e){}}})();
-showRuns();
+showRuns();showSaving();

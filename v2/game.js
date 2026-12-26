@@ -2521,7 +2521,7 @@ function saveGame(key=slotKey()){
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null,trail:null,trailEnd:0})),
       items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
     localStorage.setItem(key,JSON.stringify(data));
-  }catch(e){}
+  }catch(e){saveFailed();}
 }
 function clearSave(key=slotKey()){if(STALE)return;try{localStorage.removeItem(key);}catch(e){}}
 function loadGame(key=SAVE_KEY){

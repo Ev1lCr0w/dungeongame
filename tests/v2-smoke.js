@@ -453,19 +453,20 @@ const checks = {
       const p = await arena(open, 0, { ...devices['iPhone 13'], viewport: { width, height }, defaultBrowserType: undefined });
       const bad = await p.evaluate(async () => {
         const { foe } = kit(), bad = [], say = (n, v) => { if (!v) bad.push(n); }, P = document.getElementById('generic-panel'), q = s => P.querySelector(s), at = e => e.getBoundingClientRect(), tap = s => q(s).click();
-        const whole = n => { // nothing but the list may scroll, and Close is always there to press
+        const whole = async n => { await null; await null; // names become icons before the screen is drawn
+          // nothing but the list may scroll, and Close is always there to press
           say(n + ': the panel scrolls', P.scrollHeight <= P.clientHeight + 1 && P.scrollWidth <= P.clientWidth + 1); const c = at(q('#inv-close')); say(n + ': Close is out of reach', c.top > 0 && c.bottom <= innerHeight && c.height >= 44);
           for (const e of P.querySelectorAll('button')) { const r = at(e); if (r.width < 44 || r.height < 44) say(n + ': too small to tap, ' + e.className, false); }
           const i = q('.pk-info'), a = q('.pk-acts'); say(n + ': words under the buttons', i.scrollHeight <= i.clientHeight + 1 && (at(i).bottom <= at(a).top + 1 || i.lastElementChild.getBoundingClientRect().bottom <= at(a).top + 1));
         };
-        G.inv = {}; openInventory(); whole('empty'); closeGeneric();
-        G.inv = { 'Health Potion': 2, 'Iron Helm': 1, 'Leather Boots': 1 }; G.hp = 5; openInventory(); whole('a few'); say('a few things scroll', q('.pk-list').scrollHeight <= q('.pk-list').clientHeight + 1);
-        tap('[data-item="Iron Helm"]'); say('a tap put it on', !G.equip.helm); whole('picked'); tap('#pk-do'); say('Equip', G.equip.helm === 'Iron Helm' && overlayOpen()); tap('[data-slot="helm"]'); say('a tap took it off', G.equip.helm === 'Iron Helm'); tap('#pk-do'); say('Take off', !G.equip.helm);
+        G.inv = {}; openInventory(); await whole('empty'); closeGeneric();
+        G.inv = { 'Health Potion': 2, 'Iron Helm': 1, 'Leather Boots': 1 }; G.hp = 5; openInventory(); await whole('a few'); say('a few things scroll', q('.pk-list').scrollHeight <= q('.pk-list').clientHeight + 1);
+        tap('[data-item="Iron Helm"]'); say('a tap put it on', !G.equip.helm); await whole('picked'); tap('#pk-do'); say('Equip', G.equip.helm === 'Iron Helm' && overlayOpen()); tap('[data-slot="helm"]'); say('a tap took it off', G.equip.helm === 'Iron Helm'); tap('#pk-do'); say('Take off', !G.equip.helm);
         tap('[data-tab="supplies"]'); tap('[data-item="Health Potion"]'); say('a tap drank it', G.inv['Health Potion'] === 2 && overlayOpen()); tap('#pk-do'); say('Drink', G.inv['Health Potion'] === 1 && G.hp > 5 && !overlayOpen()); await kit().settled();
         for (const b of Object.keys(ITEMS)) { G.inv[b] = 2; if (ITEMS[b].slot) for (const r of ['rare', 'legendary']) { let n = makeVariant(b, r); G.inv[n] = 1; for (let i = 0; i < 3; i++) { n = upgradedName(n) || n; G.inv[n] = 1; } } }
         for (const s of ['shield', 'armor', 'helm', 'cloak', 'boots', 'ring', 'amulet']) equipItem(Object.keys(G.inv).filter(n => ITEMS[n].slot === s).sort((a, b) => b.length - a.length)[0]);
-        openInventory(); whole('full'); const L = () => q('.pk-list'); L().scrollTop = 200; const was = L().scrollTop, it = [...P.querySelectorAll('.pk-item')].find(e => at(e).top > at(L()).top && at(e).bottom < at(L()).bottom) || q('.pk-item'); it.click(); const now = L().scrollTop; tap('#pk-do'); say('the list jumped from ' + now + ' to ' + L().scrollTop, was > 0 && Math.abs(L().scrollTop - now) < 90);
-        const longest = packItems('gear').sort((a, b) => b.length - a.length)[0]; [...P.querySelectorAll('.pk-item')].find(e => e.dataset.item === longest).click(); whole('the longest name'); closeGeneric();
+        openInventory(); await whole('full'); const L = () => q('.pk-list'); L().scrollTop = 200; const was = L().scrollTop, it = [...P.querySelectorAll('.pk-item')].find(e => at(e).top > at(L()).top && at(e).bottom < at(L()).bottom) || q('.pk-item'); it.click(); const now = L().scrollTop; tap('#pk-do'); say('the list jumped from ' + now + ' to ' + L().scrollTop, was > 0 && Math.abs(L().scrollTop - now) < 90);
+        const longest = packItems('gear').sort((a, b) => b.length - a.length)[0]; [...P.querySelectorAll('.pk-item')].find(e => e.dataset.item === longest).click(); await whole('the longest name'); closeGeneric();
         busy = false; beginFight(false, foe('ogre', 1, 3)); FIGHT.bonus = false; openInventory(); tap('[data-item="Health Potion"]'); say('drank with no bonus action', q('#pk-do').disabled); closeGeneric(); FIGHT.bonus = true; openInventory(); tap('[data-item="Health Potion"]'); tap('#pk-do'); say('the bonus action is still there', !FIGHT || !FIGHT.bonus);
         return bad;
       });
@@ -741,6 +742,16 @@ const checks = {
     await p.evaluate(() => { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); d.g.daily = true; localStorage.setItem(SAVE_KEY, JSON.stringify(d)); }); await back(); assert.deepStrictEqual([await held(), await held('daily')], [null, 'Bram']);
     for (const bad of ['{not json', '{"v":1,"g":{}}', '{"v":1,"g":{"name":"X","cls":"fighter","floor":3}}']) { await p.evaluate(b => { localStorage.setItem(SAVE_KEY, b); }, bad); await back(); assert.strictEqual(await p.evaluate(() => document.getElementById('btn-continue').offsetParent), null, 'a broken save offers nothing'); }
   },
+  async 'where nothing can be saved, it says so'({ open }) {
+    for (const [how, code] of [['refuses to store', () => { Storage.prototype.setItem = () => { throw new DOMException('no', 'QuotaExceededError'); }; }], ['refuses any access', () => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } }); }]]) {
+      const c = await open('v2.html'), p = await c.context().newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(code); await p.goto(c.url()); await p.waitForTimeout(400);
+      assert.match(await p.innerText('#save-note'), /not letting the game save/, how); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; saveGame(); saveGame(); });
+      assert.strictEqual(await p.evaluate(() => [...document.querySelectorAll('.msg')].filter(m => /not letting the game save/.test(m.textContent)).length), 1, how + ': said once in the dungeon'); await p.evaluate(() => { tryMove(1, 0); openInventory(); closeGeneric(); openSettings(); closeGeneric(); });
+      assert.strictEqual(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }), true, how + ': asks before you leave'); assert.deepStrictEqual(errs, [], how); await p.close({ runBeforeUnload: false });
+    }
+    const p = await open('v2.html'); assert.strictEqual(await p.evaluate(() => getComputedStyle(document.getElementById('save-note')).display), 'none'); await newHero(p); assert.deepStrictEqual(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return [e.defaultPrevented, SAVES]; }), [false, true], 'and otherwise keeps quiet');
+    await p.evaluate(() => { while (DLG) endDialogue(); Storage.prototype.setItem = () => { throw new Error('full'); }; saveGame(); }); assert.match(await p.innerText('#msg-log'), /not letting the game save/, 'also when the room runs out midway');
+  },
   async 'two tabs cannot quietly undo each other'({ open }) {
     const p = await open('v2.html'); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); G.name = 'Mira'; G.level = 9; ENEMIES = []; saveGame(); }); const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForTimeout(400); const note = t => t.evaluate(() => getComputedStyle(document.getElementById('tab-note')).display !== 'none'), kept = () => p.evaluate(() => runIn(SAVE_KEY));
     await q.click('#btn-continue'); await q.waitForTimeout(300); await q.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; G.gold = 555; saveGame(); }); await p.waitForTimeout(200); assert.deepStrictEqual([await note(p), await note(q)], [true, false], 'the older tab is told');
@@ -750,6 +761,7 @@ const checks = {
   },
   async 'a phone on its side keeps its view'({ open }) {
     const out = []; for (const d of ['iPhone 13', 'iPhone SE', 'Pixel 5']) {
+      const t = await open('v2.html', { ...devices[d + ' landscape'], defaultBrowserType: undefined }); assert.deepStrictEqual(await t.evaluate(() => { for (const [i, w] of [['btn-continue', '▶ Continue — Mira · Floor 8 · Lv 12'], ['btn-winner', 'New Game+2 with Mira']]) { const b = document.getElementById(i); b.style.display = ''; b.textContent = w; } SAVES = false; showSaving(); return [...document.querySelectorAll('#s-title h1,#s-title .btn,#save-note')].filter(e => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }).map(e => e.id || e.tagName); }), [], d + ': the title screen');
       const p = await arena(open, 5, { ...devices[d + ' landscape'], defaultBrowserType: undefined }); await p.evaluate(() => { const { foe } = kit(); OPTS.tips = false; G.level = 17; G.classLevels = { cleric: 17 }; G.path = { cleric: 'light' }; G.powers = ['Flame Strike', 'Hold Foe', 'Life Ward']; recalcFeats(); G.slots = G.maxSlots = 13; G.tools = { lantern: true, bombs: true, hook: true }; Object.keys(ITEMS).filter(k => /throw|scroll/.test(ITEMS[k].use)).forEach(k => G.inv[k] = 1); beginFight(false, foe('ogre', 3, 0)); updateSidebar(); }); await p.waitForTimeout(150);
       const m = await p.evaluate(() => { const box = e => e.getBoundingClientRect(), hud = box(document.getElementById('hud')), B = [...document.querySelectorAll('#hud-face,#hud-hp,#hud-res>div,#hud-acts button,#btn-end')].map(e => [e.id || e.textContent, box(e)]), bad = []; for (const [n, r] of B) { if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(n + ' off screen'); for (const [k, s] of B) if (k !== n && r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) bad.push(n + ' over ' + k); } return { bad, bar: hud.height, of: innerHeight, tall: Math.min(...[...document.querySelectorAll('#hud-acts button,#btn-end')].map(e => box(e).height)) }; });
       assert.deepStrictEqual(m.bad, [], d); assert(m.bar < m.of * .28, `${d}: the bar takes ${m.bar} of ${m.of}`); assert(m.tall >= 44, d + ': buttons too low to tap'); out.push(`${d} ${Math.round(m.bar)}/${m.of}`);
@@ -820,7 +832,7 @@ if (require.main === module) (async () => {
   const run = async ([name, fn]) => {
     const errs = [], ctxs = [];
     const open = async (f, o = {}) => { const c = await b.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block', ...o }); ctxs.push(c); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.stack)); await p.goto(base + f, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400); return p; };
-    try { const note = await Promise.race([fn({ open }), new Promise((_, no) => setTimeout(no, 50000, new Error('timed out')))]); assert.deepStrictEqual(errs, []); console.log('ok   ' + name + (note ? ' (' + note + ')' : '')); }
+    try { const note = await Promise.race([fn({ open }), new Promise((_, no) => setTimeout(no, 100000, new Error('timed out')))]); assert.deepStrictEqual(errs, []); console.log('ok   ' + name + (note ? ' (' + note + ')' : '')); }
     catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.message + '\n' + errs.join('\n')).slice(0, 900)); }
     await Promise.all(ctxs.map(c => c.close()));
   };
