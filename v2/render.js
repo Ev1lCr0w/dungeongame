@@ -268,6 +268,7 @@ function render(ts){
   const bb=document.getElementById('boss-bar'),bv=ENEMIES.find(e=>!e.dead&&e.boss&&VIS[e.y]&&VIS[e.y][e.x]);
   if(bv){if(bb.style.display!=='block')bb.style.display='block';const n=document.getElementById('bb-name');if(n.textContent!==bv.name)n.textContent=bv.name;{const J=document.getElementById('bb-jars'),n=bv.finalBoss?souls().length:0;if(J.dataset.n!==String(n)){J.dataset.n=n;J.textContent='🏺'.repeat(n);J.title=`${n} soul jars`;}}document.getElementById('bb-fill').style.width=Math.max(0,bv.hp/bv.maxHp*100)+'%';}
   else if(bb.style.display!=='none')bb.style.display='none';
+  if(bv&&miniT<=1&&MOBILE&&!document.body.classList.contains('lowbar')){const L=document.getElementById('msg-log'),t=L.offsetTop+L.offsetHeight+4;bb.style.top=t>106?t+'px':'';} // a tall bit of news pushes the name down, not under
   if(--miniT<=0){miniT=8;drawMinimap();}
   if(QUEUED&&!busy){const q=QUEUED;QUEUED=null;if(performance.now()-q.at<160)q.act(q.dx,q.dy);}
   if(WALK&&!busy&&!DLG&&!overlayOpen()&&strideLeft(G)<2)walkTick();

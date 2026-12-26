@@ -213,6 +213,19 @@ const checks = {
       if (own !== [BIOMES['Stone Halls'].kind, 'Stone Halls', ART_SCALE].join()) throw new Error('painting ahead changed the floor being played');
     });
   },
+  async 'time turned back does not lose a fallen hero, and one who rests stays at rest'({ open }) {
+    const p = await arena(open, 0); await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), f = { id: 'tom', name: 'Old Tom', race: 'human', cls: 'fighter', sex: 'm', diff: 'normal', floor: 7, by: 'a rat', look: { weapon: 'Longsword' }, prizes: ['Iron Helm'], items: {} };
+      G.ng = 1; G.floor = 7; G.relics = G.relicsOn = ['hourglass']; G.xp = -1e9; keepFallen({ 7: f, 3: { ...f, id: 'ann', floor: 3 } }); const e = spawnRisen(fallenOn(7), G.x + 1, G.y); foe('orc', 5, 0); wakeRisen(e); await settled();
+      damageEnemy(e, 99999, 'physical'); ok('at rest', !fallenOn(7)); turnGlass(); await settled(); ok('back, and on the list', ENEMIES.some(q => q.risen) && fallenOn(7).id === 'tom' && fallenOn(3).id === 'ann');
+      damageEnemy(ENEMIES.find(q => q.risen), 99999, 'physical'); ok('beaten again', !fallenOn(7) && !!fallenOn(3)); done();
+    });
+  },
+  async 'a foe\'s name keeps clear of the news, on phones'({ open }) {
+    const p = await arena(open, 0, { ...devices['iPhone 13'], defaultBrowserType: undefined }); const clear = async (n, say) => { await p.evaluate(say); await p.waitForTimeout(700); const r = await p.evaluate(() => ['msg-log', 'boss-bar'].map(i => { const q = document.getElementById(i).getBoundingClientRect(); return [q.top, q.bottom, q.height]; })); assert(r[1][2] > 10, 'no name shown'); assert(r[0][1] <= r[1][0] + 1, `${n}: news ends at ${r[0][1]}, the name starts at ${r[1][0]}`); return r[1][0]; };
+    const long = await clear('long news', () => { const { foe } = kit(); const e = foe('vampire', 0, 3); e.boss = true; e.introShown = true; for (let i = 0; i < 4; i++) msg('Blue floor is where you can go. Dotted orange is where foes can reach you.', 'magic'); });
+    await clear('short news', () => { document.getElementById('msg-log').innerHTML = ''; msg('Yes.', 'sys'); }); return Math.round(long) + 'px down at most';
+  },
   async 'a turn is a move, an action and a bonus action'({ open }) {
     const p = await arena(open, 0);
     return p.evaluate(async () => {

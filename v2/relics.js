@@ -83,7 +83,7 @@ function turnGlass(){
   if(busy||gameOver||!FIGHT||DLG||overlayOpen()||glassSpent()||!PAST.length)return;
   const was=PAST[0];takeUp(JSON.parse(was.s));G.glassAt=G.floor+'/'+(G.ng||0);PAST=[];
   if(FIGHT)FIGHT.over=false;G.rx=G.x;G.ry=G.y;TAPPED=null;KEYFOE=null;CHAIN=null;MIRRORED=null;
-  VIS=computeFOV(G.x,G.y);enterFloor();sfx('spell',{id:'teleport'});flash(G.x,G.y,'#9fd0ff',9,1.6);flashBanner('Time turns back','#9fd0ff');msg('The sand runs upward. It is your last turn again.','magic');
+  stillThere();VIS=computeFOV(G.x,G.y);enterFloor();sfx('spell',{id:'teleport'});flash(G.x,G.y,'#9fd0ff',9,1.6);flashBanner('Time turns back','#9fd0ff');msg('The sand runs upward. It is your last turn again.','magic');
   updateSidebar();refreshView();saveGame();
 }
 

@@ -20,7 +20,7 @@
   - Barbarian: sweeps every tile beside them.
   - Rogue: vanishes, then strikes on marked tiles.
   - Ranger: shoots along a marked line.
-  - Wizard: burns marked tiles, and the fire stays.
+  - Wizard: burns marked tiles, and the fire stays (except on floor 1, where it would burn a new hero to death).
   - Cleric: prays to heal. Any hit breaks the prayer.
   - Paladin: raises a smite. The next blow lands double, unless you step away.
 - Beaten, they are at rest for good, and you choose one of up to three pieces they wore. If they had found nothing, they leave one Rare piece.

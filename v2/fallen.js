@@ -14,6 +14,9 @@ function fallenAll(){
 }
 const fallenOn=floor=>fallenAll()[floor]||null;
 function keepFallen(all){try{localStorage.setItem(FALLEN_KEY,JSON.stringify(all));return true;}catch(e){return false;}}
+function stillThere(){ // time turned back: whoever stands here again is on the list again
+  const e=ENEMIES.find(q=>q.risen&&!q.dead),n=Math.min(9,G.floor),all=fallenAll();if(!e||all[n])return;all[n]=e.risen;keepFallen(all);
+}
 function layToRest(id){const all=fallenAll();for(const n in all)if(all[n].id===id)delete all[n];keepFallen(all);}
 
 const worth=(n,def)=>(({legendary:2,rare:1})[def.rarity]||0)*10+(+(n.match(/\+(\d+)$/)||[0,0])[1]);
@@ -31,7 +34,7 @@ function rememberFallen(){ // as the hero dies. Null if nothing could be kept
 const lookOfFallen=f=>f?{race:f.race,cls:f.cls,sex:f.sex,...f.look}:{race:'human',cls:'fighter',sex:'m',weapon:'Longsword'};
 
 // ── THE RISEN ── one waits on its floor, kneeling, until you come close
-const RISEN_HP=[25,43,116,172,218,258,218,264,238]; // floors 1 to 9. Its strength is this run's, never the old hero's
+const RISEN_HP=[23,43,116,172,218,258,218,264,238]; // floors 1 to 9. Its strength is this run's, never the old hero's
 MONSTERS.risen={name:'Risen Hero',glyph:'🧟',col:'#8dffb8',hp:'1d1',ac:12,atk:4,dmg:'1d6',xp:90,gold:[10,20],save:{dex:2,con:2},undead:true,boss:true,tier:9};
 BEAST.risen='zombie';
 function spawnRisen(f,x,y){
@@ -111,7 +114,7 @@ function risenAct(e,p,cb){ // true if this was its own
     else{e.smiting=true;spawnParticle(G.x,G.y,'#ffe08a',18,1.8);enemyAttack(e,()=>{e.smiting=false;cb();});}
     return true;
   }
-  if(p.k==='blaze'){areaAttack(e,p,()=>{p.tiles.map(XY).forEach(([x,y])=>pour(x,y,'fire',2));cb();});return true;}
+  if(p.k==='blaze'){areaAttack(e,p,()=>{if(G.floor>1)/* it would burn a new hero to death */p.tiles.map(XY).forEach(([x,y])=>pour(x,y,'fire',2));cb();});return true;}
   if(p.k==='vanish'){
     e.from=[e.x,e.y];spawnParticle(e.x,e.y,'#8a7d9a',30,2);sfx('spell',{id:'teleport',at:e});if(inView(e))msg(`The ${e.name} is gone. Leave the marked tiles!`,'warn');
     e.x=e.y=e.rx=e.ry=-9;e.trail=null;e.trailEnd=0;e.pinned=0;e.veiled=true;setTimeout(cb,220*RUSH);return true; // off the map: nothing can see, reach or hit it
