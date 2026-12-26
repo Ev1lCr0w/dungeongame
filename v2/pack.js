@@ -16,6 +16,9 @@ function packItems(tab){ // gear by where it is worn, best first; supplies by ki
     return p.slot?at(DOLL_ORDER,p.slot)-at(DOLL_ORDER,q.slot)||gearScore(b)-gearScore(a)||(a<b?-1:1):at(SUPPLY_ORDER,p.type)-at(SUPPLY_ORDER,q.type)||all.indexOf(a)-all.indexOf(b);});
 }
 
+const packUpgrade=()=>packItems('gear').some(isUpgrade); // is anything in the bag better than what you wear?
+const BAG_UP='<span class="bag-up">⬆</span>';
+
 // ── WHAT GEAR WOULD CHANGE ──
 const signed=n=>(n<0?'-':'+')+Math.abs(n);
 function gearTotals(){
@@ -59,11 +62,14 @@ function packAction(){ // → {label, off, note, run} for whatever is picked
 }
 const itemKind=it=>it.rarity?it.rarity[0].toUpperCase()+it.rarity.slice(1)+' '+(it.type||'').toLowerCase():it.type||'';
 const heading=(pic,name,kind,col)=>`<div class="pk-what"><span class="pk-pic">${pic}</span><div><h3${col?` style="color:${col}"`:''}>${name}</h3><p class="pk-kind">${kind}</p></div></div>`;
-function thingWords(n,have,note,diff){ // a thing by name: what it is, what it does, what it would change
-  const it=ITEMS[n]||{};
+const wornDesc=n=>(ITEMS[n]||{}).desc||(G.weapon&&n===G.weapon.name?`${G.weapon.dmg} damage`:'');
+const sideOf=(n,kind)=>{const it=ITEMS[n]||{};return `<div class="pk-side"><p class="pk-kind">${kind}</p><div class="pk-what"><span class="pk-pic">${it.sym||SLOT_ICONS[it.slot]||SLOT_ICONS.weapon}</span><h3${it.rarity?` style="color:${it.col}"`:''}>${n}</h3></div><p>${wornDesc(n)}</p></div>`;};
+function thingWords(n,have,note,diff,vs){ // a thing by name: what it is, what it does, what it would change. vs: beside what you wear now
+  const it=ITEMS[n]||{},old=vs&&it.slot&&wornIn(it.slot);
+  if(old)return `<div class="pk-vs">${sideOf(old,it.slot==='weapon'?'In your hand':'Worn now')}${sideOf(n,itemKind(it)+(have?', '+have:''))}</div>${diff}${note?`<p>${note}</p>`:''}`; // side by side
   return heading(it.sym||SLOT_ICONS[it.slot]||'',n,itemKind(it)+(have?', '+have:''),it.rarity&&it.col)+`<p>${(it.desc||'').replace(' (click distant foes)','')}${it.use==='heal'?` You have ${G.hp} of ${G.maxHp}.`:''}${note?' '+note:''}</p>${diff||''}`;
 }
-function wearWords(n){const it=ITEMS[n],old=it&&it.slot&&wornIn(it.slot);return it&&it.slot?`<p class="pk-diff"><i>${old?`Instead of ${old}:`:'If you put it on:'}</i> ${gearChange(it.slot,n)}</p>`:'';}
+function wearWords(n){const it=ITEMS[n],old=it&&it.slot&&wornIn(it.slot);return it&&it.slot?`<p class="pk-diff"><i>${old?'If you swap:':'If you put it on:'}</i> ${gearChange(it.slot,n)}</p>`:'';}
 function packAbout(){ // the words for whatever is picked
   const {item,slot}=PACK.pick||{},n=slot?wornIn(slot):item,act=packAction();
   if(!PACK.pick){
@@ -73,7 +79,7 @@ function packAbout(){ // the words for whatever is picked
   if(!n){const fit=packItems('gear').filter(k=>ITEMS[k].slot===slot).length;
     return `<div class="pk-what"><span class="pk-pic empty">${SLOT_ICONS[slot]}</span><div><h3>No ${slot}</h3><p class="pk-kind">Nothing worn here</p></div></div><p>${fit?`${fit===1?'One thing':fit+' things'} in your pack will fit.`:'Nothing in your pack fits here yet.'}</p>`;}
   const it=ITEMS[n]||{},have=slot?(slot==='weapon'?'in your hand':'worn'):G.inv[n]>1?`you have ${G.inv[n]}`:isUpgrade(n)?'an upgrade':'';
-  return thingWords(n,have,act.note?`<b class="${act.off?'down':''}">${act.note}</b>`:'',slot?slot==='weapon'?'':`<p class="pk-diff"><i>If you take it off:</i> ${gearChange(slot,null)}</p>`:wearWords(n));
+  return thingWords(n,have,act.note?`<b class="${act.off?'down':''}">${act.note}</b>`:'',slot?slot==='weapon'?'':`<p class="pk-diff"><i>If you take it off:</i> ${gearChange(slot,null)}</p>`:wearWords(n),!slot);
 }
 
 // ── DRAWING IT ──
@@ -81,7 +87,7 @@ function drawPack(again){ // again: something was equipped or taken off, so keep
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel'),was=again&&p.querySelector('.pk-list'),top=was?was.scrollTop:0;
   if(!again){
     PACK.pick=null;PACK.said='';p.className='panel fit pack';const gear=packItems('gear');
-    PACK.tab=FIGHT?'supplies':gear.some(isUpgrade)?'gear':PACK.tab;if(!packItems(PACK.tab).length)PACK.tab=PACK.tab==='gear'&&packItems('supplies').length?'supplies':'gear';
+    PACK.tab=FIGHT?'supplies':packUpgrade()?'gear':PACK.tab;if(!packItems(PACK.tab).length)PACK.tab=PACK.tab==='gear'&&packItems('supplies').length?'supplies':'gear';
   }
   const t=gearTotals(),slotHTML=s=>{const n=wornIn(s),it=ITEMS[n],up=n?smithLevel(n):0;
     return `<button class="pd-slot${n?'':' empty'}" data-slot="${s}" style="${it&&it.rarity?`border-color:${it.col}`:n?'border-color:var(--border2)':''}" aria-label="${attr(s+': '+(n||'nothing'))}"><span class="ic">${it&&it.sym||SLOT_ICONS[s]}</span><span class="lb">${s}</span>${up?`<span class="pk-n">+${up}</span>`:''}</button>`;};

@@ -1,6 +1,6 @@
 // Depths of the Dread Lich — offline cache
 importScripts('./v2/sounds.js'); // the list of recordings
-const CACHE = 'dreadlich-v30';
+const CACHE = 'dreadlich-v31';
 const AUDIO = 'dreadlich-audio-1'; // kept from one version to the next: raise the number when a recording changes
 const RECORDINGS = [...Object.entries(SOUNDS.fx).flatMap(([id, n]) => Array.from({ length: n }, (_, i) => `${id}-${i}`)),
   ...SOUNDS.beds.map(b => 'bed-' + b), ...SOUNDS.music.map(m => 'music-' + m)].map(f => `./v2/audio/${f}.mp3`);
