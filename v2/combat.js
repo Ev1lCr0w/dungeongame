@@ -117,6 +117,7 @@ function layPools(){
 const noticeRange=e=>e.boss?8:Math.max(2,5-Math.max(-1,Math.floor(mod(G.stats.dex)/2))-(G.cls.id==='rogue'?1:0)+(G.cls.id==='paladin'?1:0));
 function noticeCheck(){
   if(gameOver||G.hp<=0)return;
+  risenNotice();
   const n=ENEMIES.filter(e=>!e.dead&&!e.aware&&!e.asleep&&!e.flees&&sees(e)&&dist(e,G)<=noticeRange(e)+(FIGHT?2:0));
   if(!n.length)return;
   n.forEach(e=>{e.aware=true;spawnText(e.x,e.y-.6,'!','#ffb02e',24);});

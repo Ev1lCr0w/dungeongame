@@ -88,6 +88,7 @@ function monArt(e){ // → [id, options, scale]
   if(/dragon$/.test(e.id))return['dragon',{breath:e.breathType},e.guardian?1.16:.94];
   if(e.id==='wyrmling')return['wyrmling',{breath:'poison'},.5];
   if(e.id==='wraith'&&e.name==='Doppelganger')return['doppel',{},1];
+  if(e.id==='risen')return['risen',{look:lookOfFallen(e.risen)},1];
   if(e.mini)return[e.id,{},1.5];
   return[e.id,e.id==='lich'?{phase:e.p3?3:e.p2?2:1}:{},MON_SCALE[e.id]||1];
 }
@@ -115,6 +116,7 @@ function drawEnemy(e){
   if(!e.decoy)castShadow(X,Y+1,(id==='dragon'?60*sc:id==='lich'?34:id==='ogre'||id==='troll'?25:id==='wyrmling'?30:18));
   if(e.throat){const [tx,ty]=mv.at.n2?spot('n2',4,-6):[X,Y-66*sc-(e.air||0)];GLOWQ.push({x:tx,y:ty,r:34+6*Math.sin(torchPhase*5),col:'#ffb52e',a:.85},{x:tx,y:ty,r:13,col:'#fff2c0',a:.9});}
   if(e.plan&&e.plan.k==='breath'&&id==='dragon'){const m=flip?-1:1,g=DRAKES[e.breathType].g,[tx,ty]=spot('head',24,3);GLOWQ.push({x:tx,y:ty,r:30+12*Math.sin(torchPhase*6),col:g,a:.8});if(R0()<.4)PARTICLES.push({x:tx+m*(20+R0()*50)*sc,y:ty+(R0()-.5)*30*sc,vx:-m*1.6,vy:.1,life:.5,col:g,r:2.6,k:'mote'});}
+  if(e.risen)GLOWQ.push({x:X,y:Y-34,r:46,col:'#8dffb8',a:.3+.08*Math.sin(torchPhase*2)});
   if(e.lit)GLOWQ.push({x:X,y:Y-34,r:52,col:'#ffe08a',a:.5});
   if(e.guard)GLOWQ.push({x:X,y:Y-34,r:46,col:'#7fb3e8',a:.3});
   if(e.elite)floorRing(X,Y,27,AFFIXES[e.elite].col,.75+.2*Math.sin(torchPhase*3+seed));

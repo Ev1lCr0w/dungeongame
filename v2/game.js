@@ -1092,7 +1092,7 @@ function damageEnemy(e,dmg,type){
   const tc=ELEM_COL[type]||'#ff9b8d';
   spawnText(e.x,e.y,`-${dmg}`,tc,20);
   spawnParticle(e.x,e.y,tc,10);
-  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);}
+  if(e.hp<=0)killEnemy(e);else{say(e,'hurt',{wait:.07});takeWing(e);mistForm(e);splitLich(e);if(e.hoard)wakeHoard(e);wakeRisen(e);}
 }
 
 function killEnemy(e){
@@ -1102,7 +1102,7 @@ function killEnemy(e){
   G.kills=(G.kills||0)+1;
   award('first_blood');
   if(e.id==='goblin'&&statBump('goblinKills')>=25)award('goblin_bane');
-  if(/dragon/i.test(e.name)&&statBump('dragonKills')>=5)award('dragonslayer');
+  if(!e.risen&&/dragon/i.test(e.name)&&statBump('dragonKills')>=5)award('dragonslayer');
   GHOSTS.push({e,glyph:e.glyph,x:e.x,y:e.y,t:1,big:e.big});
   spawnParticle(e.x,e.y,e.col,24,2.4);
   spawnText(e.x,e.y,'☠','#fff',26);
@@ -1770,7 +1770,7 @@ function loadFloor(floor){
     }
   }
   if(PET)DECOR=DECOR.filter(d=>d.type!=='wolfcage');
-  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();dealDaily(floor+200);layPits(floor);freeDice();
+  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();layFallen(floor);dealDaily(floor+200);layPits(floor);freeDice();
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();

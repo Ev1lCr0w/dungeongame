@@ -39,6 +39,13 @@ async function newHero(p, cls = 0, race = 0, start = '#btn-begin') {
 }
 const CLEAR = () => { while (DLG) endDialogue(); closeGeneric(); busy = false; };
 
+// puts a fallen hero on a floor, as a death would have
+const FELL = (floor, o = {}) => {
+  const items = {}, prizes = o.prizes || ['Legendary Tower Shield', 'Rare Iron Helm']; for (const n of prizes) { const m = n.match(/^(Rare|Legendary) (.*)$/); if (m) makeVariant(m[2], m[1].toLowerCase()); items[n] = { ...ITEMS[n] }; }
+  const cls = o.cls || 'fighter', f = { id: 'f' + floor + Math.random(), name: o.name || 'Bram', race: o.race || 'dwarf', cls, sex: 'm', diff: 'normal', floor, by: 'an Ogre', look: { weapon: CLASS_BY_ID[cls].weapon.name, shield: prizes[0] || null, armor: null, helm: prizes[1] || null, cloak: null, boots: null }, prizes, items };
+  keepFallen({ ...fallenAll(), [floor]: f }); return f;
+};
+
 // a bare floor with nobody on it, and a few helpers for the checks that run inside the page
 async function arena(open, cls, opt) {
   const p = await open('v2.html', opt); await newHero(p, cls);
@@ -957,6 +964,49 @@ const checks = {
   async 'fallen: not from an overtaken tab'({ open }) {
     const p = await open('v2.html'); await newHero(p);
     assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); STALE = { name: 'x' }; doom(); return [localStorage.getItem('dreadlich_v2_fallen'), rememberFallen()]; }), [null, null]);
+  },
+  async 'fallen: waits on the right floor'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 4);
+    assert.deepStrictEqual(await p.evaluate(() => { const n = f => { const S = new Set(); for (let i = 0; i < 20; i++) { loadFloor(f); while (DLG) endDialogue(); S.add(ENEMIES.filter(e => e.risen).length); } return [...S]; }; return [3, 4, 5].map(n); }), [[0], [1], [0]]);
+  },
+  async 'fallen: never in a daily'({ open }) {
+    const p = await open('v2.html'); await newHero(p, 0, 0, '#btn-daily'); await p.evaluate(CLEAR);
+    await p.evaluate('window.shot=()=>{const o=[];for(let f=1;f<10;f++){loadFloor(f);while(DLG)endDialogue();o.push(JSON.stringify([MAP,ENEMIES.map(e=>[e.id,e.x,e.y,e.name]),ITEMS_ON,DOORS,DECOR.map(d=>[d.type,d.x,d.y])]));}return o;}');
+    const a = await p.evaluate(() => shot()); for (let f = 1; f < 10; f++) await p.evaluate(FELL, f); const b = await p.evaluate(() => shot());
+    assert.strictEqual(await p.evaluate(() => Object.keys(fallenAll()).length), 9); a.forEach((s, i) => assert(s === b[i], 'floor ' + (i + 1)));
+  },
+  async 'fallen: always there, never in the way'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); for (let f = 1; f < 10; f++) await p.evaluate(FELL, f);
+    const r = await p.evaluate(() => {
+      const bad = [], real = carveRoom; let rooms = 0;
+      for (const cramped of [false, true]) for (let f = 1; f < 10; f++) for (let i = 0; i < 40; i++) {
+        carveRoom = cramped ? () => null : real; loadFloor(f); while (DLG) endDialogue(); const L = ENEMIES.filter(e => e.risen), e = L[0], tag = `floor ${f}${cramped ? ', cramped' : ''}`;
+        if (L.length !== 1) { bad.push(tag + ': ' + L.length + ' of them'); continue; } if (!cramped && roomOf(e.x, e.y)) rooms++;
+        if (!floorTile(e.x, e.y) || pitAt(e.x, e.y) || decorAt(e.x, e.y) || dist(e, G) < 3) bad.push(tag + ': a bad spot');
+        const S = new Set([K(G.x, G.y)]), q = [[G.x, G.y]]; let out = false, met = false; while (q.length) { const [x, y] = q.pop(); if (MAP[y][x] === T.STAIR) out = true; for (const [a, b] of N4) { const X = x + a, Y = y + b, k = K(X, Y), d = decorAt(X, Y); if (X === e.x && Y === e.y) { met = true; continue; } if (S.has(k) || MAP[Y][X] === T.WALL || PITS.has(k) || (d && d.solid && !/barrel|crate|coffin/.test(d.type))) continue; S.add(k); q.push([X, Y]); } }
+        if (!out) bad.push(tag + ': in the way of the stairs'); if (!met) bad.push(tag + ': out of reach');
+      }
+      carveRoom = real; return { bad: [...new Set(bad)], rooms };
+    });
+    assert.deepStrictEqual(r.bad, []); assert(r.rooms > 300, 'a room of their own: ' + r.rooms + ' of 360'); return r.rooms + ' of 360 in a room of their own';
+  },
+  async 'fallen: strength is this run\'s'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); const look = () => p.evaluate(() => { loadFloor(6); while (DLG) endDialogue(); const e = ENEMIES.find(e => e.risen); return [e.maxHp, e.ac, e.atk, e.dmg, e.bonusDmg]; });
+    await p.evaluate(FELL, 6); const a = await look(); await p.evaluate(() => { const all = fallenAll(); Object.assign(all[6], { level: 17, maxHp: 400, cls: 'wizard', diff: 'hard' }); keepFallen(all); }); assert.deepStrictEqual(await look(), a);
+    await p.evaluate(() => { G.diff = 'hard'; }); const h = await look(); assert.strictEqual(h[0], Math.floor(a[0] * 1.2)); await p.evaluate(() => { G.diff = 'normal'; G.ng = 1; }); assert((await look())[0] > a[0] * 1.4);
+  },
+  async 'fallen: kneels until you come close'({ open }) {
+    const p = await arena(open, 0); await p.evaluate(FELL, 1); await p.evaluate(async () => {
+      const { ok, done, settled } = kit(), put = d => { ENEMIES = []; FIGHT = null; busy = false; G.x = G.rx = 20; G.y = 16; spawnRisen(fallenOn(1), 20 + d, 16); VIS = computeFOV(G.x, G.y); return ENEMIES[0]; };
+      let e = put(4); ok('named', e.name === 'Risen Bram'); tryMove(1, 0); await settled(); ok('at 3 tiles, still kneeling', dist(e, G) === 3 && e.asleep && !FIGHT); tryMove(1, 0); await settled(); ok('at 2 tiles, up', !e.asleep && e.aware && !!FIGHT); ok('no surprise', !e.surprised);
+      e = put(6); damageEnemy(e, 1, 'fire'); ok('struck from afar', !e.asleep && e.aware && !!FIGHT);
+      e = put(6); beginFight(true, e); damageEnemy(e, 1, 'physical'); ok('an arrow is no ambush', !e.surprised && !!e.plan); e = put(3); MAP[16][22] = T.WALL; buildWallDeco(); G.x = 21; VIS = computeFOV(21, 16); noticeCheck(); ok('not through a wall', e.asleep); done();
+    });
+  },
+  async 'fallen: survives a save'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 2); const look = () => p.evaluate(() => { const e = ENEMIES.find(e => e.risen); return e && [e.kneel, e.asleep, e.name, heroKey(monArt(e)[1].look), e.risen.prizes.map(n => !!(ITEMS[n] && ITEMS[n].slot && ITEMS[n].rarity))]; });
+    await p.evaluate(() => { loadFloor(2); while (DLG) endDialogue(); saveGame(); }); const a = await look(); assert.deepStrictEqual([a[0], a[1], a[4]], [true, true, [true, true]]); assert(a[3].includes('dwarf|fighter|m|') && a[3].includes('Tower Shield'));
+    await p.evaluate(() => localStorage.removeItem('dreadlich_v2_fallen')); await p.reload(); await p.waitForTimeout(400); await p.evaluate(() => loadGame()); assert.deepStrictEqual(await look(), a);
   },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
