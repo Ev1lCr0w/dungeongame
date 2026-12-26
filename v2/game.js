@@ -2510,12 +2510,12 @@ function flashBanner(text,col){
 // ── MID-RUN SAVE / CONTINUE (localStorage) ──
 const SAVE_KEY='dreadlich_v2_save'; // v1 and v2 runs never touch each other
 const WON_KEY='dreadlich_v2_won'; // the last hero to win waits here, apart from the run in progress
-function saveGame(key=SAVE_KEY){
-  if(gameOver||!G.cls)return;
+function saveGame(key=slotKey()){
+  if(gameOver||!G.cls||(STALE&&key!==WON_KEY))return;
   try{
     const extra={};
     for(const k in ITEMS)if(!BASE_ITEM_KEYS.has(k))extra[k]=ITEMS[k];
-    const data={v:1,
+    const data={v:1,tab:TAB,
       g:{...G,race:G.race.id,cls:G.cls.id,lunge:null},
       map:MAP,rooms:ROOMS,explored:EXPLORED,
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null,trail:null,trailEnd:0})),
@@ -2523,7 +2523,7 @@ function saveGame(key=SAVE_KEY){
     localStorage.setItem(key,JSON.stringify(data));
   }catch(e){}
 }
-function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+function clearSave(key=slotKey()){if(STALE)return;try{localStorage.removeItem(key);}catch(e){}}
 function loadGame(key=SAVE_KEY){
   try{
     const data=JSON.parse(localStorage.getItem(key)||'null');
@@ -2552,8 +2552,8 @@ function loadGame(key=SAVE_KEY){
     document.getElementById('floor-banner').textContent=G.floor===10?"⚜ The Lich's Sanctum ⚜":`Floor ${G.floor} of 10 · ${THEME.name}`;
     updateSidebar();
     refreshView();
-    if(key===SAVE_KEY&&G.floor===10&&!ENEMIES.some(e=>e.finalBoss)){setTimeout(victory,500);return true;} // he fell just as the page closed
-    if(key===SAVE_KEY&&owed().length)setTimeout(askOwed,600);
+    if(key!==WON_KEY&&G.floor===10&&!ENEMIES.some(e=>e.finalBoss)){setTimeout(victory,500);return true;} // he fell just as the page closed
+    if(key!==WON_KEY&&owed().length)setTimeout(askOwed,600);
     msg(`Welcome back, ${G.name}. The dungeon remembers…`,'loot');
     armHintAutoHide();if(!render._started){render._started=true;requestAnimationFrame(render);}
     return true;
@@ -2898,6 +2898,7 @@ function startGame(){
 //  INPUT BINDINGS
 // ═══════════════════════════════════════════════════════════════
 document.addEventListener('keydown',e=>{
+  if(STALE)return; // another tab has this run now
   // don't hijack keys while typing in a text field
   const ae=document.activeElement;
   if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable))return;
@@ -3014,6 +3015,7 @@ let MOBILE=false;
 function detectMobile(){
   MOBILE=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<=820;
   document.body.classList.toggle('mobile',MOBILE);
+  document.body.classList.toggle('lowbar',MOBILE&&innerWidth>innerHeight&&innerHeight<=500); // a phone on its side
   if(canvas){resizeCanvas();updateCamera();updateSidebar();}
 }
 // build the mobile action cluster to match the current hero (mirrors the sidebar act-bar)
@@ -3032,20 +3034,20 @@ function setupMobile(){
 //  WIRE UP
 // ═══════════════════════════════════════════════════════════════
 let DAILY_PENDING=false;
-document.getElementById('btn-begin').onclick=()=>{
+document.getElementById('btn-begin').onclick=()=>askFirst(SAVE_KEY,()=>{
   DAILY_PENDING=false;
   srand((Date.now()%2147483647)>>>0);
   document.getElementById('s-title').style.display='none';
   document.getElementById('s-create').style.display='block';
   buildCreate();
-};
-document.getElementById('btn-daily').onclick=()=>{
+});
+document.getElementById('btn-daily').onclick=()=>askFirst(DAILY_KEY,()=>{
   DAILY_PENDING=true;
   srand(todaySeed()); // everyone gets today's dungeon
   document.getElementById('s-title').style.display='none';
   document.getElementById('s-create').style.display='block';
   buildCreate();
-};
+});
 document.getElementById('btn-back').onclick=()=>{
   document.getElementById('s-create').style.display='none';
   document.getElementById('s-title').style.display='flex';
@@ -3068,13 +3070,7 @@ function armHintAutoHide(){
   hintBox.classList.add('hidden'); // the tips do the telling now; the list waits behind its button
 }
 const contBtn=document.getElementById('btn-continue');
-(function refreshContinue(){
-  try{
-    const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-    if(d&&d.g){contBtn.style.display='';contBtn.textContent=`▶ Continue — ${d.g.name} · Floor ${d.g.floor} · Lv ${d.g.level}`;}
-  }catch(e){}
-})();
-contBtn.onclick=()=>{if(!loadGame()){clearSave();contBtn.style.display='none';alert('That save could not be loaded.');}};
+contBtn.onclick=()=>resume(SAVE_KEY); // see runs.js
 
 bindCanvas();
 setupMobile();

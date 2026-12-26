@@ -9,6 +9,7 @@ function markPicks(root){root.querySelectorAll(PICKS).forEach(el=>{
   const ok=!el.classList.contains('disabled')&&el.style.pointerEvents!=='none';el.setAttribute('role','button');el.tabIndex=ok?0:-1;if(!ok)el.setAttribute('aria-disabled','true');
   if(el.classList.contains('pcard'))el.setAttribute('aria-pressed',el.classList.contains('sel'));});}
 function pickKeys(e){
+  if(STALE)return;
   const panel=document.getElementById('generic-panel'),open=overlayOpen(),make=document.getElementById('s-create');
   const root=open?panel:make.offsetParent!==null||getComputedStyle(make).display!=='none'?make:null;if(!root)return;
   const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;

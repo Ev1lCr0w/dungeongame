@@ -41,11 +41,10 @@ function clearWinner(){try{localStorage.removeItem(WON_KEY);}catch(e){}}
 function showWinner(){ // the way back in, on the title screen
   const w=winner(),b=document.getElementById('btn-winner');b.style.display=w?'':'none';if(!w)return;
   b.textContent=`New Game+${(w.ng||0)+1} with ${w.name}`;
-  b.onclick=()=>{
-    if(localStorage.getItem(SAVE_KEY)&&!confirm('You have another run in progress. Starting New Game+ will replace it. Go on?'))return;
+  b.onclick=()=>askFirst(w.daily?DAILY_KEY:SAVE_KEY,()=>{
     if(!loadGame(WON_KEY)){alert('That hero could not be loaded.');clearWinner();showWinner();return;}
     ENEMIES=[];FIGHT=null;while(DLG)endDialogue();startNewGamePlus();
-  };
+  },`Start New Game+ with ${plain(w.name)}`);
 }
 
 // ── WHO WAITS ── '@' marks one of the three who guarded your tools

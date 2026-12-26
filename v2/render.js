@@ -21,7 +21,7 @@ function resizeCanvas(){
   ART_SCALE=Math.max(1,Math.ceil(ZOOM*DPR*4)/4);
   mini.width=MW*4;mini.height=MH*4;miniT=0;
 }
-function updateCamera(){tCamX=G.x*TS+TS/2-VW/2;tCamY=G.y*TS+TS/2-VH/2-8+(MOBILE?34:46)/ZOOM; // leave room for the bar
+function updateCamera(){tCamX=G.x*TS+TS/2-VW/2;tCamY=G.y*TS+TS/2-VH/2-8+(document.body.classList.contains('lowbar')?18:MOBILE?34:46)/ZOOM; // leave room for the bar
   const L=typeof FIGHT!=='undefined'&&FIGHT?ENEMIES.filter(e=>alert(e)&&inView(e)):[];if(!L.length)return;
   // in a fight, lean toward the foes without losing sight of the hero
   const lean=(v,m)=>Math.max(-m,Math.min(m,v*.6)),mid=k=>(Math.min(...L.map(e=>e[k]))+Math.max(...L.map(e=>e[k])))/2-G[k];
