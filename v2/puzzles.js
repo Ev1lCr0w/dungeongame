@@ -197,8 +197,8 @@ const MINI={
 };
 function spawnMini(tool,x,y){
   const m=MINI[tool],late=G.floor-TOOLS[tool].floor;spawnMonster(m.id,x,y);const e=ENEMIES[ENEMIES.length-1];
-  const hp=Math.floor(m.hp*(1+.13*late)*(G.diff==='hard'?1.2:1)*(1+.45*(G.ng||0)));
-  Object.assign(e,{name:m.name,hp,maxHp:hp,ac:m.ac,dmg:m.dmg,atk:m.atk+Math.floor((G.floor+1)/3)+(G.ng||0),col:m.col,boss:true,mini:tool,elite:undefined,loot:null,lifeSteal:false,undead:false,xp:90*G.floor,gold:[10*G.floor,20*G.floor]});
+  const hp=Math.floor(m.hp*(1+.13*late)*(G.diff==='hard'?1.2:1)*(1+.45*climb()));
+  Object.assign(e,{name:m.name,hp,maxHp:hp,ac:m.ac,dmg:m.dmg,atk:m.atk+Math.floor((G.floor+1)/3)+climb(),col:m.col,boss:true,mini:tool,elite:undefined,loot:null,lifeSteal:false,undead:false,xp:90*G.floor,gold:[10*G.floor,20*G.floor]});
 }
 function miniPlan(e){ // each fights with the tool you are about to win
   const see=los(e.x,e.y,G.x,G.y),d=dist(e,G);e.planned=(e.planned||0)+1;
@@ -240,7 +240,7 @@ function tickBombs(){
 function blowUp(b){
   spawnExplosion(b.x,b.y,2,'#ffb04a');sfx('fire',{id:'explosion',at:b});shake=Math.max(shake,14);
   const dmg=(roll('3d6')+G.floor*2)*flaskX();
-  [...ENEMIES].forEach(e=>{if(!e.dead&&dist(e,b)<=1)damageEnemy(e,e.mini==='bombs'?dmg*2:dmg,'physical');});
+  [...ENEMIES].forEach(e=>{if(!e.dead&&dist(e,b)<=1&&!wields(e,'satchel'))damageEnemy(e,e.mini==='bombs'?dmg*2:dmg,'physical');});
   if(dist(G,b)<=1&&G.hp>0&&!relic('satchel')){LAST_HIT='a bomb';const d=saveForHalf(dmg,rollSavePlayer('dex',13));if(d>0)damagePlayer(d);}
   const n=DECOR.length;DECOR=DECOR.filter(d=>!(d.type==='boulder'&&dist(d,b)<=1));if(DECOR.length<n)msg('Stone bursts apart.','loot');
   DECOR.filter(d=>d.interact==='smash'&&d.type!=='oilbarrel'&&dist(d,b)<=1).forEach(d=>{DECOR=DECOR.filter(q=>q!==d);if(RAND()<.5)dropNear(d.x,d.y,pick(['Health Potion','Antidote',"Alchemist's Fire",'Flask of Oil']));});

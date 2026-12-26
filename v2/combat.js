@@ -191,6 +191,7 @@ function planFor(e){
   e.held=false;
   const d=dist(e,G),see=sees(e),r=RAND();
   e.plan={k:'melee'};
+  if(e.finalBoss)thieve(e);if(e.shade){e.plan=shadePlan(e);return;}
   if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;breathIn(e);return;}}
   {const m=deepPlan(e);if(m){e.plan=m;return;}}
   if(e.mini){const m=miniPlan(e);if(m)e.plan=m;return;}
@@ -219,6 +220,7 @@ function planTag0(e){ // → [icon, words, colour]
   if(p.k==='hook')return['🪝',`drags you in, ${n}`,hot];
   if(p.k==='flee')return['🏃','flees',warm];
   if(p.k==='guard')return['🛡','guards',cool];
+  if(p.k==='shoot'&&e.shade)return['🏹',`shoots ${n}, twice`,hot];
   if(p.k==='shoot')return['🗡',`throws ${n}`,hot];
   if(p.k==='bolt')return['💀',`bolt ${span(boltDice(e),Math.floor((e.bonusDmg||0)/2)).join('–')}`,hot];
   if(VIEW.can.get(e))return[e.lifeSteal?'🩸':e.id==='orc'?'🪓':'⚔',`${PLAN_WORDS[e.id]||(p.k==='charge'?'charges':'hits')} ${n}`,hot];
@@ -297,7 +299,7 @@ function foeTurn(e,cb){
   if(!FIGHT&&e.hunter){stalk(e,cb);return;}
   if(!FIGHT||!e.aware){if(RAND()<(inView(e)?.25:.4))enemyWander(e);cb();return;}
   const p=e.plan||{k:'melee'};e.plan=null;
-  if(deepAct(e,p,cb))return;
+  if(shadeAct(e,p,cb)||deepAct(e,p,cb))return;
   if(BOMBS.length&&dodgeBlast(e,cb))return;
   if(e.aloft){drakeAct(e,p.tiles?p:drakePlan(e)||{k:'dive',dmg:'3d10+8',tiles:around(G,1)},cb);return;}
   if(p.tiles){areaAttack(e,p,cb);return;}
@@ -356,7 +358,7 @@ function fleeTurn(e,cb){
 }
 // an attack on tiles, not on people: anyone standing there takes it
 function areaAttack(e,p,cb){
-  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',hurl:'hurls the boulder',lunge:'bursts from the wall',storm:'calls down a storm of souls'}[p.k];
+  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word=p.word||{breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',hurl:'hurls the boulder',lunge:'bursts from the wall',storm:'calls down a storm of souls'}[p.k];
   if(p.k==='breath')e.breathWait=3;if(p.k==='blast')e.blastWait=3;
   if(p.k==='smash'){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1};}
   msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'||p.k==='hurl'?'hit':p.el==='fire'?'fire':'spell',areaSound(e,p));shake=Math.max(shake,9);
@@ -365,7 +367,7 @@ function areaAttack(e,p,cb){
   const base=roll(p.dmg)+(e.bonusDmg||0);
   [...ENEMIES].forEach(o=>{if(o!==e&&!o.dead&&S.has(K(o.x,o.y))){msg(`The ${o.name} is caught in it!`,'loot');damageEnemy(o,Math.floor(base*.7),p.el||'physical');}});
   if(S.has(K(G.x,G.y))&&G.hp>0){
-    LAST_HIT=`the ${e.name}'s ${{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm',hurl:'boulder',lunge:'lunge'}[p.k]}`.replace("the Vol'","Vol'");
+    LAST_HIT=`the ${e.name}'s ${p.hit||{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm',hurl:'boulder',lunge:'lunge'}[p.k]}`.replace("the Vol'","Vol'");
     const saved=rollSavePlayer(p.k==='blast'||p.k==='storm'?'con':'dex',10+(e.save.con||3));
     let d=p.k==='smash'||p.k==='breath'||p.k==='dive'||p.k==='hurl'||p.k==='lunge'?saveForHalf(base,saved):saved?Math.floor(base/2):base;
     if(p.el)d=ward(d);
@@ -389,6 +391,7 @@ function fightRound(){
   Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false,ghost:false});FIGHT.round++;powerRound();
   G.hidden=G.disengaged=false;
   noticeCheck();
+  callPack();
   FIGHT.lost=ENEMIES.some(e=>alert(e)&&sees(e))?0:FIGHT.lost+1;
   if(fightOver())return;
   if(FIGHT.lost>=3){ENEMIES.forEach(e=>e.aware=false);endFight('You have slipped away. They lose your trail.');return;}

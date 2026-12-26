@@ -17,8 +17,8 @@ function settleIn(ids,r){ // put a group down together
 // armour is heavy by now: foes down here hit truer, and fall sooner
 function toughen(e){e.hp=e.maxHp=Math.ceil(e.maxHp*.9);e.atk+=G.floor-2;e.bonusDmg+=[3,9,17,25][G.floor-6];if(G.ng)again(e);}
 function layDeep(floor){
-  const D=DEEP[floor],last=ROOMS[ROOMS.length-1],guard=floor===7||floor===9;
-  const rooms=shuffle(ROOMS.slice(1).filter(r=>!(guard&&r===last))),want=G.ng?ngGroups(D):shuffle([...D.groups]).slice(0,D.n),mine=[];
+  const D=DEEP[floor],last=ROOMS[ROOMS.length-1],guard=floor===7||floor===9,shut=guard||(floor===8&&harder(2)&&!!G.past);
+  const rooms=shuffle(ROOMS.slice(1).filter(r=>!(shut&&r===last))),want=G.ng?ngGroups(D):shuffle([...D.groups]).slice(0,D.n),mine=[];
   if(D.hoard)layHoard(rooms.sort((a,b)=>b.w*b.h-a.w*a.h).splice(0,1)[0],pick(D.hoard));
   if(D.hoard)shuffle(rooms);
   if(D.lone)want.push([pick(D.lone)]);
@@ -162,6 +162,7 @@ function deepNotes(I,e){
   if(gone(e)&&(I.using==='Lantern'||(e.walled&&I.using==='Hookshot')))I.notes.push(e.walled?'Drives it out, stunned.':'Forces it back into shape, stunned.');
   if(!I.ok&&gone(e)){I.pct=I.dmg=undefined;I.notes=[];} // no odds on what cannot be hit
   if(e.id==='vampire'&&!e.misted&&knows('coffin')&&coffinOf(e))I.notes.push('Its coffin is still whole.');
+  shadeNotes(I,e);
   if(e.id==='troll'&&!e.fell&&knows('troll'))I.notes.push('Fire would keep it down.');
 }
 

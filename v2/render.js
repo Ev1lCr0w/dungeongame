@@ -83,11 +83,12 @@ function dust(x,y){for(let i=0;i<3;i++)PARTICLES.push({x:x*TS+TS/2+(R0()-.5)*16,
 
 // ── WHO STANDS WHERE ──
 const MON_SCALE={ogre:1.02,troll:1.04,lich:1.34,mindflayer:1.02,vampire:1.02,rat:.92,bat:.9,wolf:.92};
-const HEAD_H={rat:34,bat:62,goblin:58,tgoblin:62,skeleton:74,zombie:72,orc:74,ogre:78,wraith:72,doppel:72,troll:80,mindflayer:80,vampire:80,mimic:50,lich:104,wyrmling:104,wolf:56};
+const HEAD_H={shade:76,rat:34,bat:62,goblin:58,tgoblin:62,skeleton:74,zombie:72,orc:74,ogre:78,wraith:72,doppel:72,troll:80,mindflayer:80,vampire:80,mimic:50,lich:104,wyrmling:104,wolf:56};
 function monArt(e){ // → [id, options, scale]
   if(/dragon$/.test(e.id))return['dragon',{breath:e.breathType},e.guardian?1.16:.94];
   if(e.id==='wyrmling')return['wyrmling',{breath:'poison'},.5];
   if(e.id==='wraith'&&e.name==='Doppelganger')return['doppel',{},1];
+  if(e.id==='shade')return['shade',{h:e.shade&&e.shade.h},1.12];
   if(e.mini)return[e.id,{},1.5];
   return[e.id,e.id==='lich'?{phase:e.p3?3:e.p2?2:1}:{},MON_SCALE[e.id]||1];
 }
@@ -122,7 +123,7 @@ function drawEnemy(e){
   e.air=(e.air||0)+((e.aloft?84:0)-(e.air||0))*Math.min(1,.09*FRAME);const lift=lift0+e.air;
   const o={flip,s:sc,sx:b.sx,a:e.mist?.3:e.asleep?.8:id==='wraith'||id==='doppel'?.9:1};if(b.rot)o.rot=b.rot;
   if(e.flash>.45)o.white='#fff2dc';
-  const p=drawFigure(D,mv.at,x,y-lift,o,torchOn(e,false,FRAME));if(!e.asleep&&!b.rot)figureGlows(p,mv.at,x,y-lift,o,.8+.2*Math.sin(torchPhase*2.6+seed));
+  const p=(id==='shade'?drawShade(e,D,mv.at,x,y-lift,o,torchOn(e,false,FRAME)):drawFigure(D,mv.at,x,y-lift,o,torchOn(e,false,FRAME)));if(!e.asleep&&!b.rot)figureGlows(p,mv.at,x,y-lift,o,.8+.2*Math.sin(torchPhase*2.6+seed));
   const top=y-lift-(id==='dragon'?112*sc:HEAD_H[id]||70)*(id==='dragon'?1:sc);
   if(e.hp<e.maxHp&&!(e.boss&&big))BARS.push({x:X,y:top-8,w:e.boss?64:38,f:e.hp/e.maxHp,c:e.boss?'#e08a2e':'#c9302f'});
   if(e.asleep&&!FIGHT)BARS.push({icon:'💤',x:X+16,y:top-4-Math.sin(torchPhase)*4});

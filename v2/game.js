@@ -1087,7 +1087,7 @@ function damageEnemy(e,dmg,type){
   else if(e.vuln&&e.vuln===type){dmg=Math.ceil(dmg*1.5);spawnText(e.x,e.y-0.6,'WEAK!','#ffd34d',15);}
   if(type==='fire'&&e.fireResist)dmg=Math.floor(dmg/2);
   if(e.burnStops&&(type==='fire'||type==='acid'))e.scorched=true;
-  dmg=opened(e,dmg);
+  dmg=shadeMirror(e,opened(e,dmg),type);
   e.hp-=dmg;
   e.flash=1;e.hitShake=6;
   const tc=ELEM_COL[type]||'#ff9b8d';
@@ -1135,7 +1135,7 @@ function killEnemy(e){
   else if(RAND()<.25){dropItem(e.x,e.y,RAND()<.5?'Health Potion':'Scroll of Healing');}
   if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
   if(e.finalBoss){ENEMIES=ENEMIES.filter(q=>!q.decoy);setTimeout(()=>victory(),900);return;}
-  toll(e);
+  shadeFalls(e);toll(e);
   if(e.mini)miniDown(e);if(G.ng)ngSpoils(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
@@ -1795,7 +1795,7 @@ function spawnMonster(id,x,y){
   // the deeper you go, the hardier they breed
   const deep=Math.max(0,G.floor-2);
   hp=Math.floor(hp*(1+0.08*deep));
-  const ng=G.ng||0;
+  const ng=climb();
   if(ng)hp=Math.floor(hp*(1+0.45*ng)); // New Game+ scaling
   ENEMIES.push({...def,id,x,y,aware:!!FIGHT,rx:x,ry:y,hp,maxHp:hp,flash:0,hitShake:0,gold:def.gold});
   {const m=ENEMIES[ENEMIES.length-1];m.atk+=Math.floor((G.floor+1)/3);m.bonusDmg=Math.floor(G.floor*G.floor*0.11+G.floor*0.9);m.xp=Math.floor(m.xp*1.2);} // few, but every blow counts
@@ -2640,6 +2640,7 @@ const ACHV=[
   {id:'four_deaths',name:'Four Funerals',emoji:'☠️',desc:"Beat Vol'tharix without breaking a single jar."},
   {id:'hardcore_win',name:'Iron Legend',emoji:'💀',desc:'Win a Hardcore run.'},
   {id:'ng_plus',name:'Again!',emoji:'🔁',desc:'Begin a New Game+.'},
+  {id:'circle',name:'Unbroken Circle',emoji:'💍',desc:'Win New Game+5.'},
 ];
 function achvLoad(){try{return JSON.parse(localStorage.getItem('dnd_achv')||'{}');}catch(e){return{};}}
 function award(id){
@@ -2670,7 +2671,7 @@ function startNewGamePlus(){
 function beginAgain(){
   award('ng_plus');
   gameOver=false;
-  G.ng=(G.ng||0)+1;
+  G.ng=(G.ng||0)+1;setRules();
   G.maxSlots=spellSlotsFor(G);G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;G.conds=[];
   resetClassUses();
   if(PET){PET.hp=PET.maxHp;PET.downed=false;}
@@ -2688,7 +2689,7 @@ function saveRun(result){
   try{
     const runs=runsLoad();
     const clsStr=Object.keys(G.classLevels).map(id=>`${CLASS_BY_ID[id].name} ${G.classLevels[id]}`).join('/');
-    runs.unshift({n:G.name,race:G.race.name,cls:clsStr,lvl:G.level,floor:G.floor,xp:G.xp,gold:G.gold,kills:G.kills||0,result,cause:result==='died'?(G.diedTo||LAST_HIT):'',diff:G.diff||'normal',daily:!!G.daily,date:new Date().toISOString().slice(0,10)});
+    runs.unshift({n:G.name,race:G.race.name,cls:clsStr,lvl:G.level,floor:G.floor,xp:G.xp,gold:G.gold,kills:G.kills||0,result,cause:result==='died'?(G.diedTo||LAST_HIT):'',diff:G.diff||'normal',ng:G.ng||0,daily:!!G.daily,date:new Date().toISOString().slice(0,10)});
     localStorage.setItem('dnd_runs',JSON.stringify(runs.slice(0,20)));
   }catch(e){}
 }
@@ -2753,7 +2754,7 @@ function doom(){
   wireShareBtn('dm-share','died');
 }
 function victory(){
-  if(gameOver)return;G.offer=null;saveGame(WON_KEY);gameOver=true;sfx('victory');
+  if(gameOver)return;G.offer=null;climbed();saveGame(WON_KEY);gameOver=true;sfx('victory');
   award('lichslayer');if(!G.jarsBroken)award('four_deaths');
   if(G.diff==='hard')award('hardcore_win');
   saveRun('won');clearSave();

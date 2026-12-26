@@ -4,7 +4,7 @@
 //  Each changes how you fight. Owned for good, two worn at a time, swapped only between fights.
 //  On the hero: G.relics (owned), G.relicsOn (worn), G.relicOffer {ng, L} (the three on sale this run).
 // ═══════════════════════════════════════════════════════════════
-const RELIC_COST=[1500,2500,4000],RELICS_WORN=2,CROWN_PER=500,CROWN_MOST=20;
+const RELIC_COST=[1500,2500,4000],CROWN_PER=500,CROWN_MOST=20;
 const RELICS={ // id: name, worth (its price, by place in RELIC_COST), what it does, tool it needs
   chain:{name:'Long Chain',worth:0,tool:'hook',about:'Your Hookshot reaches twice as far, and you strike the foe at the end of it.'},
   ember:{name:'Ember Heart',worth:0,about:'Fire never harms you. Start a turn standing in it, and it mends you.'},
@@ -17,7 +17,7 @@ const RELICS={ // id: name, worth (its price, by place in RELIC_COST), what it d
 };
 const relicAbout=id=>{const a=RELICS[id].about;return typeof a==='function'?a():a;};
 const ownsRelic=id=>!!G.relics&&G.relics.includes(id);
-const relic=id=>!!G.relicsOn&&G.relicsOn.includes(id); // worn, and so at work
+const relic=id=>!!G.relicsOn&&G.relicsOn.includes(id)&&G.stolen!==id; // worn, and so at work
 
 function relicOffer(){ // one of each price where he has it; the same three all run. Asked for while the day's dice are out
   if(!G.ng)return [];
@@ -32,7 +32,7 @@ function relicOffer(){ // one of each price where he has it; the same three all 
 const relicPrice=id=>RELIC_COST[RELICS[id].worth];
 function wearRelic(id,on){ // → words to say
   const L=(G.relicsOn||[]).filter(k=>k!==id),n=RELICS[id].name;
-  if(on){if(L.length>=RELICS_WORN)return '';L.push(id);}
+  if(on){if(L.length>=relicsMax())return '';L.push(id);}
   G.relicsOn=L;updateSidebar();saveGame();return on?`You wear the ${n}.`:`The ${n} is in your pack.`;
 }
 
@@ -96,13 +96,14 @@ function shopRelics(){ // he takes gold for these, whatever he takes for the res
     return {key:'relic'+id,attr:`data-relic="${id}"`,sym:relicBig(id),name:RELICS[id].name,col:'#4f8f86',cost:own?'yours':goldTag(c),can:can||own,verb:own?'':`Buy ${goldTag(c)}`,
       about:()=>relicWords(id,own||can?'':`<b class="down">${shortBy2(c)}</b>`),
       run(){if(ownsRelic(id)||G.gold<c)return '';G.gold-=c;G.relics=[...(G.relics||[]),id];sfx('buy');hear('levelup');msg(`The ${RELICS[id].name} is yours.`,'loot');
-        return (G.relicsOn||[]).length<RELICS_WORN?wearRelic(id,true):'It is yours. You wear two already: change them in your pack.';}};});
+        return (G.relicsOn||[]).length<relicsMax()?wearRelic(id,true):`It is yours. You wear ${countWord(relicsMax())} already: change them in your pack.`;}};});
 }
 const packRelics=()=>[...(G.relics||[])].sort((a,b)=>relic(b)-relic(a)); // worn first
 function relicAction(id){
+  if(G.stolen===id)return {note:"Vol'tharix has it. Break a soul jar to get it back."};
   if(FIGHT)return {note:'You can change relics only between fights.'};
   if(relic(id))return {label:'Take off',run(){PACK.said=wearRelic(id,false);PACK.pick=null;drawPack(true);}};
-  const full=(G.relicsOn||[]).length>=RELICS_WORN;return {label:'Wear',off:full,note:full?'You wear two already. Take one off first.':'',run(){PACK.said=wearRelic(id,true);PACK.pick=null;drawPack(true);}};
+  const full=(G.relicsOn||[]).length>=relicsMax();return {label:'Wear',off:full,note:full?`You wear ${countWord(relicsMax())} already. Take one off first.`:'',run(){PACK.said=wearRelic(id,true);PACK.pick=null;drawPack(true);}};
 }
 
 // ── WHAT THEY LOOK LIKE ── in the 36 box every item is painted in

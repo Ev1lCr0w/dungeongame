@@ -6,7 +6,7 @@ module.exports = { functions };
 // Main.html is the frozen classic. v2 may differ from it only in these functions: a surprise here is a mistake.
 const CHANGED = new Set([
   // drawing and interface
-  'showDlgLine', 'loadGame', 'openSettings', 'openInventory', 'closeGeneric', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
+  'showDlgLine', 'saveRun', 'loadGame', 'openSettings', 'openInventory', 'closeGeneric', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
@@ -749,6 +749,38 @@ const checks = {
       const here = DECOR.some(d => d.type === 'merchant'); visitMerchant(); const a = see(); shopRelics()[0].run(); closeGeneric(); busy = false; showShop(() => {}); const b = see(); closeGeneric(); busy = false; loadFloor(7); while (DLG) endDialogue(); visitMerchant(); const c = see(); return [here, a, b, c, G.relics];
     });
     assert(r[0], 'he is not there'); assert.strictEqual(r[1].length, 3); assert.deepStrictEqual([r[2], r[3], r[4]], [r[1], r[1], [r[1][0]]]);
+  },
+  async 'each New Game+ adds its threat, and none before its time'({ open }) {
+    const p = await open('v2.html'); await newHero(p); const r = await p.evaluate(() => {
+      while (DLG) endDialogue(); G.metMerchant = true; G.tools = { lantern: 1, bombs: 1, hook: 1 }; G.level = 17; G.classLevels = { [G.cls.id]: 17 }; G.hp = G.maxHp = 300; G.curses = Object.keys(CURSES).slice(0, 4); G.relics = ['mirror', 'bell', 'ember']; G.relicsOn = ['mirror', 'ember']; const out = {}, shade = () => ENEMIES.find(e => e.shade), hp = () => { ENEMIES = []; const r0 = roll; roll = () => 100; spawnMonster('troll', G.x, G.y); toughen(ENEMIES[0]); roll = r0; const v = ENEMIES[0].hp; ENEMIES = []; return v; };
+      for (const ng of [0, 1, 2, 4, 5, 6]) { G.ng = ng; const news = newsHTML(); beginAgain(); while (DLG) endDialogue(); loadFloor(8); while (DLG) endDialogue(); const s = shade(); out[G.ng] = { rules: G.rules, shade: s ? [s.guardian, s.shade.relics.join(), s.hp > G.maxHp, dist(s, (() => { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === T.STAIR) return { x, y }; })()) <= 2] : null, news: news.split('<p>').length - 1, max: relicsMax(), hp: hp() }; }
+      G.rules = undefined; G.ng = 3; loadFloor(8); out.old = [!!shade(), harder(3), relicsMax(), newsHTML().split('<p>').length - 1]; return out;
+    });
+    assert.strictEqual(r[1].shade, null); assert.deepStrictEqual(r[2].shade, [true, 'mirror,ember', true, true]); assert.deepStrictEqual([r[1].news, r[2].news, r[3].news, r[5].news, r[6].news], [0, 1, 1, 2, 0]) /* from 3 straight to 5: two at once */; assert.deepStrictEqual([r[1].max, r[3].max, r[5].max], [2, 2, 3]);
+    assert(r[1].hp < r[2].hp && r[2].hp < r[3].hp && r[3].hp < r[5].hp && r[5].hp === r[6].hp && r[6].hp === r[7].hp, 'the climb: ' + [1, 2, 3, 5, 6, 7].map(n => r[n].hp)); assert.deepStrictEqual(r.old, [false, false, 2, 3], 'a run already begun changed');
+  },
+  async 'the Shade fights with what is yours, and leaves a relic'({ open }) {
+    for (const cls of [0, 3, 4]) {
+      const p = await arena(open, cls); await p.evaluate(async () => {
+        const { ok, done, settled } = kit(); G.ng = 2; G.rules = 2; G.floor = 8; G.level = 20; G.tools = { lantern: 1, bombs: 1, hook: 1 }; G.relics = ['mirror', 'hourglass']; G.relicsOn = []; G.past = { h: heroNow(), cls: G.cls.id, ranged: !!G.weapon.ranged, relics: ['mirror', 'hourglass'] };
+        const r0 = ROOMS; ROOMS = [{ x: 15, y: 10, w: 20, h: 13, cx: 25, cy: 16 }]; MAP[16][30] = T.STAIR; placeShade(); ROOMS = r0; const e = ENEMIES[0]; ok('placed', e && e.shade && dist(e, { x: 30, y: 16 }) === 1); while (DLG) endDialogue(); e.speech = null; e.introShown = true;
+        beginFight(false, e); const hp0 = G.hp; const seen = new Set(); for (let i = 0; i < 7; i++) { seen.add(e.plan && e.plan.k); G.hp = 900; endTurn(); for (let j = 0; j < 200 && (busy || TURN_PENDING); j++) { while (DLG) endDialogue(); await new Promise(r => setTimeout(r, 25)); } } ok('its own trick: ' + [...seen], seen.has('smash') || seen.has('blast'));
+        G.hp = 900; const h = e.hp; damageEnemy(e, 40, 'arcane'); ok('mirrored once', h - e.hp === 20); await new Promise(r => setTimeout(r, 200)); ok('and it hurt', G.hp < 900); damageEnemy(e, 40, 'arcane'); ok('only once', h - e.hp === 60);
+        e.wasHp = 200; e.maxHp = 400; e.hp = 100; e.stunnedT = 0; await new Promise(r => shadeAct(e, { k: 'melee' }, r)); ok('turned the glass', e.hp === 200 && e.glass);
+        const n = G.relics.length; damageEnemy(e, 9999, 'physical'); ok('a relic', G.relics.length === n + 1 && !ENEMIES.includes(e)); done();
+      });
+    }
+  },
+  async 'a long fight draws a pack, and the lich steals a relic'({ open }) {
+    const p = await arena(open, 0); await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(); G.ng = 4; G.rules = 4; G.floor = 7; for (let x = 36; x < 60; x++) for (let y = 14; y < 18; y++) MAP[y][x] = T.FLOOR; for (let y = 10; y < 24; y++) if (y !== 15) MAP[y][36] = T.WALL;
+      const a = foe('orc', 2, 0); foe('troll', 33, -1); foe('wraith', 32, 0); const [, t, w] = ENEMIES; t.aware = w.aware = a.aware = false; t.gold = [10, 20]; VIS = computeFOV(G.x, G.y); beginFight(false, a);
+      const step = () => { G.hp = 900; FIGHT.round--; fightRound(); }; FIGHT.round = 3; fightRound(); ok('footsteps first', FIGHT.pack === 1 && t.coming && !t.aware); fightRound(); ok('then they come', FIGHT.pack === 2 && t.aware && w.aware && t.gold[1] === 40 && dist(t, G) < 33); fightRound(); ok('once a fight', FIGHT.pack === 2);
+      ENEMIES = []; FIGHT = null; G.rules = 2; const b = foe('orc', 2, 0), c = foe('troll', 33, -1); c.aware = false; beginFight(false, b); FIGHT.round = 6; fightRound(); fightRound(); ok('not before its time', !c.aware && !FIGHT.pack);
+      ENEMIES = []; FIGHT = null; busy = false; G.rules = 4; G.floor = 10; G.relics = ['crown', 'mirror', 'boots']; G.relicsOn = ['crown', 'mirror', 'boots']; for (const x of [20, 21]) DECOR.push({ x, y: 11, type: 'jar', jar: true, soul: true, solid: true }); const L = foe('lich', 3, 0); beginFight(false, L); ok('stolen', G.stolen && !relic(G.stolen) && relicAction(G.stolen).note.includes('jar')); const s = G.stolen; planFor(L); ok('only one', G.stolen === s);
+      saveGame(); ok('saved', JSON.parse(localStorage.getItem(SAVE_KEY)).g.stolen === s); breakJar(souls()[0]); ok('given back', !G.stolen && relic(s));
+      ENEMIES = []; FIGHT = null; DECOR = []; const M = foe('lich', 3, 0); beginFight(false, M); ok('no jars, no theft', !G.stolen); G.rules = 5; G.ng = 5; localStorage.removeItem('dnd_achv'); climbed(); ok('the deed', achvLoad().circle && statsLoad().ngWon === 5); done();
+    });
   },
   async 'every curse bites, and pays'({ open }) {
     const p = await arena(open, 0);
