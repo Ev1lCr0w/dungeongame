@@ -178,20 +178,20 @@ let SLOTS=[];
 function renderActions(){
   SLOTS=slots();const bar=document.getElementById('hud-acts');
   if(MOBILE){renderGroups(bar);return;}
-  BAR=barSlots();const rest=SLOTS.findIndex(s=>s.id==='rest'),more=BAR.length<SLOTS.length-(rest>=0?1:0),lost=more&&SLOTS.find((s,i)=>s.on&&!BAR.includes(i));
-  bar.innerHTML=[...BAR,...(rest>=0?[rest]:[])].map((i,n)=>{const s=SLOTS[i];return `<button class="slot2${s.on?' on':''}${s.off?' off':''}" data-i="${i}" aria-label="${s.name.replace(/"/g,'&quot;')}${s.up?', upgrade inside':''}"><span class="si">${s.icon}</span>${s.up?BAG_UP:''}${s.n!==undefined&&s.n!==''?`<span class="sn2">${s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}${n<10&&s.id!=='rest'?`<span class="sk">${(n+1)%10}</span>`:''}</button>`;}).join('')+(more?`<button class="slot2 more${lost?' on':''}${TRAY==='all'?' open':''}" data-more="1" aria-expanded="${TRAY==='all'}" title="Everything you can do (V)">${lost?`<span class="si">${lost.icon}</span>`:''}<span class="ml">More</span>${SLOTS.some((s,i)=>s.up&&!BAR.includes(i))?BAG_UP:''}</button>`:'');
-  if(TRAY!=='all')return;
-  const t=document.getElementById('hud-tray'),at=t.scrollTop;t.style.display='grid';t.classList.add('all');
-  t.innerHTML=`<div class="trh">Pin what you want on the bar. It holds ${BAR_MAX}.${G.bar&&Object.keys(G.bar).length?' <button class="btn-link" data-unpin="1">Back to the usual</button>':''}</div>`+SLOTS.map((s,i)=>s.id==='rest'?'':`<div class="trw">${trayButton(s,i)}<button class="pin${BAR.includes(i)?' in':''}" data-pin="${s.id.replace(/"/g,'&quot;')}" aria-pressed="${BAR.includes(i)}" aria-label="${BAR.includes(i)?'Take off the bar':'Put on the bar'}: ${s.name.replace(/"/g,'&quot;')}"></button></div>`).join('');t.scrollTop=at;
+  BAR=barSlots();const own=SLOTS.map((s,i)=>i).filter(i=>OWN_PLACE.includes(SLOTS[i].id)),more=BAR.length<SLOTS.length-own.length,lost=more&&SLOTS.find((s,i)=>s.on&&!BAR.includes(i));
+  bar.innerHTML=[...BAR,...own].map((i,n)=>{const s=SLOTS[i];return `<button class="slot2${s.on?' on':''}${s.off?' off':''}" data-i="${i}" aria-label="${s.name.replace(/"/g,'&quot;')}${s.up?', upgrade inside':''}"><span class="si">${s.icon}</span>${s.up?BAG_UP:''}${s.n!==undefined&&s.n!==''?`<span class="sn2">${s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}${s.id==='pack'?'<span class="sk">E</span>':n<Math.min(10,BAR.length)?`<span class="sk">${(n+1)%10}</span>`:''}</button>`;}).join('')+(more?`<button class="slot2 more${lost?' on':''}${TRAY==='all'?' open':''}" data-more="1" aria-expanded="${TRAY==='all'}" title="Everything you can do (V)">${lost?`<span class="si">${lost.icon}</span>`:''}<span class="ml">More</span></button>`:'');
+  if(!more||TRAY!=='all')TRAY=null; // no More button, or a phone's group left open: nothing to show
+  const t=showTray(),at=t.scrollTop;if(!TRAY)return;
+  t.innerHTML=`<div class="trh">Pin what you want on the bar. It holds ${BAR_MAX}.${G.bar&&Object.keys(G.bar).length?' <button class="btn-link" data-unpin="1">Back to the usual</button>':''}</div>`+SLOTS.map((s,i)=>own.includes(i)?'':`<div class="trw">${trayButton(s,i)}<button class="pin${BAR.includes(i)?' in':''}" data-pin="${s.id.replace(/"/g,'&quot;')}" aria-pressed="${BAR.includes(i)}" aria-label="${BAR.includes(i)?'Take off the bar':'Put on the bar'}: ${s.name.replace(/"/g,'&quot;')}"></button></div>`).join('');t.scrollTop=at;
 }
 // ── TEN PLACES ── one for each number key. The rest wait in the tray
-const BAR_MAX=10;let BAR=[];
+const BAR_MAX=10,OWN_PLACE=['pack','rest'];let BAR=[]; // the pack and rest are always on the bar, outside the ten
 function barRank(s,d){ // lower is kept first
   if(d&&s.id==='sp-'+d.name)return 0;if(s.id==='weapon')return d?6:0;if(s.id==='potion')return 1;
-  const n=s.id.slice(3);if((G.powers||[]).includes(n))return 2;if(/^ft-|^breath/.test(s.id))return 3;if(/^sp-/.test(s.id))return /^(Toll the Dead|Bless|Sleep)$/.test(n)?4.5:4;if(/^tl-/.test(s.id))return 5;if(s.id==='shove')return 5.5;return s.id==='pack'?8:7;
+  const n=s.id.slice(3);if((G.powers||[]).includes(n))return 2;if(/^ft-|^breath/.test(s.id))return 3;if(/^sp-/.test(s.id))return /^(Toll the Dead|Bless|Sleep)$/.test(n)?4.5:4;if(/^tl-/.test(s.id))return 5;if(s.id==='shove')return 5.5;return 7;
 }
 function barSlots(){ // → places in SLOTS, in their usual order
-  const L=SLOTS.map((s,i)=>i).filter(i=>SLOTS[i].id!=='rest'),P=G.bar||{};
+  const L=SLOTS.map((s,i)=>i).filter(i=>!OWN_PLACE.includes(SLOTS[i].id)),{pack,...P}=G.bar||{}; // older saves may have sent the pack away
   if(L.length<=BAR_MAX+1&&!Object.keys(P).length)return L;
   const d=casterDefault(),r=i=>{const p=P[SLOTS[i].id];return p===true?-1:barRank(SLOTS[i],d);};
   return L.filter(i=>P[SLOTS[i].id]!==false).sort((a,b)=>r(a)-r(b)||a-b).slice(0,BAR_MAX).sort((a,b)=>a-b);
@@ -207,6 +207,7 @@ const pressKey=n=>pressSlot(BAR[n]);
 const trayButton=(s,i)=>`<button class="tr${s.on?' on':''}${s.off?' off':''}" data-i="${i}"><span class="si">${s.icon}</span><span class="tn">${s.name}</span>${s.up?BAG_UP:''}${s.n!==undefined&&s.n!==''?`<span class="tc">${s.group==='Spells'?`${s.n} slot${s.n>1?'s':''}`:'×'+s.n}</span>`:''}${FIGHT&&s.cost?`<span class="cost ${s.cost}"></span>`:''}</button>`;
 // ── ON A PHONE ── four groups, each opening a tray where everything has its name
 let TRAY=null;
+function showTray(){const t=document.getElementById('hud-tray');t.style.display=TRAY?'grid':'none';t.classList.toggle('all',TRAY==='all');return t;} // what is on screen always follows TRAY
 const GROUP_ICON={Spells:'✨',Skills:'🤜',Items:'🎒',Rest:'🏕'};
 function renderGroups(bar){
   const G4=FIGHT?['Attack','Spells','Skills','Items']:['Rest','Spells','Skills','Items'];
@@ -215,10 +216,10 @@ function renderGroups(bar){
     const on=L.find(s=>s.on),one=g==='Attack'||g==='Rest',s=one?L[0]:on||null;
     return `<button class="slot2 grp${on?' on':''}${TRAY===g?' open':''}${L.every(q=>q.off)?' off':''}" data-g="${g}" aria-expanded="${TRAY===g}"${L.some(q=>q.up)?` aria-label="${g}, upgrade inside"`:''}>${L.some(q=>q.up)?BAG_UP:''}<span class="si">${s?s.icon:GROUP_ICON[g]}</span>${g==='Rest'?`<span class="sn2">${L[0].n}</span>`:''}<span class="gl">${g}</span></button>`;}).join('');
   if(TRAY&&!SLOTS.some(s=>s.group===TRAY))TRAY=null;
-  const t=document.getElementById('hud-tray');t.style.display=TRAY?'grid':'none';
+  const t=showTray();
   if(TRAY)t.innerHTML=SLOTS.map((s,i)=>s.group!==TRAY?'':trayButton(s,i)).join('');
 }
-function closeTray(){if(!TRAY)return false;TRAY=null;const t=document.getElementById('hud-tray');t.style.display='none';t.classList.remove('all');if(G.cls)renderActions();return true;}
+function closeTray(){if(!TRAY)return false;TRAY=null;showTray();if(G.cls)renderActions();return true;}
 function pressGroup(g){
   if(g==='Attack'||g==='Rest'){TRAY=null;pressSlot(SLOTS.findIndex(s=>s.group===g));renderActions();return;}
   TRAY=TRAY===g?null:g;sfx('click');renderActions();
