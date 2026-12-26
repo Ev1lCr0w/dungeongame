@@ -482,6 +482,7 @@ function makeVariant(base,rarity){
     if(b.ac)v.ac=b.ac+m;
     if(b.slot==='weapon')v.atk=(b.atk||0)+m;
     if(b.maxhp)v.maxhp=b.maxhp+5*m;
+    if(name.endsWith('Ring of Regeneration'))v.maxhp=5*m; // its healing only grows at legendary, so rare needs something of its own
     if(b.dodge)v.dodge=+(b.dodge+0.05*m).toFixed(2);
     if(b.regen&&rarity==='legendary')v.regen=b.regen+1;
     if(b.save&&rarity==='legendary')v.save=b.save+1;
@@ -817,7 +818,7 @@ function triggerTrap(t){
   const twist=rollSavePlayer('dex',12+Math.floor(G.floor/2));d=saveForHalf(d,twist);
   if(twist){msg(`${def.msg} — you twist aside! ${d} damage.`,'warn');}
   else msg(`${def.msg} — ${d} damage!`,'warn');
-  if(def.dtype==='fire'&&G.fireResist)d=Math.floor(d/2);
+  if(def.dtype==='fire')d=fireproof()?0:G.fireResist?Math.floor(d/2):d;
   sfx('hit',trapSound(t));shake=Math.max(shake,7);
   spawnExplosion(t.x,t.y,1,def.col);
   LAST_HIT=`a ${t.type} trap`;
@@ -1086,7 +1087,7 @@ function damageEnemy(e,dmg,type){
   else if(e.vuln&&e.vuln===type){dmg=Math.ceil(dmg*1.5);spawnText(e.x,e.y-0.6,'WEAK!','#ffd34d',15);}
   if(type==='fire'&&e.fireResist)dmg=Math.floor(dmg/2);
   if(e.burnStops&&(type==='fire'||type==='acid'))e.scorched=true;
-  dmg=opened(e,dmg);
+  dmg=shadeMirror(e,opened(e,dmg),type);
   e.hp-=dmg;
   e.flash=1;e.hitShake=6;
   const tc=ELEM_COL[type]||'#ff9b8d';
@@ -1134,6 +1135,7 @@ function killEnemy(e){
   else if(RAND()<.25){dropItem(e.x,e.y,RAND()<.5?'Health Potion':'Scroll of Healing');}
   if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
   if(e.finalBoss){ENEMIES=ENEMIES.filter(q=>!q.decoy);setTimeout(()=>victory(),900);return;}
+  shadeFalls(e);toll(e);
   if(e.mini)miniDown(e);if(e.risen)risenDown(e);if(G.ng)ngSpoils(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
@@ -1147,7 +1149,7 @@ const grow=(dice,every)=>{const [n,d]=dice.split('d').map(Number);return (n+Math
 const cantrip=dice=>{const [n,d]=dice.split('d').map(Number);return (n+(G.level>=5)+(G.level>=8)+(G.level>=11)+(G.level>=14)+(G.level>=17))+'d'+d;};
 // seasoned casters turn magic aside
 const ward=d=>hasFeat('empowered_evocation')||hasFeat('potent_spellcasting')?Math.ceil(d/2):hasFeat('aura')?Math.ceil(d*.65):d;
-const spellPower=()=>2*(G.soulPower||0)+(onPath('evoker')?Math.ceil(G.level*(capped('evoker')?1.5:.5)):0)+(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
+const spellPower=()=>2*(G.soulPower||0)+crownBonus()+(onPath('evoker')?Math.ceil(G.level*(capped('evoker')?1.5:.5)):0)+(hasFeat('empowered_evocation')?Math.max(0,mod(G.stats.int)):0)+(hasFeat('potent_spellcasting')?Math.max(0,mod(G.stats.wis)):0);
 function spellAttack(c,e,dmgDice,type){
   let atk=mod(c.stats[c.sAbil])+profBonus(c.level);
   let d20=rnd(20);if(advantageOn(e,false)){d20=Math.max(d20,rnd(20));e.guided=false;}
@@ -1232,14 +1234,14 @@ function lichBolt(e,cb,dice){
       msg(`Vol'tharix's dread bolt misses (${atk} vs AC ${ac}).`,'sys');
       spawnText(G.x,G.y,'miss','#9b8870',14);cb();return;
     }
-    const d=soften(ward(roll(dice)+Math.floor((e.bonusDmg||0)/2)),e);
+    const sent=roll(dice)+Math.floor((e.bonusDmg||0)/2),d=mirror(e,soften(ward(sent),e),sent);
     hear('necrotic-hit');msg(`A dread bolt sears ${G.name} for ${d} necrotic!`,'hit');
     spawnParticle(G.x,G.y,'#a569bd',14,2);
     LAST_HIT="Vol'tharix's dread bolt";
     damagePlayer(d);
     const drink=e.lit?0:Math.floor(d/2);
     e.hp=Math.min(e.maxHp,e.hp+drink);spawnText(e.x,e.y,'+'+drink,'#c0392b',13);
-    cb();
+    sendBack();cb();
   });
 }
 function lichSummon(e,n){
@@ -1293,7 +1295,7 @@ function enemyAttack(e,cb){
   // elite elemental riders
   if(G.hp>0&&(trait(e,'blazing')||trait(e,'frozen'))){
     const el=trait(e,'blazing')?'fire':'frost';
-    let x=roll('1d4');if(el==='fire'&&G.fireResist)x=Math.floor(x/2);
+    let x=roll('1d4');if(el==='fire')x=fireproof()?0:G.fireResist?Math.floor(x/2):x;
     if(x>0){msg(`${el==='fire'?'Searing heat':'Biting frost'} burns for ${x} more!`,'hit');spawnParticle(G.x,G.y,ELEM_COL[el],8);damagePlayer(x);}
   }
   if(e.lifeSteal&&!e.lit&&e.hp>0&&e.hp<e.maxHp){e.hp=Math.min(e.maxHp,e.hp+Math.floor(dmg/2));spawnText(e.x,e.y,`+${Math.floor(dmg/2)}`,'#c0392b',13);}
@@ -1369,7 +1371,7 @@ function startPlayerTurn(){
   busy=false;
   updateSidebar();
   if(G.hp<=0)return;
-  saveGame(); // checkpoint once per full round
+  saveGame();markTurn(); // checkpoint once per full round
   if(G.stunnedT>0){ // the lost turn passes by itself
     G.stunnedT--;msg(`${G.name} is stunned and loses a turn!`,'warn');spawnText(G.x,G.y-0.4,'stunned','#aed6f1',15);
     removeCondIf('Stunned',G.stunnedT<=0);
@@ -1436,7 +1438,7 @@ function tryShove(dx,dy){
 function tryMove(dx,dy,paid){
   if(busy||gameOver||DLG)return;
   const nx=G.x+dx,ny=G.y+dy;
-  const e=enemyAt(nx,ny);
+  const e=ghosting()&&WALK&&WALK.path.length?null:enemyAt(nx,ny); // in the Wayfarer's Boots, on through
   if(e&&gone(e)){msg(e.walled?'It is inside the wall.':'Weapons pass through mist.','sys');return;}
   if(e&&e.aloft){msg(`The ${e.name} is in the air, out of reach.`,'sys');return;}
   if(e){const more=readyStrike(e);if(more<0)return;busy=true;playerMeleeAttack(e,more);return;}
@@ -1580,7 +1582,7 @@ function lungeEnemy(e){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1}
 // ═══════════════════════════════════════════════════════════════
 function loadFloor(floor){
   dealDaily(floor);
-  G.floor=floor;G.rests=restsPerFloor();G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
+  PAST=[];G.floor=floor;G.rests=restsPerFloor();G.ground=0;if(floor===10)G.jarsBroken=0;TURN_PENDING=false;QUEUED=null;FIGHT=null;AIM=null;WALK=null;SURF={};PITS=new Set();PZ=[];BOMBS=[];
   const m=makeMap(floor);
   MAP=m.map;ROOMS=m.rooms;
   EXPLORED=Array.from({length:MH},()=>Array(MW).fill(false));
@@ -1771,7 +1773,7 @@ function loadFloor(floor){
     }
   }
   if(PET)DECOR=DECOR.filter(d=>d.type!=='wolfcage');
-  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();layFallen(floor);dealDaily(floor+200);layPits(floor);freeDice();
+  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();layFallen(floor);dealDaily(floor+200);layPits(floor);freeDice();placeMerchant(floor);
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -1794,7 +1796,7 @@ function spawnMonster(id,x,y){
   // the deeper you go, the hardier they breed
   const deep=Math.max(0,G.floor-2);
   hp=Math.floor(hp*(1+0.08*deep));
-  const ng=G.ng||0;
+  const ng=climb();
   if(ng)hp=Math.floor(hp*(1+0.45*ng)); // New Game+ scaling
   ENEMIES.push({...def,id,x,y,aware:!!FIGHT,rx:x,ry:y,hp,maxHp:hp,flash:0,hitShake:0,gold:def.gold});
   {const m=ENEMIES[ENEMIES.length-1];m.atk+=Math.floor((G.floor+1)/3);m.bonusDmg=Math.floor(G.floor*G.floor*0.11+G.floor*0.9);m.xp=Math.floor(m.xp*1.2);} // few, but every blow counts
@@ -2040,6 +2042,7 @@ function freePrisoner(d,extorted,angry){
 function interactDecor(d){
   if(busy||gameOver||DLG)return;
   if(d.interact==='pz'){puzzleUse(d);return;}
+  if(d.interact==='merchant'&&!FIGHT){visitMerchant();return;}
   if(FIGHT&&!/open|smash/.test(d.interact)){msg('Not while there are foes about.','sys');return;}
   if(!spend('action'))return;
   if(d.type==='oilbarrel'){busy=true;spillBarrel(d);endPlayerTurn();return;}
@@ -2090,7 +2093,7 @@ function stairPrompt(){
   busy=true;
   const monsters=ENEMIES.filter(e=>!e.dead).length;
   const loot=ITEMS_ON.length;
-  const chests=DECOR.filter(d=>d.interact&&!d.pz).length,rooms=PZ.filter(r=>!r.solved).length;
+  const chests=DECOR.filter(d=>d.interact&&!d.pz&&d.interact!=='merchant').length,rooms=PZ.filter(r=>!r.solved).length;
   const cleared=monsters===0&&loot===0&&chests===0;
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
   p.innerHTML=`<h2>🔻 The Stairs Down</h2><div class="psub">Floor ${G.floor} → Floor ${G.floor+1}</div>
@@ -2117,22 +2120,25 @@ function nextFloor(){
   showShop(()=>{flashBanner('Descending…','#c9a227');setTimeout(()=>loadFloor(next),350);});
 }
 const restCost=()=>20+10*G.floor,smithCost=lvl=>(lvl+1)*(50+10*G.floor);
-function showShop(cb){
+function showShop(cb,again){ // again: he has come down ahead of you, with what he had at the last stairs
   if(!G.metMerchant){
     G.metMerchant=true;
     startDialogue([
       ['Wandering Merchant','🧙‍♂️','"Ho there, adventurer! Rare to meet a surface-dweller still breathing down here."'],
       ['Wandering Merchant','🧙‍♂️','"I deal in potions, steel, and second chances — and my blacksmith works miracles for coin."'],
-    ],()=>showShop(cb));
+    ],()=>showShop(cb,again));
     return;
   }
-  sfx('shop');dealDaily(G.floor+300);
+  sfx('shop');const from=again?G.floor-1:G.floor;
+  if(again&&G.stock&&G.stock.floor===from){drawShop(G.stock.wares,cb,again);return;}
+  dealDaily(from+300);
   // the merchant always carries a Vial of Revive plus 6 rotating wares (no vials in Hardcore)
   const stock=[...(G.diff==='hard'?[]:[{name:'Vial of Revive',price:90}]),...shuffle(SHOP_STOCK.map(s=>({...s}))).slice(0,6).sort((a,b)=>a.price-b.price)];
   // from floor 3 he unwraps two finer pieces: somewhere for a dragon's hoard to go
-  if(G.floor>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=G.floor>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*G.floor});});
+  if(from>=3)shuffle([...ELITE_GEAR]).slice(0,2).forEach((n,i)=>{const leg=from>=6&&i===0,v=makeVariant(n,leg?'legendary':'rare');stock.push({name:v,price:(leg?500:180)+30*from});});
   if(inBlood())stock.splice(0,stock.length,...bloodStock(stock));
-  freeDice();drawShop(stock,cb); // see shop.js
+  relicOffer();
+  freeDice();G.stock={floor:from,wares:stock};drawShop(stock,cb,again); // see shop.js
 }
 
 function checkLevelUp(){
@@ -2520,22 +2526,19 @@ const SAVE_KEY='dreadlich_v2_save'; // v1 and v2 runs never touch each other
 const WON_KEY='dreadlich_v2_won'; // the last hero to win waits here, apart from the run in progress
 function saveGame(key=slotKey()){
   if(gameOver||!G.cls||(STALE&&key!==WON_KEY))return;
-  try{
+  try{localStorage.setItem(key,JSON.stringify(packGame()));}catch(e){saveFailed();}
+}
+function packGame(){ // the whole run, as it is kept
     const extra={};
     for(const k in ITEMS)if(!BASE_ITEM_KEYS.has(k))extra[k]=ITEMS[k];
-    const data={v:1,tab:TAB,
+    return {v:1,tab:TAB,
       g:{...G,race:G.race.id,cls:G.cls.id,lunge:null},
       map:MAP,rooms:ROOMS,explored:EXPLORED,
       enemies:ENEMIES.filter(e=>!e.dead).map(e=>({...e,lunge:null,trail:null,trailEnd:0})),
       items:ITEMS_ON,decor:DECOR,stains:STAINS,traps:TRAPS,secrets:SECRETS,pet:PET,doors:DOORS,extraItems:extra,fight:FIGHT,surf:SURF,pz:PZ,pits:[...PITS],bombs:BOMBS};
-    localStorage.setItem(key,JSON.stringify(data));
-  }catch(e){saveFailed();}
 }
 function clearSave(key=slotKey()){if(STALE)return;try{localStorage.removeItem(key);}catch(e){}}
-function loadGame(key=SAVE_KEY){
-  try{
-    const data=JSON.parse(localStorage.getItem(key)||'null');
-    if(!data||!data.g)return false;
+function takeUp(data){ // and set out again
     Object.assign(ITEMS,data.extraItems||{});
     for(const k in data.extraItems||{})if(ITEMS[k].slot)ITEMS[k].desc=gearDesc(ITEMS[k],k); // older saves carried stale text
     G=data.g;
@@ -2548,6 +2551,12 @@ function loadGame(key=SAVE_KEY){
     PARTICLES=[];FLOATERS=[];ANIMS=[];GHOSTS=[];
     THEME=themeFor(G.floor);initMotes();buildWallDeco();initFog();
     gameOver=false;busy=false;TURN_PENDING=false;QUEUED=null;AIM=null;WALK=null;FIGHT=data.fight||null;SURF=data.surf||{};PZ=data.pz||[];PITS=new Set(data.pits||[]);BOMBS=data.bombs||[];if(!G.tools)G.tools={};if(FIGHT)FIGHT.over=false;
+}
+function loadGame(key=SAVE_KEY){
+  try{
+    const data=JSON.parse(localStorage.getItem(key)||'null');
+    if(!data||!data.g)return false;
+    takeUp(data);PAST=[];
     document.getElementById('s-title').style.display='none';
     document.getElementById('s-create').style.display='none';
     document.getElementById('s-game').style.display='flex';
@@ -2632,6 +2641,7 @@ const ACHV=[
   {id:'four_deaths',name:'Four Funerals',emoji:'☠️',desc:"Beat Vol'tharix without breaking a single jar."},
   {id:'hardcore_win',name:'Iron Legend',emoji:'💀',desc:'Win a Hardcore run.'},
   {id:'ng_plus',name:'Again!',emoji:'🔁',desc:'Begin a New Game+.'},
+  {id:'circle',name:'Unbroken Circle',emoji:'💍',desc:'Win New Game+5.'},
 ];
 function achvLoad(){try{return JSON.parse(localStorage.getItem('dnd_achv')||'{}');}catch(e){return{};}}
 function award(id){
@@ -2662,7 +2672,7 @@ function startNewGamePlus(){
 function beginAgain(){
   award('ng_plus');
   gameOver=false;
-  G.ng=(G.ng||0)+1;
+  G.ng=(G.ng||0)+1;setRules();
   G.maxSlots=spellSlotsFor(G);G.hp=G.maxHp;G.tempHP=0;G.slots=G.maxSlots;G.poisonT=0;G.raging=false;G.conds=[];
   resetClassUses();
   if(PET){PET.hp=PET.maxHp;PET.downed=false;}
@@ -2680,7 +2690,7 @@ function saveRun(result){
   try{
     const runs=runsLoad();
     const clsStr=Object.keys(G.classLevels).map(id=>`${CLASS_BY_ID[id].name} ${G.classLevels[id]}`).join('/');
-    runs.unshift({n:G.name,race:G.race.name,cls:clsStr,lvl:G.level,floor:G.floor,xp:G.xp,gold:G.gold,kills:G.kills||0,result,cause:result==='died'?(G.diedTo||LAST_HIT):'',diff:G.diff||'normal',daily:!!G.daily,date:new Date().toISOString().slice(0,10)});
+    runs.unshift({n:G.name,race:G.race.name,cls:clsStr,lvl:G.level,floor:G.floor,xp:G.xp,gold:G.gold,kills:G.kills||0,result,cause:result==='died'?(G.diedTo||LAST_HIT):'',diff:G.diff||'normal',ng:G.ng||0,daily:!!G.daily,date:new Date().toISOString().slice(0,10)});
     localStorage.setItem('dnd_runs',JSON.stringify(runs.slice(0,20)));
   }catch(e){}
 }
@@ -2743,7 +2753,7 @@ function doom(){
   wireShareBtn('dm-share','died');
 }
 function victory(){
-  if(gameOver)return;G.offer=null;saveGame(WON_KEY);gameOver=true;sfx('victory');
+  if(gameOver)return;G.offer=null;climbed();saveGame(WON_KEY);gameOver=true;sfx('victory');
   award('lichslayer');if(!G.jarsBroken)award('four_deaths');
   if(G.diff==='hard')award('hardcore_win');
   saveRun('won');clearSave();

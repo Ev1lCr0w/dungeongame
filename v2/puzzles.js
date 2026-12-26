@@ -138,7 +138,7 @@ const LAYOUT={
   },
 };
 // every tile from which the hero can get somewhere by walking or by chain
-function hookMoves(x,y,posts){const out=[];for(const [px,py] of posts){if((px!==x)===(py!==y))continue;const n=Math.abs(px-x)+Math.abs(py-y);if(n<2||n>TOOLS.hook.range+1)continue;const sx=Math.sign(px-x),sy=Math.sign(py-y);let ok=true;for(let i=1;i<n;i++){const a=x+sx*i,b=y+sy*i;if(!floorTile(a,b)||(decorAt(a,b)&&decorAt(a,b).solid))ok=false;}if(ok&&!pitAt(px-sx,py-sy))out.push([px-sx,py-sy]);}return out;}
+function hookMoves(x,y,posts,far=TOOLS.hook.range){const out=[];for(const [px,py] of posts){if((px!==x)===(py!==y))continue;const n=Math.abs(px-x)+Math.abs(py-y);if(n<2||n>far+1)continue;const sx=Math.sign(px-x),sy=Math.sign(py-y);let ok=true;for(let i=1;i<n;i++){const a=x+sx*i,b=y+sy*i;if(!floorTile(a,b)||(decorAt(a,b)&&decorAt(a,b).solid))ok=false;}if(ok&&!pitAt(px-sx,py-sy))out.push([px-sx,py-sy]);}return out;}
 function solveHooks(r){
   const s=r.at(0,r.eb),S=new Set([K(...s)]),q=[s],to=new Map();
   const goal=(x,y)=>dist({x,y},{x:r.prizeAt[0],y:r.prizeAt[1]})<=1&&(x===r.prizeAt[0]||y===r.prizeAt[1]);
@@ -197,8 +197,8 @@ const MINI={
 };
 function spawnMini(tool,x,y){
   const m=MINI[tool],late=G.floor-TOOLS[tool].floor;spawnMonster(m.id,x,y);const e=ENEMIES[ENEMIES.length-1];
-  const hp=Math.floor(m.hp*(1+.13*late)*(G.diff==='hard'?1.2:1)*(1+.45*(G.ng||0)));
-  Object.assign(e,{name:m.name,hp,maxHp:hp,ac:m.ac,dmg:m.dmg,atk:m.atk+Math.floor((G.floor+1)/3)+(G.ng||0),col:m.col,boss:true,mini:tool,elite:undefined,loot:null,lifeSteal:false,undead:false,xp:90*G.floor,gold:[10*G.floor,20*G.floor]});
+  const hp=Math.floor(m.hp*(1+.13*late)*(G.diff==='hard'?1.2:1)*(1+.45*climb()));
+  Object.assign(e,{name:m.name,hp,maxHp:hp,ac:m.ac,dmg:m.dmg,atk:m.atk+Math.floor((G.floor+1)/3)+climb(),col:m.col,boss:true,mini:tool,elite:undefined,loot:null,lifeSteal:false,undead:false,xp:90*G.floor,gold:[10*G.floor,20*G.floor]});
 }
 function miniPlan(e){ // each fights with the tool you are about to win
   const see=los(e.x,e.y,G.x,G.y),d=dist(e,G);e.planned=(e.planned||0)+1;
@@ -240,8 +240,8 @@ function tickBombs(){
 function blowUp(b){
   spawnExplosion(b.x,b.y,2,'#ffb04a');sfx('fire',{id:'explosion',at:b});shake=Math.max(shake,14);
   const dmg=(roll('3d6')+G.floor*2)*flaskX();
-  [...ENEMIES].forEach(e=>{if(!e.dead&&dist(e,b)<=1)damageEnemy(e,e.mini==='bombs'?dmg*2:dmg,'physical');});
-  if(dist(G,b)<=1&&G.hp>0){LAST_HIT='a bomb';const d=saveForHalf(dmg,rollSavePlayer('dex',13));if(d>0)damagePlayer(d);}
+  [...ENEMIES].forEach(e=>{if(!e.dead&&dist(e,b)<=1&&!wields(e,'satchel'))damageEnemy(e,e.mini==='bombs'?dmg*2:dmg,'physical');});
+  if(dist(G,b)<=1&&G.hp>0&&!relic('satchel')){LAST_HIT='a bomb';const d=saveForHalf(dmg,rollSavePlayer('dex',13));if(d>0)damagePlayer(d);}
   const n=DECOR.length;DECOR=DECOR.filter(d=>!(d.type==='boulder'&&dist(d,b)<=1));if(DECOR.length<n)msg('Stone bursts apart.','loot');
   DECOR.filter(d=>d.interact==='smash'&&d.type!=='oilbarrel'&&dist(d,b)<=1).forEach(d=>{DECOR=DECOR.filter(q=>q!==d);if(RAND()<.5)dropNear(d.x,d.y,pick(['Health Potion','Antidote',"Alchemist's Fire",'Flask of Oil']));});
   DECOR.filter(d=>(d.jar||d.sealed)&&dist(d,b)<=1).forEach(breakJar);
@@ -265,7 +265,7 @@ function toolIntent(t,foe,I){
   if(!foe&&!floorTile(t.x,t.y)&&!SECRETS.some(s=>s.x===t.x&&s.y===t.y))return null;
   const qc=id==='bombs'?flaskCost():Q.cost;
   if(FIGHT&&!FIGHT[qc]){I.ok=false;I.why=`No ${qc==='action'?'action':'bonus action'} left`;}
-  else if(dist(t,G)>Q.range+(id==='hook'?1:0)){I.ok=false;I.why='Out of range';}
+  else if(dist(t,G)>(id==='hook'?hookReach()+1:Q.range)){I.ok=false;I.why='Out of range';}
   else if(!los(G.x,G.y,t.x,t.y)){I.ok=false;I.why='Something is in the way';}
   if(id==='bombs'){I.radius=1;if(!(G.bombs>0)){I.ok=false;I.why='No bombs left on this floor';}else if(I.ok&&!foe&&(!floorTile(t.x,t.y)||(d&&d.solid)||pitAt(t.x,t.y))){I.ok=false;I.why='It needs open floor';}
     const [a,b]=span('3d6',G.floor*2),n=ENEMIES.filter(e=>!e.dead&&inView(e)&&dist(e,t)<=1).length;I.notes.push(`${a}–${b} to all beside it, after your foes move.`);if(n)I.notes.push(`${n} in the blast now.`);if(foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){const [p,q]=span('6d6',G.floor*3);I.notes=[knows('choke')?`Down its throat: ${p}–${q}, and it loses its breath.`:'Its jaws are wide open…'];}if(dist(G,t)<=1)I.warn='You are standing in the blast.';}
@@ -273,7 +273,7 @@ function toolIntent(t,foe,I){
   if(id==='hook'){
     const it=ITEMS_ON.find(q=>q.x===t.x&&q.y===t.y);
     if(foe){I.notes.push(foe.aloft?(knows('ground')?'Hauls it out of the sky, stunned.':'It is up there. The chain might just reach…'):foe.big||foe.boss?'Too heavy: the chain pulls you to it.':'Drags it to you, through whatever lies between.');}
-    else if(d&&d.type==='post'){I.notes.push('Pulls you across.');if(I.ok&&!straight){I.ok=false;I.why='The chain needs a straight line to a post';}else if(I.ok&&!hookMoves(G.x,G.y,[[t.x,t.y]]).length){I.ok=false;I.why='Nowhere to land';}}
+    else if(d&&d.type==='post'){I.notes.push('Pulls you across.');if(I.ok&&!straight){I.ok=false;I.why='The chain needs a straight line to a post';}else if(I.ok&&!hookMoves(G.x,G.y,[[t.x,t.y]],hookReach()).length){I.ok=false;I.why='Nowhere to land';}}
     else if(it)I.notes.push('Brings it to you.');else return null;
   }
   if(foe)bossNotes(I,foe,id);
@@ -299,9 +299,9 @@ function useTool(id,t,foe){
   else if(foe){
     if(foe.big||foe.boss){drag(G,foe.x,foe.y,1);msg(`The chain hauls you to the ${foe.name}.`,'loot');}
     else{drag(foe,G.x,G.y,1);if(!foe.dead){msg(`You drag the ${foe.name} to you!`,'loot');}}
-  }else if(d&&d.type==='post'){const L=hookMoves(G.x,G.y,[[t.x,t.y]])[0];if(L){G.x=L[0];G.y=L[1];}}
+  }else if(d&&d.type==='post'){const L=hookMoves(G.x,G.y,[[t.x,t.y]],hookReach())[0];if(L){G.x=L[0];G.y=L[1];}}
   else{const it=ITEMS_ON.find(q=>q.x===t.x&&q.y===t.y);if(it)pickup(it);}
-  VIS=computeFOV(G.x,G.y);updateCamera();
+  VIS=computeFOV(G.x,G.y);updateCamera();strikeHooked(foe);
   const it=ITEMS_ON.find(i=>i.x===G.x&&i.y===G.y);if(it)pickup(it);
   setTimeout(()=>{enterRooms();endPlayerTurn();},240);
 }

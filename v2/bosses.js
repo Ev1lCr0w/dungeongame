@@ -67,7 +67,7 @@ function breakJar(d){
   freeSoul(d);
   const n=souls().length,L=ENEMIES.find(e=>e.finalBoss&&!e.dead);
   if(!L)return;
-  G.jarsBroken=(G.jarsBroken||0)+1;learn('jars');jarStrength();
+  G.jarsBroken=(G.jarsBroken||0)+1;learn('jars');jarStrength();giveBack();
   msg(n>=2?'Vol\'tharix: "…What was that? What have you TOUCHED?"':n===1?'Vol\'tharix: "Thief! I will wear your skin!"':'Vol\'tharix screams. You hear, for the first time, that he is afraid.','warn');
   flashBanner(n?`${n} jar${n>1?'s':''} left`:'He can die',n?'#8dffb8':'#ffd66a');
   if(!n)award('soulbreaker');
@@ -85,7 +85,7 @@ function raiseDead(n,c){
 }
 // Killed, but not finished: a jar empties to bring him back.
 function reviveLich(e){
-  const d=pick(souls());DECOR=DECOR.filter(q=>q!==d);freeSoul(d);const n=souls().length;
+  const d=pick(souls());DECOR=DECOR.filter(q=>q!==d);freeSoul(d);const n=souls().length;if(!n)giveBack();
   e.deaths=(e.deaths||0)+1;e.hp=Math.ceil(e.maxHp/3);e.atk+=1;e.bonusDmg=(e.bonusDmg||0)+3;e.p2=e.p3=true;e.prone=e.asleep=e.surprised=false;e.stunnedT=0;e.plan=null;
   learn('jars');spawnExplosion(e.x,e.y,3,'#8dffb8');spawnText(e.x,e.y-1,'HE RISES','#8dffb8',26);flashBanner('He rises again','#8dffb8');sfx('bosshorn',{id:'lich-notice',at:e});hitStop=6;shake=16;
   msg(`Somewhere, a jar goes dark. Vol'tharix stands up. ${n?`${n} jar${n>1?'s':''} still hold${n>1?'':'s'} him here.`:'There are no jars left.'}`,'warn');

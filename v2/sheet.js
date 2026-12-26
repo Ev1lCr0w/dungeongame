@@ -35,6 +35,7 @@ function drawSheet(){
       ${noted('Powers',(G.powers||[]).join(', '))}
       ${noted('Spells',(G.spells||[]).join(', '))}
       ${PET?noted(PET.name,PET.downed?'Your wolf is down':`Your wolf, ${PET.hp} of ${PET.maxHp} health`):''}
+      ${noted('Relics',(G.relicsOn||[]).map(id=>`<b>${RELICS[id].name}:</b> ${relicAbout(id)}`).join('<br>'))}
       ${G.ng?noted(`New Game+${G.ng}`,(G.curses||[]).map(c=>`<b>${CURSES[c][0]}:</b> ${CURSES[c][2]} ${CURSES[c][3]}`).join('<br>')||'No curses'):''}
       </div>
       <div class="worn">${DOLL_ORDER.map(s=>{const n=wornIn(s),it=ITEMS[n];return `<div class="${n?'':'none'}"><span class="ic">${it&&it.sym||SLOT_ICONS[s]}</span><span style="${it&&it.rarity?`color:${it.col}`:''}">${n||`no ${s}`}</span></div>`;}).join('')}</div>
@@ -50,12 +51,12 @@ let HALL_TAB='';
 function drawHall(tab){
   const runs=runsLoad(),b=bestStats(),earned=achvLoad(),got=ACHV.filter(a=>earned[a.id]).length;HALL_TAB=tab||(runs.length?'runs':'deeds');
   const so=statsLoad(),COUNT={goblin_bane:['goblinKills',25],dragonslayer:['dragonKills',5],coward:['screams',10]},safe=s=>String(s).replace(/[<&]/g,'');
-  const heroes=()=>runs.length?`<div class="runs">${runs.slice(0,10).map(r=>`<div class="run${r.result==='won'?' won':''}"><div><b>${r.result==='won'?'⚜':'☠'} ${safe(r.n)}</b><small>${r.daily?'daily, ':''}${r.diff==='hard'?'hardcore, ':''}${r.date}</small></div><p>${r.race} ${r.cls}${/\d/.test(r.cls)?'':`, level ${r.lvl}`}. Floor ${r.floor}, ${r.kills||0} kills, ${r.gold}g${r.cause?`. Slain by ${safe(r.cause)}`:''}.</p></div>`).join('')}</div>`:'<p class="pk-hush">No runs yet. Forge a hero and descend!</p>';
+  const heroes=()=>runs.length?`<div class="runs">${runs.slice(0,10).map(r=>`<div class="run${r.result==='won'?' won':''}"><div><b>${r.result==='won'?'⚜':'☠'} ${safe(r.n)}</b><small>${r.ng?`New Game+${r.ng}, `:''}${r.daily?'daily, ':''}${r.diff==='hard'?'hardcore, ':''}${r.date}</small></div><p>${r.race} ${r.cls}${/\d/.test(r.cls)?'':`, level ${r.lvl}`}. Floor ${r.floor}, ${r.kills||0} kills, ${r.gold}g${r.cause?`. Slain by ${safe(r.cause)}`:''}.</p></div>`).join('')}</div>`:'<p class="pk-hush">No runs yet. Forge a hero and descend!</p>';
   const deeds=()=>`<div class="deeds">${[...ACHV].sort((x,y)=>!!earned[y.id]-!!earned[x.id]).map(a=>{const has=!!earned[a.id],c=!has&&COUNT[a.id];
     return `<div class="deed${has?' has':''}"><span class="de">${has?a.emoji:'🔒'}</span><div><b>${a.name}</b><p>${a.desc}${c?` <i>${Math.min(c[1],so[c[0]]||0)} of ${c[1]}</i>`:''}</p></div></div>`;}).join('')}</div>`;
   const p=readPage('hall',`<div class="pk-head"><h2>Hall of legends</h2>${b?`<div class="pk-stats"><span><b class="gold">${b.wins}</b> of ${b.total} won</span></div>`:''}</div>
     <div class="pk-tabs" role="tablist">${[['runs','Heroes',runs.slice(0,10).length],['deeds','Deeds',`${got} of ${ACHV.length}`]].map(([id,n,c])=>`<button role="tab" class="pk-tab" data-tab="${id}" aria-selected="${HALL_TAB===id}">${n} <span>${c}</span></button>`).join('')}</div>
-    <div class="scr" data-read tabindex="-1">${HALL_TAB==='runs'?(b?`<div class="facts">${fact(b.depth,'deepest floor')}${fact(b.kills,'most kills')}${fact(b.gold,'most gold')}</div>`:'')+heroes():deeds()}</div>
+    <div class="scr" data-read tabindex="-1">${HALL_TAB==='runs'?(b?`<div class="facts">${fact(b.depth,'deepest floor')}${fact(b.kills,'most kills')}${fact(b.gold,'most gold')}${so.ngWon?fact('+'+so.ngWon,'best New Game+'):''}</div>`:'')+heroes():deeds()}</div>
     <div class="pk-acts"><span></span><button class="btn btn-red" id="hall-close">Close</button></div>`);
   p.querySelector('#hall-close').onclick=closeGeneric;
   p.querySelectorAll('.pk-tab').forEach(el=>el.onclick=e=>{if(HALL_TAB===el.dataset.tab)return;sfx('click');drawHall(el.dataset.tab);if(e.detail===0)document.querySelector('.hall [aria-selected=true]').focus();});

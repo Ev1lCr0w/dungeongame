@@ -36,8 +36,8 @@ MONSTERS.risen={name:'Risen Hero',glyph:'🧟',col:'#8dffb8',hp:'1d1',ac:12,atk:
 BEAST.risen='zombie';
 function spawnRisen(f,x,y){
   for(const n in f.items)if(!ITEMS[n])ITEMS[n]=f.items[n]; // so that a save carries them
-  spawnMonster('risen',x,y);const e=ENEMIES[ENEMIES.length-1],n=G.floor,hp=Math.floor(RISEN_HP[n-1]*(G.diff==='hard'?1.2:1)*(1+.45*(G.ng||0)));
-  return Object.assign(e,{risen:f,name:'Risen '+plain(f.name),hp,maxHp:hp,ac:12+Math.floor(n/2),atk:6+n+(G.ng||0),dmg:n<4?'1d6':n<7?'1d10':'2d8',xp:90*n,gold:[10*n,20*n],loot:null,kneel:true,asleep:true,sleepTurns:1e9,screamedAt:true});
+  spawnMonster('risen',x,y);const e=ENEMIES[ENEMIES.length-1],n=G.floor,hp=Math.floor(RISEN_HP[n-1]*(G.diff==='hard'?1.2:1)*(1+.45*climb()));
+  return Object.assign(e,{risen:f,name:'Risen '+plain(f.name),hp,maxHp:hp,ac:12+Math.floor(n/2),atk:6+n+climb(),dmg:n<4?'1d6':n<7?'1d10':'2d8',xp:90*n,gold:[10*n,20*n],loot:null,kneel:true,asleep:true,sleepTurns:1e9,screamedAt:true});
 }
 function layFallen(floor){ // nobody can be missed: a room of their own, or a quiet corner
   const f=!G.daily&&fallenOn(floor);if(!f)return;

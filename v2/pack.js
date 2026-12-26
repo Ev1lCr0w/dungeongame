@@ -48,7 +48,8 @@ function gearChange(slot,name){
 
 // ── WHAT A THING IS, AND WHAT THE BUTTON DOES ──
 function packAction(){ // → {label, off, note, run} for whatever is picked
-  const {item,slot}=PACK.pick||{};
+  const {item,slot,relic:id}=PACK.pick||{};
+  if(id)return relicAction(id);
   if(slot){const n=wornIn(slot);
     if(!n||slot==='weapon')return {note:n?'To change it, equip another weapon from your pack.':''};
     return {label:'Take off',run(){PACK.said=`${n} is in your pack.`;PACK.pick=null;unequipSlot(slot);}};
@@ -71,7 +72,8 @@ function thingWords(n,have,note,diff,vs){ // a thing by name: what it is, what i
 }
 function wearWords(n){const it=ITEMS[n],old=it&&it.slot&&wornIn(it.slot);return it&&it.slot?`<p class="pk-diff"><i>${old?'If you swap:':'If you put it on:'}</i> ${gearChange(it.slot,n)}</p>`:'';}
 function packAbout(){ // the words for whatever is picked
-  const {item,slot}=PACK.pick||{},n=slot?wornIn(slot):item,act=packAction();
+  const {item,slot,relic:id}=PACK.pick||{},n=slot?wornIn(slot):item,act=packAction();
+  if(id)return relicWords(id,act.note?`<b class="${act.off?'down':''}">${act.note}</b>`:'');
   if(!PACK.pick){
     const empty=!Object.keys(G.inv).some(k=>G.inv[k]>0&&ITEMS[k]);
     return `<p class="pk-hush">${PACK.said||(empty?'Your pack is empty. What you find in the dungeon ends up here.':`${MOBILE?'Tap':'Choose'} anything to see what it does.`)}</p>`;
@@ -87,7 +89,7 @@ function drawPack(again){ // again: something was equipped or taken off, so keep
   const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel'),was=again&&p.querySelector('.pk-list'),top=was?was.scrollTop:0;
   if(!again){
     PACK.pick=null;PACK.said='';p.className='panel fit pack';const gear=packItems('gear');
-    PACK.tab=FIGHT?'supplies':packUpgrade()?'gear':PACK.tab;if(!packItems(PACK.tab).length)PACK.tab=PACK.tab==='gear'&&packItems('supplies').length?'supplies':'gear';
+    PACK.tab=FIGHT?'supplies':packUpgrade()?'gear':PACK.tab;if(PACK.tab!=='relics'&&!packItems(PACK.tab).length)PACK.tab=PACK.tab==='gear'&&packItems('supplies').length?'supplies':'gear';
   }
   const t=gearTotals(),slotHTML=s=>{const n=wornIn(s),it=ITEMS[n],up=n?smithLevel(n):0;
     return `<button class="pd-slot${n?'':' empty'}" data-slot="${s}" style="${it&&it.rarity?`border-color:${it.col}`:n?'border-color:var(--border2)':''}" aria-label="${attr(s+': '+(n||'nothing'))}"><span class="ic">${it&&it.sym||SLOT_ICONS[s]}</span><span class="lb">${s}</span>${up?`<span class="pk-n">+${up}</span>`:''}</button>`;};
@@ -114,18 +116,19 @@ function packFit(){ // when there is more than fits under the full figure, the f
 function packFade(L){L.classList.toggle('more',L.scrollHeight-L.scrollTop-L.clientHeight>6);L.classList.toggle('less',L.scrollTop>6);}
 const packReach=e=>{if(e.detail===0){const b=document.getElementById('pk-do');if(b.style.visibility!=='hidden'&&!b.disabled)b.focus();}}; // chosen with a key: the next press acts
 function packList(){
-  const p=document.getElementById('generic-panel'),list=p.querySelector('.pk-list'),tabs=p.querySelector('.pk-tabs'),L=packItems(PACK.tab);
-  tabs.innerHTML=[['gear','Gear'],['supplies','Supplies']].map(([id,name])=>{const I=packItems(id);return `<button role="tab" class="pk-tab" data-tab="${id}" aria-selected="${PACK.tab===id}">${name} <span>${I.length}</span>${I.some(isUpgrade)?' <span class="up">⬆</span>':''}</button>`;}).join('');
+  const p=document.getElementById('generic-panel'),list=p.querySelector('.pk-list'),tabs=p.querySelector('.pk-tabs'),R=packRelics();if(PACK.tab==='relics'&&!R.length)PACK.tab='gear';const L=packItems(PACK.tab);
+  tabs.classList.toggle('three',!!R.length);
+  tabs.innerHTML=[['gear','Gear'],['supplies','Supplies']].map(([id,name])=>{const I=packItems(id);return `<button role="tab" class="pk-tab" data-tab="${id}" aria-selected="${PACK.tab===id}">${name} <span>${I.length}</span>${I.some(isUpgrade)?' <span class="up">⬆</span>':''}</button>`;}).join('')+(R.length?`<button role="tab" class="pk-tab" data-tab="relics" aria-selected="${PACK.tab==='relics'}">Relics <span>${R.length}</span></button>`:'');
   tabs.querySelectorAll('.pk-tab').forEach(el=>el.onclick=e=>{if(PACK.tab===el.dataset.tab)return;PACK.tab=el.dataset.tab;PACK.pick=null;PACK.said='';sfx('click');packList();list.scrollTop=0;packFade(list);if(e.detail===0)tabs.querySelector('[aria-selected=true]').focus();});
-  list.innerHTML=L.map(n=>{const it=ITEMS[n];
+  list.innerHTML=PACK.tab==='relics'?R.map(id=>`<button class="pk-item" data-relic="${id}" style="border-color:${relic(id)?'#9fe0d0':'#4f8f86'}" aria-label="${attr(RELICS[id].name+(relic(id)?', worn':''))}"><span class="ic">${relicPic(id)}</span><span class="nm">${RELICS[id].name}</span>${relic(id)?'<span class="pk-n">✓</span>':''}</button>`).join(''):L.map(n=>{const it=ITEMS[n];
     return `<button class="pk-item" data-item="${attr(n)}" style="${it.rarity?`border-color:${it.col}`:''}" aria-label="${attr(n+(G.inv[n]>1?', '+G.inv[n]:'')+(isUpgrade(n)?', upgrade':''))}"><span class="ic">${it.sym}</span><span class="nm">${plainName(n)}</span>${G.inv[n]>1?`<span class="pk-n">×${G.inv[n]}</span>`:''}${isUpgrade(n)?'<span class="pk-up">⬆</span>':''}</button>`;}).join('')
     ||`<p class="pk-hush">${PACK.tab==='gear'?'No spare gear.':'No potions, scrolls or flasks.'}</p>`;
-  list.querySelectorAll('.pk-item').forEach(el=>el.onclick=e=>{PACK.pick={item:el.dataset.item};sfx('click');packPicked();if(el.scrollIntoView)el.scrollIntoView({block:'nearest'});packReach(e);});
+  list.querySelectorAll('.pk-item').forEach(el=>el.onclick=e=>{PACK.pick=el.dataset.relic?{relic:el.dataset.relic}:{item:el.dataset.item};sfx('click');packPicked();if(el.scrollIntoView)el.scrollIntoView({block:'nearest'});packReach(e);});
   packPicked();
 }
 function packPicked(){ // only the words and the button change, so nothing moves under your thumb
-  const p=document.getElementById('generic-panel'),{item,slot}=PACK.pick||{},a=packAction(),b=document.getElementById('pk-do');
-  p.querySelectorAll('.pk-item').forEach(el=>{const on=el.dataset.item===item;el.classList.toggle('sel',on);el.classList.toggle('dim',!!slot&&ITEMS[el.dataset.item].slot!==slot);});
+  const p=document.getElementById('generic-panel'),{item,slot,relic:id}=PACK.pick||{},a=packAction(),b=document.getElementById('pk-do');
+  p.querySelectorAll('.pk-item').forEach(el=>{const on=id?el.dataset.relic===id:!!item&&el.dataset.item===item;el.classList.toggle('sel',on);el.classList.toggle('dim',!!slot&&!!el.dataset.item&&ITEMS[el.dataset.item].slot!==slot);});
   p.querySelectorAll('.pd-slot').forEach(el=>el.classList.toggle('sel',el.dataset.slot===slot));
   p.querySelector('.pk-info').innerHTML=packAbout();
   b.style.visibility=a.label?'':'hidden';b.textContent=a.label||'';b.disabled=!!a.off;

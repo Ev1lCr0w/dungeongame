@@ -28,20 +28,20 @@ function flood(a,max,o={}){
       const nx=x+dx,ny=y+dy,k=K(nx,ny),door=doorClosedAt(nx,ny);
       if(nx<0||ny<0||nx>=MW||ny>=MH||MAP[ny][nx]===T.WALL||solidAt(nx,ny))continue;
       if(door&&(door.pz||(a===G&&!o.doors)))continue;
-      if((enemyAt(nx,ny)&&enemyAt(nx,ny)!==a)||(a!==G&&nx===G.x&&ny===G.y)||(a!==G&&PET&&!PET.downed&&PET.x===nx&&PET.y===ny))continue;
+      const who=enemyAt(nx,ny),thru=!!who&&a===G&&ghosting();if((who&&who!==a&&!thru)||(a!==G&&nx===G.x&&ny===G.y)||(a!==G&&PET&&!PET.downed&&PET.x===nx&&PET.y===ny))continue;
       if(o.known&&!EXPLORED[ny][nx])continue;
       const s=SURF[k],trap=a===G&&TRAPS.some(t=>t.x===nx&&t.y===ny&&t.revealed&&!t.disarmed);
-      const step=(s&&s.k==='oil'&&!air?2:1)+(door?1:0),fear=(s&&s.k==='fire'&&!(a.resist==='fire')?6:0)+(s&&s.k==='ice'&&!air?1.5:0)+(trap?9:0)+(a!==G&&BOMBS.length&&inBlast(nx,ny)?7:0);
+      const step=(s&&s.k==='oil'&&!air?2:1)+(door?1:0),fear=(s&&s.k==='fire'&&!(a===G?fireproof():a.resist==='fire')?6:0)+(s&&s.k==='ice'&&!air?1.5:0)+(trap?9:0)+(a!==G&&BOMBS.length&&inBlast(nx,ny)?7:0);
       const real=D.get(K(x,y)).r||0,r=real+step,cost=c+step+fear;
       if(r>max)continue;
-      const old=D.get(k);if(!old||cost<old.c){D.set(k,{c:cost,r,from:K(x,y)});q.push([cost,nx,ny]);}
+      const old=D.get(k);if(!old||cost<old.c){D.set(k,thru?{c:cost,r,from:K(x,y),thru}:{c:cost,r,from:K(x,y)});q.push([cost,nx,ny]);}
     }
   }
   return D;
 }
 function routeTo(D,k){const p=[];while(k&&D.get(k)&&D.get(k).from){p.unshift(XY(k));k=D.get(k).from;}return p;}
 // the cheapest reachable tile from which `t` can be struck
-function besideTile(D,t,from){let best=null,bc=1e9;for(const [k,v] of D){const [x,y]=XY(k);if(dist({x,y},t)===1&&v.c<bc){bc=v.c;best=k;}}return best;}
+function besideTile(D,t,from){let best=null,bc=1e9;for(const [k,v] of D){const [x,y]=XY(k);if(dist({x,y},t)===1&&v.c<bc&&!v.thru){bc=v.c;best=k;}}return best;}
 
 // ── SURFACES ──
 const surfAt=(x,y)=>{const s=SURF[K(x,y)];return s&&s.k;};
@@ -79,14 +79,14 @@ function elementAt(x,y,type,r=0,make=false){
     zapped.forEach(k=>{const [a,b]=XY(k);spawnParticle(a,b,'#8fd8ff',4,1.6);const e=enemyAt(a,b);if(e)damageEnemy(e,roll('2d8')+G.floor,'lightning');if(G.x===a&&G.y===b){LAST_HIT='lightning in the water';damagePlayer(roll('2d8')+Math.floor(G.floor/2));}});
   }
 }
-function burnThose(keys){ENEMIES.filter(e=>!e.dead&&keys.has(K(e.x,e.y))&&!floats(e)).forEach(e=>damageEnemy(e,hurtBySurface(),'fire'));if(keys.has(K(G.x,G.y))&&!onPath('evoker')){LAST_HIT='burning oil';damagePlayer(hurtBySurface());}}
+function burnThose(keys){ENEMIES.filter(e=>!e.dead&&keys.has(K(e.x,e.y))&&!floats(e)).forEach(e=>damageEnemy(e,hurtBySurface(),'fire'));if(keys.has(K(G.x,G.y))&&!fireproof()){LAST_HIT='burning oil';damagePlayer(hurtBySurface());}}
 function explodeBarrel(d){
   if(!DECOR.includes(d))return;
   DECOR=DECOR.filter(q=>q!==d);
   spawnExplosion(d.x,d.y,2,'#ff8a2e');sfx('fire',{id:'explosion',at:d});msg('A barrel of oil explodes!','warn');
   const dmg=roll('3d6')+G.floor;
   ENEMIES.filter(e=>!e.dead&&dist(e,d)<=1).forEach(e=>damageEnemy(e,dmg,'fire'));
-  if(dist(G,d)<=1&&G.hp>0){LAST_HIT='an exploding barrel';let h=saveForHalf(dmg,rollSavePlayer('dex',13));if(G.fireResist)h=Math.floor(h/2);if(h>0)damagePlayer(h);}
+  if(dist(G,d)<=1&&G.hp>0&&!fireproof()){LAST_HIT='an exploding barrel';let h=saveForHalf(dmg,rollSavePlayer('dex',13));if(G.fireResist)h=Math.floor(h/2);if(h>0)damagePlayer(h);}
   within(d.x,d.y,1,(x,y)=>pour(x,y,'fire'));
   elementAt(d.x,d.y,'fire',2);
 }
@@ -94,7 +94,8 @@ function spillBarrel(d){DECOR=DECOR.filter(q=>q!==d);sfx('hit',{id:'smash',at:d}
 // what the floor does to someone who steps on it, or starts a turn there. Returns true if they fall.
 function footing(a,entering){
   const s=surfAt(a.x,a.y),me=a===G;if(!s||floats(a))return false;
-  if(s==='fire'&&!(me&&onPath('evoker'))){const d=hurtBySurface();if(me){LAST_HIT='the flames';damagePlayer(G.fireResist?Math.ceil(d/2):d);}else damageEnemy(a,d,'fire');}
+  if(s==='fire'&&me&&!entering)bask();
+  if(s==='fire'&&!(me&&fireproof())){const d=hurtBySurface();if(me){LAST_HIT='the flames';damagePlayer(G.fireResist?Math.ceil(d/2):d);}else damageEnemy(a,d,'fire');}
   if(s==='ice'&&entering&&(me?!rollSavePlayer('dex',11):rnd(20)+(a.save.dex||0)<13)){
     spawnText(a.x,a.y,'slips','#bfe6ff',15);sfx('miss',{id:'fist',at:a});
     if(me){if(FIGHT)FIGHT.move=0;msg(`${G.name} slips on the ice!`,'warn');}else{a.prone=true;if(inView(a))msg(`The ${a.name} falls on the ice!`,'loot');}
@@ -133,7 +134,7 @@ function beginFight(surprise,victim){
   FIGHT={move:SPEED,action:true,bonus:true,strikes:0,round:1,lost:0};
   AUTO=false;WALK=null;QUEUED=null;rouse();G.turnT={};
   if(surprise){did('ambush');ENEMIES.forEach(e=>{if(alert(e))e.surprised=true;});}
-  ENEMIES.forEach(e=>{e.reacted=false;if(alert(e))planFor(e);});
+  ENEMIES.forEach(e=>{e.reacted=false;if(alert(e))planFor(e);});relicsReady();
   flashBanner(surprise?'Ambush!':'To arms!',surprise?'#8dffb8':'#e8a05a');
   msg(surprise?'They never saw you coming: your foes lose their first turn.':'You have been noticed. Your move.','warn');
   if(!OPTS.fought){OPTS.fought=true;optsSave();armHintAutoHide();msg('Blue floor is where you can go. Dotted orange is where foes can reach you. Striped tiles are about to be hit.','magic');}
@@ -192,6 +193,7 @@ function planFor(e){
   e.held=false;
   const d=dist(e,G),see=sees(e),r=RAND();
   e.plan={k:'melee'};
+  if(e.finalBoss)thieve(e);if(e.shade){e.plan=shadePlan(e);return;}
   if(isDrake(e)){const m=drakePlan(e);if(m){e.plan=m;breathIn(e);return;}}
   {const m=deepPlan(e);if(m){e.plan=m;return;}}
   if(e.risen){e.plan=risenPlan(e)||e.plan;return;}
@@ -221,6 +223,7 @@ function planTag0(e){ // → [icon, words, colour]
   if(p.k==='hook')return['🪝',`drags you in, ${n}`,hot];
   if(p.k==='flee')return['🏃','flees',warm];
   if(p.k==='guard')return['🛡','guards',cool];
+  if(p.k==='shoot'&&e.shade)return['🏹',`shoots ${n}, twice`,hot];
   if(p.k==='shoot')return['🗡',`throws ${n}`,hot];
   if(p.k==='bolt')return['💀',`bolt ${span(boltDice(e),Math.floor((e.bonusDmg||0)/2)).join('–')}`,hot];
   if(VIEW.can.get(e))return[e.lifeSteal?'🩸':e.id==='orc'?'🪓':'⚔',`${PLAN_WORDS[e.id]||(p.k==='charge'?'charges':'hits')} ${n}`,hot];
@@ -300,7 +303,7 @@ function foeTurn(e,cb){
   if(!FIGHT&&e.hunter){stalk(e,cb);return;}
   if(!FIGHT||!e.aware){if(RAND()<(inView(e)?.25:.4))enemyWander(e);cb();return;}
   const p=e.plan||{k:'melee'};e.plan=null;
-  if(deepAct(e,p,cb)||(e.risen&&risenAct(e,p,cb)))return;
+  if(shadeAct(e,p,cb)||deepAct(e,p,cb)||(e.risen&&risenAct(e,p,cb)))return;
   if(BOMBS.length&&dodgeBlast(e,cb))return;
   if(e.aloft){drakeAct(e,p.tiles?p:drakePlan(e)||{k:'dive',dmg:'3d10+8',tiles:around(G,1)},cb);return;}
   if(p.tiles){areaAttack(e,p,cb);return;}
@@ -359,7 +362,7 @@ function fleeTurn(e,cb){
 }
 // an attack on tiles, not on people: anyone standing there takes it
 function areaAttack(e,p,cb){
-  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word={breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',hurl:'hurls the boulder',lunge:'bursts from the wall',storm:'calls down a storm of souls',sweep:'swings at everything around it',ambush:'strikes out of the dark',volley:'looses a volley',blaze:'calls down fire'}[p.k];
+  const S=new Set(p.tiles),col=ELEM_COL[p.el]||'#c8a070',word=p.word||{breath:`breathes ${p.el}`,smash:'brings its club down',dive:'falls out of the sky',blast:'lashes out with its mind',hurl:'hurls the boulder',lunge:'bursts from the wall',storm:'calls down a storm of souls',sweep:'swings at everything around it',ambush:'strikes out of the dark',volley:'looses a volley',blaze:'calls down fire'}[p.k];
   if(p.k==='breath')e.breathWait=3;if(p.k==='blast')e.blastWait=3;
   if(p.k==='smash'){e.lunge={dx:Math.sign(G.x-e.x),dy:Math.sign(G.y-e.y),t:1};}
   msg(`The ${e.name} ${word}!`.replace("The Vol'","Vol'"),'warn');sfx(p.k==='smash'||p.k==='hurl'?'hit':p.el==='fire'?'fire':'spell',areaSound(e,p));shake=Math.max(shake,9);
@@ -368,12 +371,12 @@ function areaAttack(e,p,cb){
   const base=roll(p.dmg)+(e.bonusDmg||0);
   [...ENEMIES].forEach(o=>{if(o!==e&&!o.dead&&S.has(K(o.x,o.y))){msg(`The ${o.name} is caught in it!`,'loot');damageEnemy(o,Math.floor(base*.7),p.el||'physical');}});
   if(S.has(K(G.x,G.y))&&G.hp>0){
-    LAST_HIT=`the ${e.name}'s ${{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm',hurl:'boulder',lunge:'lunge',sweep:'sweep',ambush:'ambush',volley:'volley',blaze:'fire'}[p.k]}`.replace("the Vol'","Vol'");
+    LAST_HIT=`the ${e.name}'s ${p.hit||{breath:p.el+' breath',smash:'smash',dive:'dive',blast:'mind blast',storm:'soul storm',hurl:'boulder',lunge:'lunge',sweep:'sweep',ambush:'ambush',volley:'volley',blaze:'fire'}[p.k]}`.replace("the Vol'","Vol'");
     const saved=rollSavePlayer(p.k==='blast'||p.k==='storm'?'con':'dex',10+(e.save.con||3));
     let d=p.k==='smash'||p.k==='breath'||p.k==='dive'||p.k==='hurl'||p.k==='lunge'?saveForHalf(base,saved):saved?Math.floor(base/2):base;
     if(p.el)d=ward(d);
-    if(p.el==='fire'&&G.fireResist)d=Math.floor(d/2);if(G.raging&&/^(smash|hurl|lunge|sweep|ambush|volley)$/.test(p.k))d=Math.floor(d/2);
-    if(d>0)damagePlayer(soften(d,e));else spawnText(G.x,G.y,'evaded','#5dade2',16);
+    if(p.el==='fire')d=fireproof()?0:G.fireResist?Math.floor(d/2):d;if(G.raging&&/^(smash|hurl|lunge|sweep|ambush|volley)$/.test(p.k))d=Math.floor(d/2);
+    if(d>0){d=soften(d,e);if(/^(breath|blast|storm|blaze)$/.test(p.k))d=mirror(e,d,base);damagePlayer(d);}else spawnText(G.x,G.y,'evaded','#5dade2',16);
     if(p.stun&&!saved&&G.hp>0){G.stunnedT=1;addCond('Stunned','#9b59b6');}
   }else spawnText(G.x,G.y-.4,'dodged','#8dffb8',16);
   if(p.k==='breath'&&isDrake(e)){
@@ -382,16 +385,17 @@ function areaAttack(e,p,cb){
   }
   const el={fire:'fire',frost:'frost',lightning:'lightning'}[p.el];
   if(el){const done=new Set();S.forEach(k=>{const [x,y]=XY(k);if(el==='lightning'){if(done.size)return;if(surfAt(x,y)==='water'){done.add(1);elementAt(x,y,el);}}else elementAt(x,y,el,0,el==='frost'&&RAND()<.6);});}
-  setTimeout(cb,320*RUSH);
+  sendBack();setTimeout(cb,320*RUSH);
 }
 // what happens as a new turn of yours begins (called by startPlayerTurn)
 function fightRound(){
   fadeSurfaces();tickPuzzles();if(G.hp<=0)return;
   if(SURF[K(G.x,G.y)]&&surfAt(G.x,G.y)==='fire'){footing(G,false);if(G.hp<=0)return;}
   if(!FIGHT){noticeCheck();return;}
-  Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false});FIGHT.round++;powerRound();
+  Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false,ghost:false});FIGHT.round++;powerRound();
   G.hidden=G.disengaged=false;
   noticeCheck();
+  callPack();
   FIGHT.lost=ENEMIES.some(e=>alert(e)&&sees(e))?0:FIGHT.lost+1;
   if(fightOver())return;
   if(FIGHT.lost>=3){ENEMIES.forEach(e=>e.aware=false);endFight('You have slipped away. They lose your trail.');return;}
@@ -414,7 +418,7 @@ function readyStrike(e){
 }
 // stepping out of a foe's reach invites a blow. Runs `then` if you are still able to go.
 function provoke(nx,ny,then){
-  const L=G.disengaged||pw('Slippery')?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!gone(e)&&!readied(e)&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
+  const L=G.disengaged||ghosting()||pw('Slippery')?[]:ENEMIES.filter(e=>alert(e)&&canAct(e)&&!e.prone&&!e.aloft&&!gone(e)&&!readied(e)&&!e.reacted&&dist(e,G)<=1&&dist(e,{x:nx,y:ny})>1);
   if(!L.length){then();return;}
   did('leave');
   busy=true;
@@ -425,11 +429,11 @@ const stepCost=(x,y)=>surfAt(x,y)==='oil'?2:1;
 function walkTick(){ // one step of a planned walk
   if(!WALK)return;
   const w=WALK;
-  if(!w.path.length){WALK=null;if(w.then)w.then();else if(FIGHT)settle();return;}
+  if(!w.path.length){WALK=null;standClear();if(w.then)w.then();else if(FIGHT)settle();return;}
   const [x,y]=w.path[0],hp=G.hp,ox=G.x,oy=G.y,foes=foesInSight(),f=FIGHT;
-  if(enemyAt(x,y)||Math.abs(x-G.x)+Math.abs(y-G.y)!==1){WALK=null;return;}
+  if((enemyAt(x,y)&&!(ghosting()&&w.path.length>1))||Math.abs(x-G.x)+Math.abs(y-G.y)!==1){WALK=null;standClear();return;}
   w.path.shift();tryMove(x-G.x,y-G.y);
-  if(WALK===w&&((G.x===ox&&G.y===oy&&!busy)||(!f&&(FIGHT||(!foes&&foesInSight())))||G.hp<hp))WALK=null;
+  if(WALK===w&&((G.x===ox&&G.y===oy&&!busy)||(!f&&(FIGHT||(!foes&&foesInSight())))||G.hp<hp)){WALK=null;standClear();}
 }
 
 // ── AIMING ── one description of "what would a click here do", used for the preview, the click and the keyboard
@@ -531,9 +535,9 @@ function moveIntent(t,I){
 }
 function pathWarnings(I){
   let x=G.x,y=G.y,n=0;const hit=new Set();
-  if(!G.disengaged&&!pw('Slippery'))for(const [a,b] of I.path){ENEMIES.forEach(e=>{if(alert(e)&&canAct(e)&&!e.prone&&!gone(e)&&!readied(e)&&!e.reacted&&dist(e,{x,y})<=1&&dist(e,{x:a,y:b})>1&&!hit.has(e)){hit.add(e);n++;}});x=a;y=b;}
+  if(!G.disengaged&&!ghosting()&&!pw('Slippery'))for(const [a,b] of I.path){ENEMIES.forEach(e=>{if(alert(e)&&canAct(e)&&!e.prone&&!gone(e)&&!readied(e)&&!e.reacted&&dist(e,{x,y})<=1&&dist(e,{x:a,y:b})>1&&!hit.has(e)){hit.add(e);n++;}});x=a;y=b;}
   if(n)I.warn=`${n===1?'A foe gets':n+' foes get'} a free hit as you leave.`;
-  if(I.path.some(([a,b])=>surfAt(a,b)==='fire'))I.warn='Your path runs through fire.';
+  if(!fireproof()&&I.path.some(([a,b])=>surfAt(a,b)==='fire'))I.warn='Your path runs through fire.';
   const end=I.path.length?K(...I.path[I.path.length-1]):K(G.x,G.y);
   if(VIEW.tele.has(end))I.warn='That tile is about to be hit.';
 }
@@ -578,7 +582,7 @@ function throwItem(name,t){
     else{
       const dmg=(roll(it.dmg)+Math.floor(G.level/2))*flaskX();
       ENEMIES.filter(e=>!e.dead&&dist(e,t)<=1).forEach(e=>damageEnemy(e,dmg,it.el));
-      if(dist(G,t)<=1){LAST_HIT='your own flask';damagePlayer(Math.ceil(dmg/2));}
+      if(dist(G,t)<=1&&!(it.el==='fire'&&fireproof())){LAST_HIT='your own flask';damagePlayer(Math.ceil(dmg/2));}
       elementAt(t.x,t.y,it.el,1,true);DECOR.filter(d=>d.jar&&dist(d,t)<=1).forEach(breakJar);
     }
     updateSidebar();endPlayerTurn();

@@ -33,7 +33,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 
 | Exploring | |
 |---|---|
-| `WASD` / arrows, or click | Walk. **Walk into things to use them**: doors, chests, barrels, prisoners |
+| `WASD` / arrows, or click | Walk. **Walk into things to use them**: doors, chests, barrels, prisoners, the merchant |
 | `X` | **Auto-explore**, until anything appears |
 | `R` | Rest: heal and recover abilities and some spell slots. **Two per floor** |
 
@@ -75,7 +75,7 @@ Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off
 
 At level 3 you choose one of two paths for your class. At 6, 10 and 13 you learn a power from a list of five, and at 16 your path is perfected. That makes 20 builds for each of the seven classes, before you take levels in a second one.
 
-Beat Vol'tharix and you can go again. New Game+ starts the same hero on floor 6, against tougher and stranger company. Each time you choose a curse, which comes with a reward, and the curses add up.
+Beat Vol'tharix and you can go again. New Game+ starts the same hero on floor 6, against tougher and stranger company. Each time you choose a curse, which comes with a reward, and the curses add up. The merchant now also sells **relics**: eight rare things that change how you fight, three of them on offer each run. They cost a lot of gold, they are yours for good, and you can wear two at a time. Each run up to **New Game+5** is harder than the last and adds something new; the curse screen tells you what is coming.
 
 Every menu works by keyboard too: arrow keys or `Tab` to move, `Enter` to pick, or press a choice's number.
 
@@ -110,7 +110,7 @@ Your hero does not lie still. They rise on the floor where they died, in the gea
 1. **Forge a hero** — pick gender, difficulty, lineage, class, and roll 4d6-drop-lowest ability scores. Your lineage, class and gear all show on your hero. In a hurry? **Quick start** picks a random hero and drops you straight in.
 2. **Explore the floor.** Fight what you can, loot everything, smash the furniture. Watch for the **⬆ UPGRADE!** prompt — it means you just found something better than what you're wearing.
 3. **Find the stairs** 🔻. Standing on them asks whether to descend or keep exploring, and tells you what you'd be leaving behind.
-4. **Visit the merchant** between floors — buy gear, sell your junk, pay the blacksmith to reforge your equipment, or rest to full.
+4. **Visit the merchant** between floors — buy gear, sell your junk, pay the blacksmith to reforge your equipment, or rest to full. The merchant then goes on ahead: walk into them at the start of the next floor to trade again.
 5. **Descend to floor 10** and end Vol'tharix. Then start **New Game+** and do it again, harder.
 
 ### Tips
@@ -152,7 +152,7 @@ Your hero does not lie still. They rise on the floor where they died, in the gea
 - **Normal** — the dungeon as intended.
 - **Hardcore** 💀 — for people who like losing. Enemies get +20% HP and damage, and Vials of Revive do not exist. One life.
 - **📅 Daily Challenge** — the dungeon is seeded from today's date, identical for everyone. Share your result from the death or victory screen.
-- **🔁 New Game+** — after winning, keep your hero and descend again; enemies gain +45% HP, +1 attack and +2 damage per NG+ level. Stacks forever.
+- **🔁 New Game+** — after winning, keep your hero and descend again; enemies grow stronger with every NG+ level (in v2, up to the fifth).
 
 ---
 
@@ -180,7 +180,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, `again.js` New Game+, `runs.js` keeping saved runs safe, `tips.js` the first-time tips, and the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, `again.js` New Game+, `relics.js` its relics, `summit.js` what each later run adds, `runs.js` keeping saved runs safe, `tips.js` the first-time tips, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |
