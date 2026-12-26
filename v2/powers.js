@@ -35,7 +35,7 @@ const saves=(e,ab)=>rollSave(e,ab,spellDC(G));
 // a leap or a step through the air: open floor you can see, and never past a puzzle
 function landing(t){
   if(!passable(t.x,t.y)||MAP[t.y][t.x]!==T.FLOOR||enemyAt(t.x,t.y)||(PET&&!PET.downed&&PET.x===t.x&&PET.y===t.y)||(t.x===G.x&&t.y===G.y))return 'It needs open floor';
-  const r=roomOf(t.x,t.y)||roomOf(G.x,G.y);return r&&!r.solved?'Something about this room prevents it':'';
+  let r=roomOf(t.x,t.y);if(!r||r.kind==='risen')r=roomOf(G.x,G.y);return r&&!r.solved&&r.kind!=='risen'?'Something about this room prevents it':'';
 }
 function moveTo(t){
   spawnParticle(G.x,G.y,'#c8b8ff',14,1.6);G.x=t.x;G.y=t.y;G.rx=t.x;G.ry=t.y;spawnParticle(G.x,G.y,'#c8b8ff',14,1.6);

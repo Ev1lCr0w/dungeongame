@@ -7,7 +7,7 @@ const WORN_LOOK=['weapon','shield','armor','helm','cloak','boots'];
 
 // ── WHO IS DOWN THERE ──
 function whole(f){ // a record that can be stood up and fought
-  return !!(f&&f.id&&typeof f.name==='string'&&f.name&&f.look&&RACES.some(r=>r.id===f.race)&&CLASS_BY_ID[f.cls]&&Array.isArray(f.prizes)&&f.items&&f.prizes.every(n=>ITEMS[n]||(f.items[n]&&f.items[n].slot)));
+  return !!(f&&f.id&&typeof f.name==='string'&&f.name&&f.look&&WORN_LOOK.every(s=>!f.look[s]||typeof f.look[s]==='string')&&RACES.some(r=>r.id===f.race)&&CLASS_BY_ID[f.cls]&&Array.isArray(f.prizes)&&f.items&&f.prizes.every(n=>ITEMS[n]||(f.items[n]&&f.items[n].slot)));
 }
 function fallenAll(){
   try{const d=JSON.parse(localStorage.getItem(FALLEN_KEY)||'{}'),out={};for(let n=1;n<=9;n++)if(d&&whole(d[n]))out[n]=d[n];return out;}catch(e){return {};}
@@ -19,10 +19,10 @@ function layToRest(id){const all=fallenAll();for(const n in all)if(all[n].id===i
 const worth=(n,def)=>(({legendary:2,rare:1})[def.rarity]||0)*10+(+(n.match(/\+(\d+)$/)||[0,0])[1]);
 function rememberFallen(){ // as the hero dies. Null if nothing could be kept
   if(STALE||!G.cls)return null; // they live on in the other tab
-  const floor=Math.min(9,G.floor),all=fallenAll(),was=all[floor],items=was?{...was.items}:{},eq=G.equip||{};
+  const floor=Math.min(9,G.floor),all=fallenAll(),was=all[floor],items=was?{...was.items}:{},eq=G.equip||{},won=G.spoils?G.spoils.prizes:[]; // won, but not yet chosen
   const worn=Object.keys(eq).map(s=>eq[s]).filter(n=>n&&ITEMS[n]&&n!==G.cls.weapon.name);
   worn.forEach(n=>items[n]={...ITEMS[n]});
-  const prizes=[...new Set([...worn,...(was?was.prizes:[])])].filter(n=>items[n]||ITEMS[n]).map(n=>[n,items[n]||ITEMS[n]]).sort((a,b)=>worth(...b)-worth(...a)).slice(0,3);
+  const prizes=[...new Set([...worn,...won,...(was?was.prizes:[])])].filter(n=>items[n]||ITEMS[n]).map(n=>[n,items[n]||ITEMS[n]]).sort((a,b)=>worth(...b)-worth(...a)).slice(0,3);
   const look={};WORN_LOOK.forEach(s=>look[s]=s==='weapon'?G.weapon.name:eq[s]||null);
   const f={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:G.name,race:G.race.id,cls:G.cls.id,sex:G.gender==='f'?'f':'m',diff:G.diff||'normal',floor,by:G.diedTo||LAST_HIT,look,prizes:prizes.map(p=>p[0]),items:Object.fromEntries(prizes)};
   all[floor]=f;return keepFallen(all)?f:null;
@@ -61,7 +61,7 @@ LAYOUT.risen=r=>{ // at the far end, facing the door
 ICON_OF['🛐']=P=>{P.part(limb([[-9,13,3],[-1,9,3.4],[4,13,2.6],[11,13,2.4]]),'#8dffb8',{vol:1.4});P.part(limb([[-1,9,3.8],[1,-1,4.6]]),'#8dffb8',{vol:1.6});P.part(oval(5,-7,4.4),'#c9ffdd',{vol:1.6});P.line(curve([[12,-6],[12,14]],false),'#8dffb8',2.2);P.glow(0,2,15,'#8dffb8',.5);};
 function wakeRisen(e){
   if(e.dead||!e.kneel)return;
-  e.kneel=e.asleep=e.surprised=false;e.sleepTurns=0;e.aware=true;say(e,'notice',{wait:.2});spawnText(e.x,e.y-1,'RISES','#8dffb8',22);
+  e.kneel=e.asleep=e.surprised=false;e.sleepTurns=0;e.aware=true;e.planned=undefined;say(e,'notice',{wait:.2});spawnText(e.x,e.y-1,'RISES','#8dffb8',22);
   msg(`The ${e.name} lifts its head. It knows you.`,'warn');
   if(!FIGHT)beginFight(false,e);else{planFor(e);refreshView();}
 }
@@ -136,9 +136,9 @@ function offerSpoils(){
   if(!G.spoils||gameOver)return;if(busy||DLG||overlayOpen()||TURN_PENDING){setTimeout(offerSpoils,300);return;}
   const {name,prizes}=G.spoils,take=n=>{G.inv[n]=(G.inv[n]||0)+1;G.spoils=null;sfx('gold',{id:'equip'});msg(`You take the ${n}.`,'loot');notifyIfUpgrade(n);updateSidebar();saveGame();};
   if(!prizes.length){take(makeVariant(pick(ELITE_GEAR),'rare'));return;}
-  saveGame();busy=true;const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');p.style.borderColor='';
+  saveGame();busy=true;const shown=performance.now(),ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');p.style.borderColor='';
   p.innerHTML=`<h2>What ${plain(name)} carried</h2><div class="psub">One of these goes on with you.</div><div class="choice-list">${prizes.map((n,i)=>`<div class="choice" data-spoil="${i}"><h4>${ITEMS[n].sym||''} <span style="color:${ITEMS[n].col}">${n}</span></h4><p>${ITEMS[n].desc||''}</p>${wearWords(n)}</div>`).join('')}</div>`;
-  ov.classList.add('open');p.querySelectorAll('[data-spoil]').forEach(el=>el.onclick=()=>{closeGeneric();busy=false;take(prizes[+el.dataset.spoil]);});
+  ov.classList.add('open');p.querySelectorAll('[data-spoil]').forEach(el=>el.onclick=ev=>{if(ev.detail===0&&performance.now()-shown<600)return;/* a key meant for the fight */closeGeneric();busy=false;take(prizes[+el.dataset.spoil]);});
 }
 
 // ── GOING BACK ── the page starts afresh, as it does after any run. The address carries who comes next, so it works even when nothing can be saved

@@ -967,7 +967,7 @@ const checks = {
   },
   async 'fallen: bad records do no harm'({ open }) {
     const p = await open('v2.html');
-    for (const bad of ['{', '[]', 'null', '7', '{"3":{}}', '{"3":{"cls":"nobody"}}', '{"3":{"id":"a","name":"X","race":"human","cls":"fighter","floor":3,"look":{},"prizes":["Nothing Real"],"items":{}}}']) {
+    for (const bad of ['{', '[]', 'null', '7', '{"3":{}}', '{"3":{"cls":"nobody"}}', '{"3":{"id":"a","name":"X","race":"human","cls":"fighter","floor":3,"look":{},"prizes":["Nothing Real"],"items":{}}}', '{"3":{"id":"a","name":"X","race":"human","cls":"fighter","floor":3,"look":{"helm":5},"prizes":[],"items":{}}}']) {
       await p.evaluate(b => localStorage.setItem('dreadlich_v2_fallen', b), bad); await p.reload(); await p.waitForTimeout(300); await newHero(p);
       assert.deepStrictEqual(await p.evaluate(() => { while (DLG) endDialogue(); const was = fallenOn(3); G.floor = 3; doom(); return [was, G.floor, !!fallenOn(3)]; }), [null, 3, true], bad); await p.evaluate(() => localStorage.clear());
     }
@@ -1073,7 +1073,7 @@ const checks = {
   async 'fallen: level-up and spoils both appear'({ open }) {
     const p = await felled(open); await p.evaluate(() => { ENEMIES[0].xp = 400; G.xp = 0; damageEnemy(ENEMIES[0], 9999, 'fire'); }); let spoils = 0, others = 0;
     for (let i = 0; i < 60; i++) { await p.waitForTimeout(250); const k = await p.evaluate(() => { if (!overlayOpen()) return !G.spoils && !busy ? 'done' : ''; const s = document.querySelector('[data-spoil]'), c = s || document.querySelector('#generic-panel .choice, #generic-panel .btn'); if (c) c.click(); return s ? 'spoils' : 'other'; }); if (k === 'spoils') spoils++; else if (k === 'other') others++; else if (k === 'done' && spoils && others) break; }
-    assert.strictEqual(spoils, 1); assert(others >= 1, 'no level-up'); assert.deepStrictEqual(await p.evaluate(() => [busy, G.level > 1, G.inv['Legendary Tower Shield']]), [false, true, 1]);
+    assert(spoils >= 1); assert(others >= 1, 'no level-up'); assert.deepStrictEqual(await p.evaluate(() => [busy, G.level > 1, G.inv['Legendary Tower Shield']]), [false, true, 1]);
   },
   async 'fallen: nothing worn leaves something rare'({ open }) {
     const p = await felled(open, []); const n = await p.evaluate(async () => { G.xp = -9999; const c = () => Object.keys(G.inv).filter(n => ITEMS[n] && ITEMS[n].rarity === 'rare').reduce((s, n) => s + G.inv[n], 0), a = c(); damageEnemy(ENEMIES[0], 9999, 'fire'); await new Promise(r => setTimeout(r, 1500)); return [c() - a, overlayOpen(), G.spoils]; }); assert.deepStrictEqual(n, [1, false, null]);
@@ -1102,6 +1102,27 @@ const checks = {
     const p = await open('v2.html'); await p.evaluate(() => { document.querySelector('#btn-begin').click(); document.getElementById('hero-name').value = '<img src=x>'; document.getElementById('btn-quick').click(); }); await p.waitForTimeout(300);
     const imgs = () => p.evaluate(() => document.querySelectorAll('img[src="x"]').length); assert.strictEqual(await imgs(), 0, 'on starting'); await p.evaluate(() => { while (DLG) endDialogue(); G.name = '<img src=x>'; doom(); }); assert.strictEqual(await imgs(), 0, 'on dying');
     const q = await felled(open, undefined, { name: '<img src=x>' }); await q.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); }); await q.waitForSelector('[data-spoil]'); assert.strictEqual(await q.evaluate(() => document.querySelectorAll('img[src="x"]').length), 0, 'on winning');
+  },
+  async 'fallen: you can blink about their room'({ open }) {
+    const p = await open('v2.html'); await newHero(p); await p.evaluate(CLEAR); await p.evaluate(FELL, 2);
+    assert.deepStrictEqual(await p.evaluate(() => { loadFloor(2); while (DLG) endDialogue(); const r = PZ.find(r => r.kind === 'risen'); if (!r) return 'no room'; [G.x, G.y] = r.inside[0]; VIS = computeFOV(G.x, G.y); const why = new Set(); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (passable(x, y) && !enemyAt(x, y) && dist({ x, y }, G) > 0) why.add(landing({ x, y }) || ''); return [...why]; }), ['']);
+  },
+  async 'fallen: a kneeler turned by a cleric still kneels'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => { const { ok, done, settled } = kit(); ENEMIES = []; FIGHT = null; const e = spawnRisen(fallenOn(1), G.x + 4, G.y); e.sleepTurns = 2; for (let i = 0; i < 5; i++) { waitTurn(); await settled(); } ok('still kneeling', e.kneel && e.asleep && !FIGHT); done(); });
+  },
+  async 'fallen: striking first is no ambush, and brings no early trick'({ open }) {
+    const p = await tricks(open); await p.evaluate(async () => {
+      const { ok, done } = kit(), said = [], m = msg; msg = (t, c) => { said.push(t); m(t, c); };
+      for (const c of ['wizard', 'ranger', 'rogue']) { ENEMIES = []; FIGHT = null; said.length = 0; const e = spawnRisen({ ...fallenOn(1), cls: c }, G.x + 4, G.y); readyStrike(e); damageEnemy(e, 1, 'physical'); ok(c + ' opens plainly: ' + e.plan.k, /melee|shoot/.test(e.plan.k)); ok('no false promise', !said.some(t => /lose their first turn/.test(t))); }
+      done();
+    });
+  },
+  async 'fallen: what was won but not yet chosen is not lost'({ open }) {
+    const p = await felled(open); const f = await p.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); G.hp = 0; doom(); return fallenOn(1); }); assert.deepStrictEqual(f.prizes, ['Legendary Tower Shield', 'Rare Iron Helm']); assert(f.items['Legendary Tower Shield'].slot);
+  },
+  async 'fallen: a number pressed in the heat of it chooses nothing'({ open }) {
+    const p = await felled(open); await p.evaluate(() => { G.xp = -9999; damageEnemy(ENEMIES[0], 9999, 'fire'); return new Promise(r => { const i = setInterval(() => { if (document.querySelector('[data-spoil]')) { clearInterval(i); dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })); r(); } }, 5); }); });
+    assert(await p.isVisible('[data-spoil]'), 'it chose'); await p.waitForTimeout(700); await p.keyboard.press('2'); await p.waitForTimeout(100); assert.strictEqual(await p.evaluate(() => G.inv['Rare Iron Helm']), 1);
   },
   async 'plays offline'({ open }) {
     const p = await open('v2.html', { serviceWorkers: 'allow' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);

@@ -127,6 +127,7 @@ function noticeCheck(){
 function rouse(){let more=true;while(more){more=false;ENEMIES.forEach(e=>{if(!e.dead&&!e.aware&&!e.asleep&&!e.flees&&inView(e)&&ENEMIES.some(a=>alert(a)&&dist(a,e)<=5&&los(a.x,a.y,e.x,e.y))){e.aware=true;more=true;}});}}
 function beginFight(surprise,victim){
   if(FIGHT||gameOver)return;
+  if(victim&&victim.kneel)surprise=false; // they have been waiting for you
   if(victim)victim.aware=true;
   else if(!ENEMIES.some(alert)){const n=ENEMIES.filter(e=>!e.dead&&inView(e)).sort((a,b)=>dist(a,G)-dist(b,G))[0];if(!n)return;n.aware=true;}
   FIGHT={move:SPEED,action:true,bonus:true,strikes:0,round:1,lost:0};
@@ -288,7 +289,7 @@ function foeTurn(e,cb){
   if(e.scorched){e.scorched=false;if(e.regen&&inView(e))spawnText(e.x,e.y,'cannot heal','#e67e22',13);}
   else if(e.regen&&!e.lit&&e.hp<e.maxHp){e.hp=Math.min(e.maxHp,e.hp+e.regen);if(inView(e))spawnText(e.x,e.y,`+${e.regen}`,'#2ecc71',13);}
   if(e.breathWait>0)e.breathWait--;if(e.blastWait>0)e.blastWait--;
-  if(e.asleep){e.sleepTurns--;if(e.sleepTurns<=0)e.asleep=false;cb();return;}
+  if(e.asleep){if(!e.kneel&&--e.sleepTurns<=0)e.asleep=false;cb();return;}
   if(e.stunnedT>0){e.stunnedT--;cb();return;}
   if(e.justSummoned){e.justSummoned=false;cb();return;}
   if(e.surprised){e.surprised=false;cb();return;}
