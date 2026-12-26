@@ -1134,7 +1134,7 @@ function killEnemy(e){
   else if(RAND()<.25){dropItem(e.x,e.y,RAND()<.5?'Health Potion':'Scroll of Healing');}
   if(e.key){dropNear(e.x,e.y,'Small Key');msg('It was carrying a small key!','loot');}
   if(e.finalBoss){ENEMIES=ENEMIES.filter(q=>!q.decoy);setTimeout(()=>victory(),900);return;}
-  if(e.mini)miniDown(e);if(G.ng)ngSpoils(e);
+  if(e.mini)miniDown(e);if(e.risen)risenDown(e);if(G.ng)ngSpoils(e);
   ENEMIES=ENEMIES.filter(x=>!x.dead);
   checkLevelUp();
 }
@@ -2561,7 +2561,7 @@ function loadGame(key=SAVE_KEY){
     updateSidebar();
     refreshView();
     if(key!==WON_KEY&&G.floor===10&&!ENEMIES.some(e=>e.finalBoss)){setTimeout(victory,500);return true;} // he fell just as the page closed
-    if(key!==WON_KEY&&owed().length)setTimeout(askOwed,600);
+    if(key!==WON_KEY&&owed().length)setTimeout(askOwed,600);if(G.spoils)setTimeout(offerSpoils,700);
     msg(`Welcome back, ${G.name}. The dungeon remembers…`,'loot');
     armHintAutoHide();if(!render._started){render._started=true;requestAnimationFrame(render);}
     return true;
@@ -2730,18 +2730,16 @@ function openCharSheet(){
 
 function doom(){
   if(gameOver)return;gameOver=true;sfx('death',{id:'death',wait:.5});hear(heroVoice('die'));
-  saveRun('died');rememberFallen();clearSave();
-  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');
-  p.innerHTML=`<h2 style="color:#e74c3c">☠ You Have Fallen ☠</h2>
-    <div class="psub">${G.name} the ${G.race.name} ${G.cls.name} was slain by ${G.diedTo||LAST_HIT} on Floor ${G.floor}.</div>
-    <div style="text-align:center;color:var(--muted);line-height:1.9;margin:10px 0">
-      Reached Level ${G.level}<br>Slew ${G.kills||0} foes for ${G.xp} XP<br>Hoarded ${G.gold} gold<br>
-      ${bestLine()}
-      <span style="color:#9b8870;font-style:italic">The dungeon claims another soul…</span>
-    </div>
-    <div class="panel-actions"><button class="btn btn-sm btn-blue" id="dm-share">📋 Share</button><button class="btn btn-red" id="dm-again">⚰ Try Again</button></div>`;
+  saveRun('died');const f=rememberFallen();clearSave();
+  const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel'),name=plain(G.name);p.classList.add('dead');
+  p.innerHTML=`<h2 style="color:#e74c3c"><i>☠</i> You Have Fallen <i>☠</i></h2>
+    <div class="psub">${name} the ${G.race.name} ${G.cls.name} was slain by ${plain(G.diedTo||LAST_HIT)} on Floor ${G.floor}.</div>
+    ${fallenLine(f)}
+    <div class="dm-stats">Reached Level ${G.level} · Slew ${G.kills||0} foes for ${G.xp} XP · Hoarded ${G.gold} gold<div class="dm-best">${bestLine()}</div></div>
+    <div class="panel-actions"><button class="btn btn-red" id="dm-after">${f?`Go after ${name.length>12?'them':name}`:'Go again'}</button><button class="btn" id="dm-new">Someone new</button><button class="btn btn-sm btn-blue" id="dm-share">📋 Share</button></div>`;
   ov.classList.add('open');
-  document.getElementById('dm-again').onclick=()=>location.reload();
+  document.getElementById('dm-after').onclick=goAgain;
+  document.getElementById('dm-new').onclick=()=>comeBack('new');
   wireShareBtn('dm-share','died');
 }
 function victory(){
@@ -2885,7 +2883,7 @@ function startGame(){
   if(!sel.race){alert('Choose a lineage!');return;}
   if(!sel.cls){alert('Choose a class!');return;}
   const stats=applyStats();
-  const name=document.getElementById('hero-name').value.trim()||'Adventurer';
+  const name=plain(document.getElementById('hero-name').value).trim()||'Adventurer';
   const maxHp=sel.cls.hd+mod(stats.con)+(sel.race.id==='dwarf'?2:0);
   G={
     name,race:sel.race,cls:sel.cls,stats,

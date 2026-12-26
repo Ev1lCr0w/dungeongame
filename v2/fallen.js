@@ -124,3 +124,40 @@ function unveil(e,L=[]){
   e.rx=e.x;e.ry=e.y;VIS=computeFOV(G.x,G.y);spawnParticle(e.x,e.y,'#8a7d9a',24,1.8);
 }
 function breakPrayer(e){if(e.risen&&e.plan&&e.plan.k==='pray'){e.plan={k:'broken'};spawnText(e.x,e.y-.8,'prayer broken','#8dffb8',18);}}
+
+// ── SPOILS ── choose one thing they wore. Kept with the run until you do
+function risenDown(e){
+  const f=e.risen,r=PZ.find(q=>q.kind==='risen');if(r)r.solved=true;layToRest(f.id);
+  G.spoils={name:f.name,prizes:f.prizes};msg(`${plain(f.name)} is at rest.`,'loot');flashBanner('At rest','#8dffb8');setTimeout(offerSpoils,700);
+}
+function offerSpoils(){
+  if(!G.spoils||gameOver)return;if(busy||DLG||overlayOpen()||TURN_PENDING){setTimeout(offerSpoils,300);return;}
+  const {name,prizes}=G.spoils,take=n=>{G.inv[n]=(G.inv[n]||0)+1;G.spoils=null;sfx('gold',{id:'equip'});msg(`You take the ${n}.`,'loot');notifyIfUpgrade(n);updateSidebar();saveGame();};
+  if(!prizes.length){take(makeVariant(pick(ELITE_GEAR),'rare'));return;}
+  saveGame();busy=true;const ov=document.getElementById('generic-overlay'),p=document.getElementById('generic-panel');p.style.borderColor='';
+  p.innerHTML=`<h2>What ${plain(name)} carried</h2><div class="psub">One of these goes on with you.</div><div class="choice-list">${prizes.map((n,i)=>`<div class="choice" data-spoil="${i}"><h4>${ITEMS[n].sym||''} <span style="color:${ITEMS[n].col}">${n}</span></h4><p>${ITEMS[n].desc||''}</p>${wearWords(n)}</div>`).join('')}</div>`;
+  ov.classList.add('open');p.querySelectorAll('[data-spoil]').forEach(el=>el.onclick=()=>{closeGeneric();busy=false;take(prizes[+el.dataset.spoil]);});
+}
+
+// ── GOING BACK ── the page starts afresh, as it does after any run. The address carries who comes next, so it works even when nothing can be saved
+function fallenLine(f){
+  if(!f)return '';
+  const best=f.prizes[0],on=Object.values(G.equip||{}).includes(best);
+  return `<p class="dm-wait">${plain(f.name)} will not lie still. They wait on floor ${f.floor}${best?`, ${on?'wearing':'with'} your ${best}`:''}.</p>`;
+}
+function comeBack(what){location.hash=what;location.reload();}
+const goAgain=()=>comeBack('again='+[G.race.id,G.cls.id,G.gender==='f'?'f':'m',G.diff||'normal',encodeURIComponent(G.name)].join('/'));
+function goAfter({race,cls,sex,diff,name}){
+  askFirst(SAVE_KEY,()=>{
+    DAILY_PENDING=false;srand((Date.now()%2147483647)>>>0);sel={...sel,race:RACES.find(r=>r.id===race),cls:CLASS_BY_ID[cls],gender:sex,diff};
+    const L=QUICK_NAMES.filter(n=>n!==name);document.getElementById('hero-name').value=L[Math.floor(Math.random()*L.length)];
+    document.getElementById('s-title').style.display='none';rollStats();startGame();
+  });
+}
+document.addEventListener('DOMContentLoaded',()=>{ // once every script is in
+  const h=location.hash,m=h.match(/^#again=(\w+)\/(\w+)\/([mf])\/(easy|normal|hard)\/(.*)$/);if(!m&&h!=='#new')return;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(!m){document.getElementById('btn-begin').click();return;}
+  let name='';try{name=decodeURIComponent(m[5]);}catch(e){}
+  if(RACES.some(r=>r.id===m[1])&&CLASS_BY_ID[m[2]])goAfter({race:m[1],cls:m[2],sex:m[3],diff:m[4],name});
+});
