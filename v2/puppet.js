@@ -27,7 +27,7 @@ function job(D,s,fire){
   let j=JOBS.get(k);if(j)return j;
   const [w,h,ox,oy]=D.box,o={...D.light,fire};let P=null,form=null,i=0;const parts=[];
   j={D,s,k,step(){ // → true once finished
-    if(!P){P=new Sculpt(w,h,ox,oy,s);P.seed=hashOf(D.seed||D.key);P.cuts=[];P.queue=[];D.paint(P,D.rig(D.rest));j.q=P.queue;P.queue=null;return false;}
+    if(!P){P=new Sculpt(w,h,ox,oy,s);if(D.of)P.grain=[(D.of.box[2]-ox)*s,(D.of.box[3]-oy)*s];P.seed=hashOf(D.seed||D.key);P.cuts=[];P.queue=[];D.paint(P,D.rig(D.rest));j.q=P.queue;P.queue=null;return false;}
     if(j.q.length){P.lay(...j.q.shift());return false;}
     if(!form){form=P.outline(o);return false;}
     if(i<P.cuts.length){parts.push(P.light(P.cuts[i],form,o));P.cuts[i++]={};if(i<P.cuts.length)return false;}
@@ -40,6 +40,10 @@ function puppetOf(D,s=ART_SCALE,fire=fireNow()){
 }
 const forget=D=>{for(const [k,p] of PUPPETS)if(p.D===D&&(D.key.startsWith('relief')||p.s!==snap(ART_SCALE)))PUPPETS.delete(k);};
 const readyPuppet=(D,s=ART_SCALE,fire=fireNow())=>!!job(D,s,fire).parts;
+// How long to paint in one frame. A slow device draws few frames, so a fixed few milliseconds in each would
+// leave it idle most of the time: give it `part` of the frame instead. On a fast one, `ms` is all it takes.
+let GAP=16; // milliseconds from one frame to the next, smoothed (measured in ahead.js)
+const timeFor=(ms,part)=>Math.max(ms,Math.min(70,GAP*part));
 // paint what is coming a few milliseconds at a time
 let WARM=[];
 function warm(D,s=ART_SCALE,first){if(!D)return;const f=fireNow();if(WARM.some(w=>w[0]===D&&w[1]===s)||readyPuppet(D,s,f))return;WARM[first?'unshift':'push']([D,s,f]);}

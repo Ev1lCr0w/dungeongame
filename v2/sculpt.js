@@ -98,7 +98,7 @@ class Sculpt{
   // ── LAYERS ── a moving part, painted at rest and lifted off the board with its own colour, slope and glows
   on(name,f,fn,o={}){if(this.queue)this.queue.push([name,f,fn,o]);else this.lay(name,f,fn,o);}
   lay(name,f,fn,o){
-    PX.reseed(this.seed+(this.cuts?this.cuts.length:0)*977);
+    this.laid=(this.laid||0)+1;PX.reseed(this.seed+(this.grain?this.laid-1:this.cuts?this.cuts.length:0)*977); // on a smaller board, parts out of the picture still count
     this.at(f[0],f[1],f[2]||0,o.sc||1,fn);if(!this.cuts)return;
     let [a,b,c,d]=this.db;const {A,W}=this;
     // tighten to what was really painted
@@ -116,6 +116,7 @@ class Sculpt{
     return softBlur(al,W,H,(o.round||5)*s*.7);
   }
   light(C,form,o){
+    const [N0,N1]=this.grain||[0,0]; // where this board lies on the whole figure's, so the grain falls in the same places
     const {W,H,s}=this,{A,R,G,B,X,Y,O,M,w,h}=C,k=Math.max(1,Math.round(s*1.6)),fs=o.form===undefined?1.7:o.form,co=C.o,fire=o.fire||[255,176,96];
     const out=new ImageData(w,h),d=out.data,lit=[0,1,2,3].map(()=>new ImageData(w,h)),[LE,LW,LN,LF]=lit.map(i=>i.data);
     const base=this.oy*s,top=base-(o.h||66)*s,foot=o.foot===undefined?.24:o.foot,ex=(o.expose||1.17)*(co.expose||1),gs=1.9/s;
@@ -124,7 +125,7 @@ class Sculpt{
       const gy=y+C.y,fy=ex*(1-foot*Math.max(0,Math.min(1,(gy-top)/(base-top)))**1.8);
       for(let x=0;x<w;x++){
         const i=y*w+x,a=A[i];if(a<.01)continue;const gx=x+C.x,I=gy*W+gx;
-        const m=MATS[M[i]],u=gx*gs,v=gy*gs,g1=NOISE.at((u+v)*2.3,(v-u)*.42)-.5,g2=NOISE.at(u*1.2+31,v*1.2)-.5,g3=NOISE.at(u*3.1+90,v*3.1+17)-.5;
+        const m=MATS[M[i]],u=(gx+N0)*gs,v=(gy+N1)*gs,g1=NOISE.at((u+v)*2.3,(v-u)*.42)-.5,g2=NOISE.at(u*1.2+31,v*1.2)-.5,g3=NOISE.at(u*3.1+90,v*3.1+17)-.5;
         const xa=gx>=k?form[I-k]:0,xb=gx+k<W?form[I+k]:0,ya=gy>=k?form[I-k*W]:0,yb=gy+k<H?form[I+k*W]:0;
         const nz0=NOISE.at(u*3.1+93,v*3.1+17)-NOISE.at(u*3.1+87,v*3.1+17),nz1=NOISE.at(u*3.1+90,v*3.1+20)-NOISE.at(u*3.1+90,v*3.1+14);
         const sx=X[i]+(xa-xb)*fs+nz0*m.n*.34,sy=Y[i]+(ya-yb)*fs+nz1*m.n*.34;

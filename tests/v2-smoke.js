@@ -776,6 +776,14 @@ const checks = {
     const r = await p.evaluate(() => { closeGeneric(); G.relics = Object.keys(RELICS); G.relicsOn = ['ember', 'mirror']; const g = G.gold; shadeFalls({ shade: {} }); const a = [...G.awake]; G.awake = Object.keys(RELICS); shadeFalls({ shade: {} }); saveGame(); return [a, G.gold - g]; }); assert.deepStrictEqual(r, [['ember', 'mirror'], 2500]);
     await p.reload(); await p.waitForTimeout(400); assert.strictEqual(await p.evaluate(() => { loadGame(); beginAgain(); return G.awake.length; }), 8, 'kept for the next run');
   },
+  async 'a face is painted without the body, and looks the same'({ open }) {
+    const p = await open('v2.html'); const r = await p.evaluate(() => {
+      const out = []; for (const [race, cls] of [['human', 'fighter'], ['elf', 'ranger'], ['dwarf', 'cleric'], ['dragonborn', 'wizard']]) {
+        const D = heroFigure({ race, cls, sex: 'f', weapon: 'none' }), [x, y, v] = faceSpot(D, 'hero'), s = snap(3), px = Math.floor(v * s), near = closeUp(D, x, y, v), draw = q => { const b = stillOf(q, undefined, 'rest', s), c = newCanvas(px, px), g = c.getContext('2d'); g.drawImage(b.c, -(b.ox + x) * s + px / 2, -(b.oy + y) * s + px / 2); return [g.getImageData(0, 0, px, px).data, b.c.width * b.c.height]; };
+        const [a, A] = draw(D), [b, B] = draw(near); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); out.push([race, +(d / a.length).toFixed(2), +(B / A).toFixed(2)]); } return out; });
+    for (const [n, off, size] of r) { assert(off < 1.5, `${n} looks different: ${off}`); assert(size < .75, `${n} is hardly smaller: ${size}`); }
+    assert.deepStrictEqual(await p.evaluate(() => { const g = GAP, o = [16, 100, 900].map(v => { GAP = v; return Math.round(timeFor(9, .5)); }); GAP = g; return o; }), [9, 50, 70]); return r.map(q => q.join(' ')).join(', ');
+  },
   async 'the first screen says it is loading, and remembers an early tap'({ open }) {
     const html = fs.readFileSync(path.join(ROOT, 'v2.html'), 'utf8'); assert.strictEqual(+html.match(/parts = (\d+)/)[1], (html.match(/<script src="/g) || []).length, 'the bar counts the scripts: put the new number in v2.html');
     const p = await open('v2.html', { ...devices['iPhone 13'], defaultBrowserType: undefined }), look = () => p.evaluate(() => ({ loading: document.body.classList.contains('loading'), bar: !!document.getElementById('loading'), hero: getComputedStyle(document.getElementById('s-create')).display !== 'none', small: getComputedStyle(document.getElementById('btn-daily')).visibility, words: (document.getElementById('loading') || { innerText: '' }).innerText }));
@@ -1350,6 +1358,7 @@ if (require.main === module) (async () => {
     try { const note = await Promise.race([fn({ open }), new Promise((_, no) => setTimeout(no, 100000, new Error('timed out')))]); assert.deepStrictEqual(errs, []); console.log('ok   ' + name + (note ? ' (' + note + ')' : '')); }
     catch (e) {
       const why = (e.message + '\n' + errs.join('\n')).slice(0, 900);
+      if (/CDP session is only available/.test(why)) { console.log('skip ' + name + ' (needs a tool only Chrome has)'); await Promise.all(ctxs.map(c => c.close())); return true; }
       if (last) { failed++; console.log('FAIL ' + name + '\n     ' + why); } else { again.push([name, fn]); console.log('...  ' + name + ' failed, and will be tried again\n     ' + why); }
       await Promise.all(ctxs.map(c => c.close())); return false;
     }

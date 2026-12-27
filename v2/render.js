@@ -272,7 +272,7 @@ function render(ts){
   if(--miniT<=0){miniT=8;drawMinimap();}
   if(QUEUED&&!busy){const q=QUEUED;QUEUED=null;if(performance.now()-q.at<160)q.act(q.dx,q.dy);}
   if(WALK&&!busy&&!DLG&&!overlayOpen()&&strideLeft(G)<2)walkTick();
-  if(WARM.length)warmCast(LOW()?3:5);else carveAhead(3);stickTick(performance.now());drawTip(performance.now());
+  if(WARM.length)warmCast(timeFor(LOW()?3:5,.15));else carveAhead(timeFor(3,.1));stickTick(performance.now());drawTip(performance.now());
   if(NOW&&Math.abs(camX-tCamX)+Math.abs(camY-tCamY)>.5)placeForecast();
   if(AUTO&&!busy&&!DLG&&!gameOver&&ts>autoNextT){autoNextT=ts+90;autoStep();}
   requestAnimationFrame(render);
@@ -400,7 +400,7 @@ function titleBG(){
   titleBG.rs=rs;
   const G2=(X,Y,r,col,a)=>{x.globalAlpha=Math.max(0,Math.min(1,a));x.drawImage(stamp(col),X-r,Y-r,r*2,r*2);};
   // the two of them are painted while the hall is already on screen, then step out of the dark
-  const ready=()=>{const t=performance.now();for(const [q,s,f] of[[lich,big,cold],[hero,small,warmth]]){let j=job(q,s,f);while(!j.parts){if(j.step())break;if(performance.now()-t>9)return false;}}return true;};
+  const ready=()=>{const t=performance.now();for(const [q,s,f] of[[lich,big,cold],[hero,small,warmth]]){let j=job(q,s,f);while(!j.parts){if(j.step())break;if(performance.now()-t>timeFor(9,.5))return false;}}return true;};
   const live=(q,s,f,X,Y,k,t,L,glow)=>{const at=q.rig({...q.move.idle(t),t}),p=puppetOf(q,s,f);x.save();x.translate(X,Y);x.scale(k,k);x.globalAlpha=shown;x.globalCompositeOperation='source-over';drawParts(x,p,at,L);x.restore();x.globalCompositeOperation='lighter';partGlows(p,at,g=>G2(X+g.x*k,Y+g.y*k,g.r*k*(1+.06*Math.sin(tph*5+g.x))*glow,g.col,g.a*shown*.85));};
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loop(ts){

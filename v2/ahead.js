@@ -41,10 +41,11 @@ function firstFaces(){ // the cards of the first screen, asked for before it ope
   const L=[...['m','f'].map(g=>['human','fighter',g,104]),...RACES.map(r=>[r.id,'fighter','m',104]),...CLASSES.map(c=>['human',c.id,'m',132])];
   return L.map(([r,c,g,px])=>()=>figureCanvas(`hero|${r}|${c}|${g}`,px,px===104?'face':undefined));
 }
-function aheadTick(){
-  requestAnimationFrame(aheadTick);if(document.hidden)return;
-  const title=shows('s-title'),playing=!!(canvas&&G&&shows('s-game')),quiet=!playing||!!DLG||overlayOpen()||gameOver,ms=quiet?LOW()?6:9:3;
-  if(!title&&SITTERS.some(sitting)){sitStep(ms);return;}
+let lastTick=0;
+function aheadTick(ts){
+  requestAnimationFrame(aheadTick);const gap=ts-lastTick;lastTick=ts;if(document.hidden)return;if(gap>0&&gap<1000)GAP+=(Math.min(250,gap)-GAP)*.25;
+  const title=shows('s-title'),playing=!!(canvas&&G&&shows('s-game')),quiet=!playing||!!DLG||overlayOpen()||gameOver,ms=quiet?timeFor(LOW()?6:9,title?.3:.55):timeFor(3,.1); // on the title, the two in the picture have theirs already
+  if(!title&&SITTERS.some(sitting)){sitStep(playing?quiet?timeFor(12,.6):ms:timeFor(24,.7));return;} // nothing moves on the screen where a hero is made, so painting may have most of it
   if(title){
     if(!titleBG.done)return; // the two on the title come first
     if(!FIRSTFACES)FIRSTFACES=firstFaces();

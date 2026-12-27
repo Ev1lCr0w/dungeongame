@@ -145,7 +145,12 @@ function paintIcon(tok,px){
   return iconCrop(bake('icon|'+k,34,34,17,17,fn,{h:30,foot:.1,round:2.6,s:px/34,ink:1}));
 }
 const iconCrop=b=>b.c;
-function portrait(D,id,px,k=1){const [x,y,v]=faceSpot(D,id),s=px/v*k,b=stillOf(D,undefined,'rest',s),c=newCanvas(px,px);c.getContext('2d').drawImage(b.c,-(b.ox+x)*s+px/2,-(b.oy+y)*s+px/2);return c;}
+// the same figure on a smaller board: only what a picture will show of it is painted, and a little round about
+const CLOSE=new Map(),four=n=>Math.ceil(n/4)*4; // in steps of four units the two boards share their pixels, at any size
+function closeUp(D,x,y,v){
+  const m=9,r=v/2+m,k=D.key+'|near'+[x,y,v].map(n=>n.toFixed(1));let q=CLOSE.get(k);if(!q||q.of!==D)CLOSE.set(k,q={...D,of:D,key:k,seed:D.seed||D.key,box:[four(r*2)+4,four(r*2)+4,four(r-x-D.box[2])+D.box[2],four(r-y-D.box[3])+D.box[3]]});return q;
+}
+function portrait(D,id,px,k=1){const [x,y,v]=faceSpot(D,id),s=px/v*k;D=closeUp(D,x,y,v/k);const b=stillOf(D,undefined,'rest',s),c=newCanvas(px,px);c.getContext('2d').drawImage(b.c,-(b.ox+x)*s+px/2,-(b.oy+y)*s+px/2);return c;}
 function faceCanvas([race,cls,sex],px){return portrait(heroFigure({race,cls,sex,weapon:'none'}),'hero',px,cls==='wizard'?.72:1);}
 const ICON_URL=new Map();
 function iconURL(tok){if(!ICON_URL.has(tok)){const c=iconCanvas(tok);ICON_URL.set(tok,c?c.toDataURL():null);}return ICON_URL.get(tok);}
@@ -175,8 +180,9 @@ const CLASS_KIT={fighter:'Longsword',barbarian:'Greataxe',rogue:'Rapier',ranger:
 function figureCanvas(spec,px,crop){
   const [k,a,b,c]=spec.split('|'),dpr=Math.min(2,window.devicePixelRatio||1);
   const h=k==='me'?(crop==='face'?{...heroNow(),weapon:'none',shield:null}:heroNow()):{race:a||'human',cls:b||'fighter',sex:c||'m',weapon:crop==='face'?'none':CLASS_KIT[b||'fighter']};
-  const id=k==='me'||k==='hero'?'hero':k==='drake'?'dragon':k,D=id==='hero'?heroFigure(h):creatureFigure(id,{breath:a,phase:1});
+  const id=k==='me'||k==='hero'?'hero':k==='drake'?'dragon':k;let D=id==='hero'?heroFigure(h):creatureFigure(id,{breath:a,phase:1});
   let [cx,cy,v]=faceSpot(D,id);if(crop==='face')v*=1.14;else if(id==='dragon')v=64;else{v=id==='lich'?142:94;cx=id==='lich'?2:3;cy=id==='lich'?-64:-40;}
+  if(crop==='face')D=closeUp(D,cx,cy,v);
   const s=px*dpr/v,cv=newCanvas(px*dpr,px*dpr);cv.style.width=cv.style.height=px+'px';
   sitFor(cv,D,s,()=>{const art=stillOf(D,undefined,'rest',s);cv.getContext('2d').drawImage(art.c,-(art.ox+cx)*s+cv.width/2,-(art.oy+cy)*s+cv.height/2);});
   return cv;
