@@ -1,6 +1,6 @@
 # ⚜ Depths of the Dread Lich
 
-A complete single-file roguelike dungeon crawler with 5e-inspired rules, painted or pixel art, and music that follows the fight. Descend ten floors of a cursed dungeon, brave the dark, and slay the Dread Lich Vol'tharix before he drains the world of life.
+A complete roguelike dungeon crawler for the browser, with 5e-inspired rules, painted or pixel art, and music that follows the fight. Descend ten floors of a cursed dungeon, brave the dark, and slay the Dread Lich Vol'tharix before he drains the world of life.
 
 ### ▶ **[Play it here → ev1lcr0w.github.io/dungeongame](https://ev1lcr0w.github.io/dungeongame/)**
 
@@ -47,7 +47,7 @@ You forge a hero, then descend. Every floor is generated fresh: rooms, corridors
 | `Space` | End your turn |
 | `Esc` or right-click | Stop aiming |
 
-`E` pack, `C` character sheet, `O` options, `M` mute, `Enter` to descend on the stairs.
+`E` pack, `C` character sheet, `O` options (volume, text size, screen shake and more), `M` mute, `Enter` to descend on the stairs.
 
 **On a phone**, put your thumb anywhere on the map and drag to walk, or tap where you want to go. In a fight, tap once to see what will happen and again to do it.
 
@@ -142,7 +142,7 @@ Your hero does not lie still. They rise on the floor where they died, in the gea
 
 **Presentation** — painted figures, torchlight that casts shadows, drifting fog, weapon swing arcs, blood that stays on the floor, recorded steel, monsters and spells that come from where they happen and echo by region, and music for every region, the merchant, combat, bosses and the lich himself.
 
-**Persistence** — mid-run saves (close the tab and continue later), a Hall of Legends recording your last 20 runs and how each one ended, 12 lifetime achievements, and a Daily Challenge that gives every player the same dungeon so you can compare runs.
+**Persistence** — mid-run saves (close the tab and continue later), a Hall of Legends recording your last 20 runs and how each one ended, 15 lifetime achievements, and a Daily Challenge that gives every player the same dungeon so you can compare runs.
 
 ---
 

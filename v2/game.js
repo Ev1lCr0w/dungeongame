@@ -18,6 +18,9 @@ let AC=null,masterGain=null,musicGain=null,soundOn=true,MUS_BUS=false;
 // persisted volume options
 function optsLoad(){try{return Object.assign({sfx:0.45,music:0.2},JSON.parse(localStorage.getItem('dnd_opts')||'{}'));}catch(e){return{sfx:0.45,music:0.2};}}
 let OPTS=optsLoad();soundOn=!OPTS.mute;
+const TEXT_SIZES=[[1,'Normal'],[1.15,'Large'],[1.3,'Largest']],textSize=()=>TEXT_SIZES.some(t=>t[0]===OPTS.text)?OPTS.text:1;
+function applyText(){const k=textSize(),h=document.documentElement;h.style.fontSize=k>1?k*100+'%':'';h.classList.toggle('bigtext',k>1);} // every size on the page is in rem
+applyText();
 function optsSave(){try{localStorage.setItem('dnd_opts',JSON.stringify(OPTS));}catch(e){}}
 function applyVolumes(){
   soundLevels();
@@ -2593,6 +2596,7 @@ function openSettings(){
         <input id="opt-bed" type="range" min="0" max="100" value="${Math.round((OPTS.bed??.5)*100)}" style="flex:1"><span id="opt-bed-v" style="width:38px;text-align:right">${Math.round((OPTS.bed??.5)*100)}%</span></label>
       <label class="opt-low"><input id="opt-mute" type="checkbox" ${soundOn?'':'checked'}> <span><b>Mute</b><br>No sound at all, until you turn it back on.</span></label>
     </div>
+    <div class="opt-text" role="group" aria-label="Text size"><b>Text size</b>${TEXT_SIZES.map(([k,n])=>`<button type="button" data-text="${k}" aria-pressed="${textSize()===k}" style="font-size:${k}rem">${n}</button>`).join('')}</div>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-dice" type="checkbox" ${OPTS.fullDice?'checked':''}> <span><b>Big dice for every attack</b><br>Slower, but you see each roll. Off, they appear only for skill checks.</span></label>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-tips" type="checkbox" ${tipsOn()?'checked':''}> <span><b>Tips</b><br>Short notes the first time something useful comes up. <button class="btn-link" id="opt-tips-again" type="button">Show tips again</button></span></label>
     <label class="opt-low" style="margin-bottom:14px"><input id="opt-shake" type="checkbox" ${calm()?'':'checked'}> <span><b>Screen shake and flashes</b><br>Turn off if they bother you.</span></label>
@@ -2604,6 +2608,7 @@ function openSettings(){
   sf.oninput=()=>{OPTS.sfx=sf.value/100*0.9;document.getElementById('opt-sfx-v').textContent=sf.value+'%';optsSave();applyVolumes();sfx('click');};
   document.getElementById('opt-bed').oninput=e=>{OPTS.bed=e.target.value/100;document.getElementById('opt-bed-v').textContent=e.target.value+'%';optsSave();applyVolumes();};
   document.getElementById('opt-mute').onchange=e=>setSound(!e.target.checked);
+  p.querySelectorAll('[data-text]').forEach(b=>b.onclick=()=>{OPTS.text=+b.dataset.text;optsSave();applyText();p.querySelectorAll('[data-text]').forEach(q=>q.setAttribute('aria-pressed',q===b));sfx('click');if(canvas){resizeCanvas();updateSidebar();}});
   document.getElementById('opt-dice').onchange=e=>{OPTS.fullDice=e.target.checked;optsSave();};
   document.getElementById('opt-tips').onchange=e=>{OPTS.tips=e.target.checked;optsSave();if(!OPTS.tips)hideTip();};
   document.getElementById('opt-tips-again').onclick=e=>{e.preventDefault();e.stopPropagation();resetTips();document.getElementById('opt-tips').checked=true;e.target.textContent='Done. They will start over.';};

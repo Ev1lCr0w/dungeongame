@@ -72,7 +72,7 @@ function drawPlanTags(){
     ENEMIES.forEach(e=>{if(!e.dead&&!e.aware&&!e.asleep&&!e.flees&&inView(e)){const t=foeTop(e);ctx.globalAlpha=.8;ctx.fillStyle='#cfc3ae';for(let i=-1;i<=1;i++){ctx.beginPath();ctx.arc(t[0]+i*7,t[1]-6+Math.sin(torchPhase*2+i)*1.4,2.1,0,6.29);ctx.fill();}ctx.globalAlpha=1;}});
     return;
   }
-  const s=Math.max(1,1/ZOOM*.95);
+  const s=Math.max(1,1/ZOOM*.95)*textSize();
   [...ENEMIES].filter(e=>!e.dead&&inView(e)).sort((a,b)=>a.y-b.y).forEach(e=>{
     if(!e.aware)return;
     const [icon,txt,col]=planTag(e);let [x,y]=foeTop(e);y-=14;

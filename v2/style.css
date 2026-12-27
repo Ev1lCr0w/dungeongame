@@ -340,3 +340,14 @@ body.lowbar #msg-log{max-height:26%;width:min(38%,300px)}body.lowbar #boss-bar{t
 .loading #load-again{padding:10px 22px}
 @media (min-width:821px) and (min-aspect-ratio:1/1){#s-title{background-image:radial-gradient(46% 60% at 70% 45%,#1d4a42,#0f2028 55%,#07060c)}#loading{text-align:left}#loading i{margin:0}}
 .lost #btn-begin{visibility:hidden}
+
+/* a tablet on its side: one row, with the buttons and End turn together by the right thumb */
+@media (min-width:900px){body.mobile:not(.lowbar) #hud{flex-wrap:nowrap;gap:16px;padding-left:18px;padding-right:18px}body.mobile:not(.lowbar) #hud-life{flex:0 1 230px}body.mobile:not(.lowbar) #hud-mid{order:0;flex:1 1 auto}
+  body.mobile:not(.lowbar) #hud-acts{justify-content:flex-end}body.mobile:not(.lowbar) #btn-end{order:0;min-width:116px}body.mobile:not(.lowbar) #hud-tray{left:auto;width:min(620px,calc(100% - 36px));right:18px;bottom:calc(104px + var(--sab))}}
+/* text size, in Options */
+.opt-text{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 4px 16px;align-items:stretch}.opt-text b{grid-column:1/-1}.opt-text button{min-height:46px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:var(--body,inherit);cursor:pointer;padding:0 2px}.opt-text button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:rgba(92,52,34,.5)}
+#opt-close,#opt-credits,#cr-back{min-height:44px}#opt-tips-again{padding:10px 0}
+.bigtext body.mobile #msg-log{max-height:23%}
+.bigtext body.mobile:not(.lowbar) .slot2.grp{height:74px}.bigtext body.mobile:not(.lowbar) #btn-end{height:74px}.bigtext .slot2.grp{font-size:1.25rem}
+.bigtext .pk-item .nm{font-size:.74rem}.bigtext .pk-list:not(.grand){grid-auto-rows:92px}.bigtext .shop .pk-list:not(.grand){grid-auto-rows:112px}.bigtext .pd-slot .lb{font-size:.74rem}
+@media (max-width:350px){.opt-text button{font-size:1rem!important}.panel input[type=range]{min-width:0;width:60px}}

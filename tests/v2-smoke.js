@@ -776,6 +776,18 @@ const checks = {
     const r = await p.evaluate(() => { closeGeneric(); G.relics = Object.keys(RELICS); G.relicsOn = ['ember', 'mirror']; const g = G.gold; shadeFalls({ shade: {} }); const a = [...G.awake]; G.awake = Object.keys(RELICS); shadeFalls({ shade: {} }); saveGame(); return [a, G.gold - g]; }); assert.deepStrictEqual(r, [['ember', 'mirror'], 2500]);
     await p.reload(); await p.waitForTimeout(400); assert.strictEqual(await p.evaluate(() => { loadGame(); beginAgain(); return G.awake.length; }), 8, 'kept for the next run');
   },
+  async 'text can be made bigger, and everything still fits'({ open }) {
+    const p = await open('v2.html', { ...devices['iPhone SE'], defaultBrowserType: undefined }); await newHero(p, 4); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; busy = false; openSettings(); });
+    await p.tap('[data-text="1.3"]'); assert.deepStrictEqual(await p.evaluate(() => [OPTS.text, parseFloat(getComputedStyle(document.documentElement).fontSize), document.querySelector('[data-text="1.3"]').getAttribute('aria-pressed')]), [1.3, 20.8, 'true']);
+    await p.reload(); await p.waitForTimeout(500); assert.strictEqual(await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), 20.8, 'not remembered'); await p.evaluate(() => localStorage.removeItem(SAVE_KEY)); await newHero(p, 4); const bad = [];
+    for (const [w, h] of [[390, 664], [375, 667], [320, 568], [750, 342], [1080, 810], [810, 1080]]) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => { while (DLG) endDialogue(); G.level = 9; for (const n of ['Dragonbone Helm', 'Ring of Protection', 'Scroll of Fireball']) G.inv[n] = 1; ENEMIES = []; spawnMonster('orc', G.x, G.y); FIGHT = null; beginFight(false, ENEMIES[0]); updateSidebar(); });
+      await p.waitForTimeout(150); bad.push(...await p.evaluate(() => { const out = [], t = innerWidth + 'x' + innerHeight + ' '; for (const e of document.querySelectorAll('#hud button,#hud-hp')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(t + (e.id || e.innerText)); } if (document.documentElement.scrollWidth > innerWidth) out.push(t + 'page too wide'); return out; }));
+      for (const f of ['openInventory()', 'G.metMerchant=true;showShop(()=>{})', 'openSettings()', 'openCharSheet()']) bad.push(...await p.evaluate(f => { FIGHT = null; ENEMIES = []; closeGeneric(); busy = false; eval(f); const q = document.getElementById('generic-panel'), out = q.scrollWidth > q.clientWidth + 1 ? [innerWidth + 'x' + innerHeight + ' ' + f] : []; closeGeneric(); busy = false; return out; }, f)); }
+    assert.deepStrictEqual(bad, []);
+  },
+  async 'a tablet on its side keeps its buttons in one row'({ open }) {
+    for (const [width, height] of [[1024, 768], [1080, 810], [1180, 820], [1366, 1024]]) { const p = await arena(open, 4, { viewport: { width, height }, hasTouch: true, isMobile: true }); const r = await p.evaluate(() => { const { foe } = kit(); beginFight(false, foe('orc', 3, 0)); updateSidebar(); const b = i => document.getElementById(i).getBoundingClientRect(), a = b('hud-acts'), e = b('btn-end'), h = b('hud'); return [e.left - a.right, Math.abs((e.top + e.bottom) / 2 - (a.top + a.bottom) / 2), innerWidth - e.right, h.height]; }); assert(r[0] >= -4 && r[0] < 40 && r[1] < 12 && r[2] < 40 && r[3] < 130, width + ': ' + r.map(Math.round)); }
+  },
   async 'a face is painted without the body, and looks the same'({ open }) {
     const p = await open('v2.html'); const r = await p.evaluate(() => {
       const out = []; for (const [race, cls] of [['human', 'fighter'], ['elf', 'ranger'], ['dwarf', 'cleric'], ['dragonborn', 'wizard']]) {
