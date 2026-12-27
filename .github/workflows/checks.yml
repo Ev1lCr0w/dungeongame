@@ -45,16 +45,3 @@ jobs:
       - run: node tests/v2-smoke.js --part=${{ matrix.part }}/4 --at-once=2
       - if: matrix.part == 1 && !cancelled()
         run: node tests/v2-sound.js
-
-  # an experiment: timings and pictures from Safari's engine
-  engines:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
-      - run: npx playwright install --with-deps webkit
-      - run: node tests/tmp-engine.js
