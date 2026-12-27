@@ -350,4 +350,5 @@ body.lowbar #msg-log{max-height:26%;width:min(38%,300px)}body.lowbar #boss-bar{t
 .bigtext body.mobile #msg-log{max-height:23%}
 .bigtext body.mobile:not(.lowbar) .slot2.grp{height:74px}.bigtext body.mobile:not(.lowbar) #btn-end{height:74px}.bigtext .slot2.grp{font-size:1.25rem}
 .bigtext .pk-item .nm{font-size:.74rem}.bigtext .pk-list:not(.grand){grid-auto-rows:92px}.bigtext .shop .pk-list:not(.grand){grid-auto-rows:112px}.bigtext .pd-slot .lb{font-size:.74rem}
-@media (max-width:350px){.opt-text button{font-size:1rem!important}.panel input[type=range]{min-width:0;width:60px}}
+.panel input[type=range]{min-width:0;width:60px} /* it grows to fit; Firefox would not let it shrink */
+@media (max-width:350px){.opt-text button{font-size:1rem!important}}
