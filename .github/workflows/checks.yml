@@ -45,3 +45,24 @@ jobs:
       - run: node tests/v2-smoke.js --part=${{ matrix.part }}/4 --at-once=2
       - if: matrix.part == 1 && !cancelled()
         run: node tests/v2-sound.js
+
+  # an experiment: the same checks in the engines of Safari and Firefox
+  engines:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, firefox]
+        part: [1, 2, 3]
+    name: ${{ matrix.engine }} ${{ matrix.part }} of 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/v2-smoke.js --engine=${{ matrix.engine }} --part=${{ matrix.part }}/3 --at-once=2

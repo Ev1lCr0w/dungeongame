@@ -1,8 +1,9 @@
 // Checks for v2. Run: node tests/v2-smoke.js   (needs Playwright with Chromium)
 //   node tests/v2-smoke.js offline       only the checks with that in their name
 //   --part=1/4   the first of four equal shares     --at-once=2   how many run together (4 if not given)
+//   --engine=webkit   in Safari's engine, or firefox, instead of Chrome's (needs that browser installed)
 //   --slow=4     as if the computer were four times slower, to find checks that lean on speed
-const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const playwright = require('playwright'), { devices } = playwright, http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const ROOT = path.join(__dirname, '..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
 module.exports = { functions };
@@ -1338,8 +1339,8 @@ const checks = {
 
 if (require.main === module) (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
-  const base = `http://localhost:${srv.address().port}/`, b = await chromium.launch(); let failed = 0;
-  const args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1], only = args.find(a => !a.startsWith('--'));
+  const base = `http://localhost:${srv.address().port}/`, args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1], b = await playwright[opt('engine') || 'chromium'].launch(); let failed = 0;
+  const only = args.find(a => !a.startsWith('--'));
   const [part, parts] = (opt('part') || '1/1').split('/').map(Number), atOnce = +opt('at-once') || 4; assert(part >= 1 && part <= parts, 'no such part: ' + opt('part'));
   const queue = Object.entries(checks).filter(([n]) => !only || n.includes(only)).filter((_, i) => i % parts === part - 1); assert(queue.length, 'no check has that name');
   const again = []; // a check that fails gets one more try at the end, with the machine to itself
