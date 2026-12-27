@@ -21,6 +21,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="stylesheet" href="v2/style.css" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="v2/fonts/grenze-gotisch-latin-700-normal.woff2" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="v2/fonts/grenze-gotisch-latin-500-normal.woff2" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="v2/fonts/alegreya-sc-latin-700-normal.woff2" />
 </head>
 <body>
 <!-- ════════ TITLE ════════ -->
@@ -38,8 +41,28 @@
       <button class="btn btn-sm" id="btn-hall">🏆 Hall of legends</button>
       <button class="btn btn-sm" id="btn-opts" aria-label="Options">⚙</button>
     </div>
+    <div id="loading" role="status" hidden><p>Lighting the torches</p><i><b></b></i></div>
+    <noscript><p class="save-note">This game needs JavaScript. Turn it on and reload the page.</p></noscript>
   </div>
 </section>
+<script>
+// Until the game has arrived: show how far along it is, and remember a tap on the first button
+(function () {
+  var doc = document, box = doc.getElementById('loading'), begin = doc.getElementById('btn-begin'), parts = 41, got = 0, early = false, lost = false;
+  doc.body.classList.add('loading'); box.hidden = false;
+  function came(e) { if (!lost && e.target.tagName === 'SCRIPT') box.querySelector('b').style.width = Math.min(100, ++got / parts * 100) + '%'; }
+  function failed(e) { if (e.target.tagName !== 'SCRIPT' || lost) return; lost = true; doc.body.classList.add('lost'); box.innerHTML = '<p>Part of the game did not arrive.</p><button class="btn btn-sm" id="load-again">Try again</button>'; }
+  function tapped(e) {
+    var b = e.target.closest && e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (b.id === 'load-again') location.reload(); else if (b === begin && !lost) { early = true; begin.classList.add('waiting'); box.querySelector('p').textContent = 'Opening in a moment'; }
+  }
+  doc.addEventListener('load', came, true); doc.addEventListener('error', failed, true); doc.addEventListener('click', tapped, true);
+  window.gameReady = function () { // called once, after the last script
+    if (lost) return; doc.removeEventListener('load', came, true); doc.removeEventListener('error', failed, true); doc.removeEventListener('click', tapped, true);
+    doc.body.classList.remove('loading'); begin.classList.remove('waiting'); box.remove(); if (early) begin.click();
+  };
+})();
+</script>
 
 <!-- ════════ CREATE ════════ -->
 <section id="s-create">
@@ -166,5 +189,6 @@
 <script src="v2/fallen.js"></script>
 <script src="v2/ahead.js"></script>
 <script src="v2/keys.js"></script>
+<script>gameReady();</script>
 </body>
 </html>

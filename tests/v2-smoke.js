@@ -775,6 +775,15 @@ const checks = {
     const r = await p.evaluate(() => { closeGeneric(); G.relics = Object.keys(RELICS); G.relicsOn = ['ember', 'mirror']; const g = G.gold; shadeFalls({ shade: {} }); const a = [...G.awake]; G.awake = Object.keys(RELICS); shadeFalls({ shade: {} }); saveGame(); return [a, G.gold - g]; }); assert.deepStrictEqual(r, [['ember', 'mirror'], 2500]);
     await p.reload(); await p.waitForTimeout(400); assert.strictEqual(await p.evaluate(() => { loadGame(); beginAgain(); return G.awake.length; }), 8, 'kept for the next run');
   },
+  async 'the first screen says it is loading, and remembers an early tap'({ open }) {
+    const html = fs.readFileSync(path.join(ROOT, 'v2.html'), 'utf8'); assert.strictEqual(+html.match(/parts = (\d+)/)[1], (html.match(/<script src="/g) || []).length, 'the bar counts the scripts: put the new number in v2.html');
+    const p = await open('v2.html', { ...devices['iPhone 13'], defaultBrowserType: undefined }), look = () => p.evaluate(() => ({ loading: document.body.classList.contains('loading'), bar: !!document.getElementById('loading'), hero: getComputedStyle(document.getElementById('s-create')).display !== 'none', small: getComputedStyle(document.getElementById('btn-daily')).visibility, words: (document.getElementById('loading') || { innerText: '' }).innerText }));
+    assert.deepStrictEqual(await look(), { loading: false, bar: false, hero: false, small: 'visible', words: '' }); let go; const held = new Promise(r => go = r); await p.route('**/v2/shop.js', async r => { await held; await r.continue(); });
+    p.goto(p.url()).catch(() => {}); await p.waitForFunction(() => document.body && document.body.classList.contains('loading') && parseFloat(document.querySelector('#loading b').style.width) > 20); let s = await look(); assert(s.bar && s.small === 'hidden' && !s.hero); await p.tap('#btn-begin'); s = await look(); assert(!s.hero && /moment/.test(s.words), s.words);
+    go(); await p.waitForFunction(() => getComputedStyle(document.getElementById('s-create')).display !== 'none', null, { timeout: 20000 }); assert.strictEqual((await look()).loading, false);
+    await p.unroute('**/v2/shop.js'); await p.route('**/v2/shop.js', r => r.abort()); await p.goto(p.url()).catch(() => {}); await p.waitForSelector('#load-again'); assert(!(await p.isVisible('#btn-begin')), 'a button that cannot work'); await p.unroute('**/v2/shop.js'); await p.tap('#load-again'); await p.waitForFunction(() => typeof goAfter === 'function' && !document.body.classList.contains('loading'), null, { timeout: 20000 });
+    return 'ready, slow, and broken';
+  },
   async 'two who speak at once take turns'({ open }) {
     const p = await open('v2.html'); await newHero(p); const r = await p.evaluate(async () => {
       while (DLG) endDialogue(); const done = [], wait = t => new Promise(r => setTimeout(r, t)), el = document.getElementById('dlg-text');

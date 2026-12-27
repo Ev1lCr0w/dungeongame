@@ -330,3 +330,13 @@ body.lowbar #msg-log{max-height:26%;width:min(38%,300px)}body.lowbar #boss-bar{t
 .news{border-left:3px solid #b77bff;background:rgba(120,70,170,.16);padding:8px 12px;margin:0 0 12px;line-height:1.35;color:#d8c8ea}.news b{color:#e2c8ff}.news p{margin:3px 0 0}
 
 .pk-item[data-awake]{border-color:#d8f6c8!important;box-shadow:inset 0 0 14px rgba(160,255,190,.38)}.pk-item[data-awake] .ic2{filter:drop-shadow(0 0 5px rgba(170,255,200,.85))}.pk-item[data-awake].sel{box-shadow:inset 0 0 0 2px #ffe3a0,inset 0 0 16px rgba(160,255,190,.45)}
+
+/* before the game has arrived */
+#s-title{background:radial-gradient(60% 46% at 50% 32%,#1d4a42,#0f2028 55%,#07060c)}
+.loading .title-front .btn{border-image:none;border:1px solid #a98a44;border-radius:3px;background:#3a2018;padding:14px 32px}.loading .btn.waiting{filter:brightness(1.4)}
+.loading .title-front .row{visibility:hidden}.title-front{position:relative}
+#loading{position:absolute;left:0;right:0;bottom:0;text-align:center;color:#d3cab6;text-shadow:0 1px 6px #000}#loading p{margin:0 0 8px}#loading[hidden]{display:none}
+#loading i{display:block;width:min(240px,70%);height:5px;margin:0 auto;background:rgba(0,0,0,.55);border:1px solid #6a5630;overflow:hidden}#loading b{display:block;width:0;height:100%;background:#e0a03a;transition:width .2s}
+.loading #load-again{padding:10px 22px}
+@media (min-width:821px) and (min-aspect-ratio:1/1){#s-title{background-image:radial-gradient(46% 60% at 70% 45%,#1d4a42,#0f2028 55%,#07060c)}#loading{text-align:left}#loading i{margin:0}}
+.lost #btn-begin{visibility:hidden}
