@@ -777,8 +777,10 @@ const checks = {
   },
   async 'two who speak at once take turns'({ open }) {
     const p = await open('v2.html'); await newHero(p); const r = await p.evaluate(async () => {
-      while (DLG) endDialogue(); const done = [], said = () => document.getElementById('dlg-text').textContent, wait = t => new Promise(r => setTimeout(r, t)), next = async () => { const i = DLG.i; advanceDialogue(); if (DLG && DLG.i === i) advanceDialogue(); await wait(120); };
-      startDialogue([['A', '📜', 'First words, long enough to still be typing.']], () => done.push('a')); await wait(60); startDialogue([['B', '📜', 'Second.'], ['B', '📜', 'Third.']], () => done.push('b')); await wait(900); const one = said(); await next(); await wait(200); const two = said(); await next(); await wait(200); const three = said(), early = done.length; await next(); await wait(200); return [one, two, three, early, done.join(), !!DLG];
+      while (DLG) endDialogue(); const done = [], wait = t => new Promise(r => setTimeout(r, t)), el = document.getElementById('dlg-text');
+      const said = async () => { for (let i = 0; i < 200 && el.textContent !== DLG.lines[DLG.i][2]; i++) await wait(30); return el.textContent; }; // typed out to the end
+      startDialogue([['A', '📜', 'First words, long enough to still be typing.']], () => done.push('a')); await wait(60); startDialogue([['B', '📜', 'Second.'], ['B', '📜', 'Third.']], () => done.push('b'));
+      const one = await said(); advanceDialogue(); const two = await said(); advanceDialogue(); const three = await said(), early = done.length; advanceDialogue(); await wait(100); return [one, two, three, early, done.join(), !!DLG];
     }); assert.deepStrictEqual(r, ['First words, long enough to still be typing.', 'Second.', 'Third.', 0, 'a,b', false]);
   },
   async 'a chest left in New Game+ is found by the next new hero, once'({ open }) {
