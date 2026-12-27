@@ -9,7 +9,7 @@ module.exports = { functions };
 // Main.html is the frozen classic. v2 may differ from it only in these functions: a surprise here is a mistake.
 const CHANGED = new Set([
   // drawing and interface
-  'showDlgLine', 'saveRun', 'loadGame', 'openSettings', 'openInventory', 'closeGeneric', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
+  'showDlgLine', 'startDialogue', 'saveRun', 'loadGame', 'openSettings', 'openInventory', 'closeGeneric', 'updateSidebar', 'buildCreate', 'updateSummary', 'startGame', 'handleClick', 'killEnemy', 'renderActions',
   // turn order and pacing
   'tryMove', 'endPlayerTurn', 'startPlayerTurn', 'enemiesAct', 'applyClassLevel', 'loadFloor', 'playerMeleeAttack',
   // gear text and tools, puzzle rooms and bosses
@@ -774,6 +774,12 @@ const checks = {
     assert.deepStrictEqual(await p.evaluate(() => [G.awake, G.gold, awake('ember'), awake('bell'), !!document.querySelector('[data-relic="ember"][data-awake]'), document.getElementById('pk-do').style.visibility]), [['ember'], 11000, true, false, true, 'hidden']);
     const r = await p.evaluate(() => { closeGeneric(); G.relics = Object.keys(RELICS); G.relicsOn = ['ember', 'mirror']; const g = G.gold; shadeFalls({ shade: {} }); const a = [...G.awake]; G.awake = Object.keys(RELICS); shadeFalls({ shade: {} }); saveGame(); return [a, G.gold - g]; }); assert.deepStrictEqual(r, [['ember', 'mirror'], 2500]);
     await p.reload(); await p.waitForTimeout(400); assert.strictEqual(await p.evaluate(() => { loadGame(); beginAgain(); return G.awake.length; }), 8, 'kept for the next run');
+  },
+  async 'two who speak at once take turns'({ open }) {
+    const p = await open('v2.html'); await newHero(p); const r = await p.evaluate(async () => {
+      while (DLG) endDialogue(); const done = [], said = () => document.getElementById('dlg-text').textContent, wait = t => new Promise(r => setTimeout(r, t)), next = async () => { const i = DLG.i; advanceDialogue(); if (DLG && DLG.i === i) advanceDialogue(); await wait(120); };
+      startDialogue([['A', '📜', 'First words, long enough to still be typing.']], () => done.push('a')); await wait(60); startDialogue([['B', '📜', 'Second.'], ['B', '📜', 'Third.']], () => done.push('b')); await wait(900); const one = said(); await next(); await wait(200); const two = said(); await next(); await wait(200); const three = said(), early = done.length; await next(); await wait(200); return [one, two, three, early, done.join(), !!DLG];
+    }); assert.deepStrictEqual(r, ['First words, long enough to still be typing.', 'Second.', 'Third.', 0, 'a,b', false]);
   },
   async 'a chest left in New Game+ is found by the next new hero, once'({ open }) {
     const p = await open('v2.html'); await newHero(p); const chest = () => p.evaluate(() => DECOR.filter(d => d.interact === 'gift').length); assert.strictEqual(await chest(), 0);

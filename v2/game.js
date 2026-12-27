@@ -728,6 +728,7 @@ function msg(text,cls=''){
 // ═══════════════════════════════════════════════════════════════
 let DLG=null;
 function startDialogue(lines,cb){
+  if(DLG){const before=DLG.cb;DLG.lines=[...DLG.lines,...lines];DLG.cb=()=>{if(before)before();if(cb)cb();};return;} // someone is speaking: wait your turn
   DLG={lines,i:0,cb};
   document.getElementById('dlg-box').style.display='flex';
   showDlgLine();
@@ -739,7 +740,7 @@ function showDlgLine(){
   const el=document.getElementById('dlg-text');
   el.textContent='';let i=0;
   clearInterval(DLG.tw);
-  DLG.tw=setInterval(()=>{el.textContent=text.slice(0,++i);if(i>=text.length)clearInterval(DLG.tw);},14);
+  const tw=DLG.tw=setInterval(()=>{el.textContent=text.slice(0,++i);if(i>=text.length)clearInterval(tw);},14);
   sfx('click');
 }
 function advanceDialogue(){
