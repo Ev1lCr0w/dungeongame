@@ -94,7 +94,10 @@ function drawShop(stock,cb,again){
 
 // ── WAITING BELOW ── he stands near where you arrive, in plain sight and never in the way
 function placeMerchant(floor){ // rolls no dice, so a daily stays the same for everyone
-  if(floor<2)return;
+  if(floor<2)return;const at=nearbySpot();if(!at)return;
+  DECOR.push({x:at[0],y:at[1],type:'merchant',solid:true,interact:'merchant',light:true,lcol:[255,205,130]});
+}
+function nearbySpot(){ // close to where you arrive, in sight, and in nobody's way → [x,y]
   const open=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&MAP[y][x]!==T.WALL&&!solidAt(x,y);
   const walk=skip=>{const D=new Map([[K(G.x,G.y),0]]),q=[[G.x,G.y]];for(const [x,y] of q)for(const [a,b] of N4){const X=x+a,Y=y+b,k=K(X,Y);if(k!==skip&&!D.has(k)&&open(X,Y)){D.set(k,D.get(K(x,y))+1);q.push([X,Y]);}}return D;};
   const all=walk(),sight=computeFOV(G.x,G.y),L=[];
@@ -105,7 +108,6 @@ function placeMerchant(floor){ // rolls no dice, so a daily stays the same for e
     L.push([Math.abs(d-3)+(MAP[y-1][x]===T.WALL?0:1.5),x,y]); // his back to a wall, if he can
   }
   L.sort((a,b)=>a[0]-b[0]||a[2]-b[2]||a[1]-b[1]);
-  const at=L.find(([,x,y])=>walk(K(x,y)).size===all.size-1);if(!at)return;
-  DECOR.push({x:at[1],y:at[2],type:'merchant',solid:true,interact:'merchant',light:true,lcol:[255,205,130]});
+  const at=L.find(([,x,y])=>walk(K(x,y)).size===all.size-1);return at?[at[1],at[2]]:null;
 }
 function visitMerchant(){busy=true;showShop(()=>{busy=false;updateSidebar();saveGame();},true);}

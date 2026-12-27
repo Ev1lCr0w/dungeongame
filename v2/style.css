@@ -328,3 +328,5 @@ body.lowbar #msg-log{max-height:26%;width:min(38%,300px)}body.lowbar #boss-bar{t
 @media (max-height:460px){.shop .pk-list.grand{grid-auto-rows:88px}.pk-list.grand .ic .ic2{width:44px;height:44px}.pk-list.grand .nm{font-size:.9rem}}
 
 .news{border-left:3px solid #b77bff;background:rgba(120,70,170,.16);padding:8px 12px;margin:0 0 12px;line-height:1.35;color:#d8c8ea}.news b{color:#e2c8ff}.news p{margin:3px 0 0}
+
+.pk-item[data-awake]{border-color:#d8f6c8!important;box-shadow:inset 0 0 14px rgba(160,255,190,.38)}.pk-item[data-awake] .ic2{filter:drop-shadow(0 0 5px rgba(170,255,200,.85))}.pk-item[data-awake].sel{box-shadow:inset 0 0 0 2px #ffe3a0,inset 0 0 16px rgba(160,255,190,.45)}

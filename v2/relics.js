@@ -2,18 +2,19 @@
 // ═══════════════════════════════════════════════════════════════
 //  RELICS — what the merchant keeps back for a hero who has won before
 //  Each changes how you fight. Owned for good, two worn at a time, swapped only between fights.
-//  On the hero: G.relics (owned), G.relicsOn (worn), G.relicOffer {ng, L} (the three on sale this run).
+//  An owned relic can be awakened: the same work, done better.
+//  On the hero: G.awake (awakened), G.relics (owned), G.relicsOn (worn), G.relicOffer {ng, L} (the three on sale this run).
 // ═══════════════════════════════════════════════════════════════
-const RELIC_COST=[1500,2500,4000],CROWN_PER=500,CROWN_MOST=20;
+const RELIC_COST=[1500,2500,4000],AWAKE_COST=5000,CROWN_PER=500,CROWN_MOST=20;
 const RELICS={ // id: name, worth (its price, by place in RELIC_COST), what it does, tool it needs
-  chain:{name:'Long Chain',worth:0,tool:'hook',about:'Your Hookshot reaches twice as far, and you strike the foe at the end of it.'},
-  ember:{name:'Ember Heart',worth:0,about:'Fire never harms you. Start a turn standing in it, and it mends you.'},
-  crown:{name:"Miser's Crown",worth:0,about:()=>`Every hit and spell does 2 more damage for each ${CROWN_PER} gold you carry, up to ${CROWN_MOST}. Now: ${crownNow()}.`},
-  bell:{name:'Grave Bell',worth:1,about:'Whatever you kill bursts, and hurts every foe beside it.'},
-  boots:{name:"Wayfarer's Boots",worth:1,about:'On the first turn of a fight you move twice as far, straight through foes, and none can strike you as you leave.'},
-  satchel:{name:'Bottomless Satchel',worth:1,tool:'bombs',about:'Your bombs come back at the start of every fight, and their blasts never hurt you.'},
-  mirror:{name:'Mirror Shield',worth:2,about:'The first spell or breath to hit you each fight does half damage, and its full force goes back at whoever sent it.'},
-  hourglass:{name:'Drowned Hourglass',worth:2,about:'Once a floor, in a fight, take back your whole last turn and everything that followed it.'},
+  chain:{name:'Long Chain',worth:0,tool:'hook',about:'Your Hookshot reaches twice as far, and you strike the foe at the end of it.',more:'Your first throw each turn is free.'},
+  ember:{name:'Ember Heart',worth:0,about:'Fire never harms you. Start a turn standing in it, and it mends you.',more:'Your attacks set the ground under foes alight.'},
+  crown:{name:"Miser's Crown",worth:0,about:()=>`Every hit and spell does 2 more damage for each ${CROWN_PER} gold you carry, up to ${crownMost()}. Now: ${crownNow()}.`,more:'Its limit is doubled.'},
+  bell:{name:'Grave Bell',worth:1,about:'Whatever you kill bursts, and hurts every foe beside it.',more:'The burst reaches two tiles.'},
+  boots:{name:"Wayfarer's Boots",worth:1,about:'On the first turn of a fight you move twice as far, straight through foes, and none can strike you as you leave.',more:'And again on your second turn.'},
+  satchel:{name:'Bottomless Satchel',worth:1,tool:'bombs',about:'Your bombs come back at the start of every fight, and their blasts never hurt you.',more:'In a fight they go off at once.'},
+  mirror:{name:'Mirror Shield',worth:2,about:'The first spell or breath to hit you each fight does half damage, and its full force goes back at whoever sent it.',more:'And so does the second.'},
+  hourglass:{name:'Drowned Hourglass',worth:2,about:'Once a floor, in a fight, take back your whole last turn and everything that followed it.',more:'It works twice a floor.'},
 };
 const relicAbout=id=>{const a=RELICS[id].about;return typeof a==='function'?a():a;};
 const ownsRelic=id=>!!G.relics&&G.relics.includes(id);
@@ -29,6 +30,7 @@ function relicOffer(){ // one of each price where he has it; the same three all 
   }
   return G.relicOffer.L;
 }
+const isAwake=id=>!!G.awake&&G.awake.includes(id),awake=id=>relic(id)&&isAwake(id); // awake: worn, and awakened
 const relicPrice=id=>RELIC_COST[RELICS[id].worth];
 function wearRelic(id,on){ // → words to say
   const L=(G.relicsOn||[]).filter(k=>k!==id),n=RELICS[id].name;
@@ -37,22 +39,27 @@ function wearRelic(id,on){ // → words to say
 }
 
 // ── WHAT THEY DO ──
-const crownBonus=()=>relic('crown')?crownNow():0,crownNow=()=>Math.min(CROWN_MOST,2*Math.floor(G.gold/CROWN_PER));
+const crownBonus=()=>relic('crown')?crownNow():0,crownMost=()=>CROWN_MOST*(isAwake('crown')?2:1),crownNow=()=>Math.min(crownMost(),2*Math.floor(G.gold/CROWN_PER));
 const fireproof=()=>onPath('evoker')||relic('ember');
 const hookReach=()=>TOOLS.hook.range*(relic('chain')?2:1);
 const ghosting=()=>!!FIGHT&&!!FIGHT.ghost; // this turn you pass through foes
 function relicsReady(){ // as a fight begins
   if(relic('satchel')&&hasTool('bombs'))G.bombs=Math.max(G.bombs||0,capped('trickster')?6:3);
-  if(relic('boots')){FIGHT.move*=2;FIGHT.ghost=true;}
+  stepOut();
   PAST=[];markTurn();
 }
+function stepOut(){ // the boots: the first turn, and the second once awakened
+  if(relic('boots')&&(FIGHT.round===1||FIGHT.round===2&&awake('boots'))){FIGHT.move*=2;FIGHT.ghost=true;}
+}
+const toolCost=id=>id==='bombs'?flaskCost():id==='hook'&&FIGHT&&awake('chain')&&!pTurn().thrown?'':TOOLS[id].cost;
+function scorch(e){if(awake('ember')&&FIGHT)elementAt(e.x,e.y,'fire',0,true);} // where your blow landed
 function bask(){ // a turn begins in the flames
   if(!relic('ember')||G.hp>=G.maxHp)return;const n=Math.ceil(G.maxHp*.06);G.hp=Math.min(G.maxHp,G.hp+n);spawnText(G.x,G.y,'+'+n,'#ffb04a',18);spawnParticle(G.x,G.y,'#ff9a3a',10,1.4);
 }
 let MIRRORED=null; // {e, n}: on its way back
 function mirror(e,d,full){ // d: what is about to hurt you. full: what was sent
-  if(!relic('mirror')||!FIGHT||FIGHT.mirrored||!e||e.dead||d<=0)return d;
-  FIGHT.mirrored=true;MIRRORED={e,n:Math.max(1,Math.round(full))};return Math.max(1,Math.ceil(d/2));
+  if(!relic('mirror')||!FIGHT||(FIGHT.mirrored||0)>=(awake('mirror')?2:1)||!e||e.dead||d<=0)return d;
+  FIGHT.mirrored=(FIGHT.mirrored||0)+1;MIRRORED={e,n:Math.max(1,Math.round(full))};return Math.max(1,Math.ceil(d/2));
 }
 function sendBack(){ // once the blow is over and done with
   const m=MIRRORED;MIRRORED=null;if(!m||m.e.dead||G.hp<=0||gameOver)return;
@@ -60,8 +67,8 @@ function sendBack(){ // once the blow is over and done with
 }
 function toll(e){ // something of yours has died
   if(!relic('bell')||!FIGHT||e.decoy)return;
-  const L=ENEMIES.filter(o=>o!==e&&!o.dead&&!gone(o)&&dist(o,e)<=1);if(!L.length)return;
-  const d=roll('4d8')+G.level;spawnExplosion(e.x,e.y,1,'#8dffb8');sfx('death',{id:'toll',at:e});msg(`The Grave Bell tolls for ${d}.`,'loot');L.forEach(o=>{if(!o.dead)damageEnemy(o,d,'necrotic');});
+  const L=ENEMIES.filter(o=>o!==e&&!o.dead&&!gone(o)&&dist(o,e)<=(awake('bell')?2:1));if(!L.length)return;
+  const d=roll('4d8')+G.level;spawnExplosion(e.x,e.y,awake('bell')?2:1,'#8dffb8');sfx('death',{id:'toll',at:e});msg(`The Grave Bell tolls for ${d}.`,'loot');L.forEach(o=>{if(!o.dead)damageEnemy(o,d,'necrotic');});
 }
 function strikeHooked(e){
   if(!relic('chain')||!e||e.dead||gone(e)||e.aloft||dist(e,G)>1||G.hp<=0)return;
@@ -78,10 +85,11 @@ function markTurn(){
   if(!relic('hourglass')||!FIGHT||G.stunnedT>0||G.hp<=0)return;
   PAST=PAST.filter(q=>q.round!==FIGHT.round).slice(-1);PAST.push({round:FIGHT.round,s:JSON.stringify(packGame())});
 }
-const glassSpent=()=>G.glassAt===G.floor+'/'+(G.ng||0);
+const glassHere=()=>G.floor+'/'+(G.ng||0),glassTurns=()=>G.glassAt===glassHere()?G.glassN||1:0; // times it was turned on this floor
+const glassSpent=()=>glassTurns()>=(awake('hourglass')?2:1);
 function turnGlass(){
   if(busy||gameOver||!FIGHT||DLG||overlayOpen()||glassSpent()||!PAST.length)return;
-  const was=PAST[0];takeUp(JSON.parse(was.s));G.glassAt=G.floor+'/'+(G.ng||0);PAST=[];
+  const was=PAST[0],n=glassTurns()+1;takeUp(JSON.parse(was.s));G.glassAt=glassHere();G.glassN=n;PAST=[];
   if(FIGHT)FIGHT.over=false;G.rx=G.x;G.ry=G.y;TAPPED=null;KEYFOE=null;CHAIN=null;MIRRORED=null;
   stillThere();VIS=computeFOV(G.x,G.y);enterFloor();sfx('spell',{id:'teleport'});flash(G.x,G.y,'#9fd0ff',9,1.6);flashBanner('Time turns back','#9fd0ff');msg('The sand runs upward. It is your last turn again.','magic');
   updateSidebar();refreshView();saveGame();
@@ -89,14 +97,19 @@ function turnGlass(){
 
 // ── AT THE MERCHANT, AND IN THE PACK ──
 const relicPic=id=>`⟦${RELICS[id].name}⟧`;
-const relicWords=(id,note)=>heading(relicPic(id),RELICS[id].name,`Relic${ownsRelic(id)?relic(id)?', worn':', in your pack':''}`,'#9fe0d0')+`<p>${relicAbout(id)}${note?' '+note:''}</p>`;
+const relicWords=(id,note)=>heading(relicPic(id),RELICS[id].name,`${isAwake(id)?'Awakened relic':'Relic'}${ownsRelic(id)?relic(id)?', worn':', in your pack':''}`,'#9fe0d0')+`<p>${relicAbout(id)}${isAwake(id)?` <b class="up">${RELICS[id].more}</b>`:''}${note?' '+note:''}</p>${ownsRelic(id)&&!isAwake(id)?`<p class="pk-kind">Awakened: ${RELICS[id].more}</p>`:''}`;
 const BIGPIC={},relicBig=id=>BIGPIC[id]||(BIGPIC[id]=`<i class="ic2" aria-hidden="true" style="background-image:url(${iconCanvas(relicPic(id),160).toDataURL()})"></i>`);
-function shopRelics(){ // he takes gold for these, whatever he takes for the rest
-  return relicOffer().map(id=>{const c=relicPrice(id),own=ownsRelic(id),can=!own&&G.gold>=c;
-    return {key:'relic'+id,attr:`data-relic="${id}"`,sym:relicBig(id),name:RELICS[id].name,col:'#4f8f86',cost:own?'yours':goldTag(c),can:can||own,verb:own?'':`Buy ${goldTag(c)}`,
-      about:()=>relicWords(id,own||can?'':`<b class="down">${shortBy2(c)}</b>`),
-      run(){if(ownsRelic(id)||G.gold<c)return '';G.gold-=c;G.relics=[...(G.relics||[]),id];sfx('buy');hear('levelup');msg(`The ${RELICS[id].name} is yours.`,'loot');
-        return (G.relicsOn||[]).length<relicsMax()?wearRelic(id,true):`It is yours. You wear ${countWord(relicsMax())} already: change them in your pack.`;}};});
+function shopRelics(){ // he takes gold for these, whatever he takes for the rest. Those you own can be awakened
+  const L=relicOffer();return [...L,...(G.relics||[]).filter(id=>!L.includes(id))].map(id=>{const own=ownsRelic(id),up=isAwake(id),c=own?AWAKE_COST:relicPrice(id),can=!up&&G.gold>=c;
+    return {key:'relic'+id,attr:`data-relic="${id}"${up?' data-awake':''}`,sym:relicBig(id),name:RELICS[id].name,col:up?'#d8f6c8':'#4f8f86',cost:up?'awakened':goldTag(c),badge:own?'✓':'',can:can||up,verb:up?'':`${own?'Awaken':'Buy'} ${goldTag(c)}`,
+      about:()=>relicWords(id,can||up?'':`<b class="down">${shortBy2(c)}</b>`),
+      run(){if(isAwake(id)||G.gold<c)return '';G.gold-=c;sfx('buy');hear('levelup');
+        if(own)return awaken(id);
+        G.relics=[...(G.relics||[]),id];msg(`The ${RELICS[id].name} is yours.`,'loot');
+        return (G.relicsOn||[]).length<relicsMax()?wearRelic(id,true):`It is yours. You wear ${countWord(relicsMax())} already: change them in your pack.`;}};}).concat(giftWare());
+}
+function awaken(id){ // → words to say
+  G.awake=[...(G.awake||[]),id];updateSidebar();saveGame();msg(`The ${RELICS[id].name} awakens. ${RELICS[id].more}`,'loot');return `The ${RELICS[id].name} awakens.`;
 }
 const packRelics=()=>[...(G.relics||[])].sort((a,b)=>relic(b)-relic(a)); // worn first
 function relicAction(id){

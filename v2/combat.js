@@ -392,7 +392,7 @@ function fightRound(){
   fadeSurfaces();tickPuzzles();if(G.hp<=0)return;
   if(SURF[K(G.x,G.y)]&&surfAt(G.x,G.y)==='fire'){footing(G,false);if(G.hp<=0)return;}
   if(!FIGHT){noticeCheck();return;}
-  Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false,ghost:false});FIGHT.round++;powerRound();
+  Object.assign(FIGHT,{move:SPEED,action:true,bonus:true,strikes:0,over:false,ghost:false});FIGHT.round++;powerRound();stepOut();
   G.hidden=G.disengaged=false;
   noticeCheck();
   callPack();

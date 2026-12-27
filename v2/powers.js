@@ -154,6 +154,7 @@ function blowBonus(e,crit){ // added before the blow lands
   return d;
 }
 function afterHit(e,crit,arrow){ // and what follows
+  scorch(e);
   if(crit&&onPath('champion')&&!pTurn().crit){pTurn().crit=true;G.moreStrikes=(G.moreStrikes||0)+1;spawnText(G.x,G.y-.6,'again!','#ffd66a',17);}
   if(e.dead){if(!arrow&&pw('Cleave')&&FIGHT&&!pTurn().cleave){pTurn().cleave=true;G.moreStrikes=(G.moreStrikes||0)+1;spawnText(G.x,G.y-.6,'cleave!','#ffd66a',17);}return;}
   if(pw('Poisoned Blade')){e.venom=3;}

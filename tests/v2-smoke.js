@@ -754,6 +754,36 @@ const checks = {
       done();
     });
   },
+  async 'an awakened relic does more, and only while it is worn'({ open }) {
+    const p = await arena(open, 0); await p.evaluate(async () => {
+      const { ok, done, settled, foe } = kit(), clear = () => { ENEMIES = []; FIGHT = null; SURF = {}; BOMBS = []; WALK = AIM = null; busy = TURN_PENDING = false; G.x = G.rx = 24; G.y = G.ry = 16; G.hp = G.maxHp = 900; G.stunnedT = 0; G.xp = -1e9; VIS = computeFOV(24, 16); };
+      G.ng = 1; G.level = 17; G.tools = { lantern: 1, bombs: 1, hook: 1 }; G.relics = Object.keys(RELICS); const T = async (id, fn) => { clear(); G.relicsOn = [id]; G.awake = []; const a = await fn(); clear(); G.awake = [id]; const b = await fn(); clear(); G.relicsOn = []; const c = await fn(); return [a, b, c]; }, is = (n, got, want) => ok(n + ' ' + JSON.stringify(got), JSON.stringify(got) === JSON.stringify(want));
+      G.gold = 12000; is('crown', await T('crown', () => crownBonus()), [20, 40, 0]); G.gold = 0;
+      is('mirror', await T('mirror', () => { const e = foe('orc', 3, 0); beginFight(false, e); return [1, 2, 3].map(() => mirror(e, 40, 80)); }), [[20, 40, 40], [20, 20, 40], [40, 40, 40]]);
+      is('boots', await T('boots', () => { const e = foe('orc', 6, 0); beginFight(false, e); const a = FIGHT.move; fightRound(); const b = FIGHT.move; fightRound(); return [a, b, FIGHT.move]; }), [[10, 5, 5], [10, 10, 5], [5, 5, 5]]);
+      is('bell', await T('bell', () => { const e = foe('orc', 1, 0), near = foe('orc', 2, 0), far = foe('orc', 3, 0); beginFight(false, e); damageEnemy(e, 9999, 'physical'); return [near.hp < 400, far.hp < 400]; }), [[true, false], [true, true], [false, false]]);
+      is('ember', await T('ember', () => { const e = foe('orc', 1, 0); beginFight(false, e); afterHit(e, false, false); return surfAt(e.x, e.y) || 0; }), [0, 'fire', 0]);
+      is('satchel', await T('satchel', async () => { G.bombs = 3; const e = foe('orc', 4, 0); e.hp = 400; beginFight(false, e); useTool('bombs', { x: e.x, y: e.y }, e); for (let i = 0; i < 100 && !BOMBS.length && e.hp === 400; i++) await new Promise(r => setTimeout(r, 20)); return [e.hp < 400, BOMBS.length]; }), [[false, 1], [true, 0], [false, 1]]);
+      is('chain', await T('chain', async () => { const e = foe('orc', 5, 0), o = foe('orc', 5, 3); beginFight(false, e); useTool('hook', { x: e.x, y: e.y }, e); const free = FIGHT.bonus; await new Promise(r => setTimeout(r, 400)); return [free, toolCost('hook')]; }), [[false, 'bonus'], [true, 'bonus'], [false, 'bonus']]);
+      is('hourglass', await T('hourglass', async () => { G.glassAt = null; G.glassN = 0; let n = 0; const e = foe('orc', 5, 0); beginFight(false, e); for (let i = 0; i < 3; i++) { if (!PAST.length) markTurn(); turnGlass(); busy = false; } return glassTurns(); }), [1, 2, 0]); done();
+    });
+  },
+  async 'relics are awakened at the merchant, and by the Shade'({ open }) {
+    const p = await open('v2.html', { ...devices['iPhone 13'], defaultBrowserType: undefined }); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; G.metMerchant = true; G.ng = 1; G.floor = 6; G.gold = 16000; G.relics = ['ember', 'bell']; G.relicsOn = ['ember']; G.relicOffer = { ng: 1, L: ['crown', 'boots', 'mirror'] }; busy = false; showShop(() => {}); });
+    await p.tap('[data-tab="relics"]'); assert.deepStrictEqual(await p.$$eval('[data-relic]', E => E.map(e => e.dataset.relic)), ['crown', 'boots', 'mirror', 'ember', 'bell']); await p.tap('[data-relic="ember"]'); await p.waitForTimeout(450); assert(/Awaken/.test(await p.innerText('#pk-do'))); await p.tap('#pk-do'); await p.waitForTimeout(60);
+    assert.deepStrictEqual(await p.evaluate(() => [G.awake, G.gold, awake('ember'), awake('bell'), !!document.querySelector('[data-relic="ember"][data-awake]'), document.getElementById('pk-do').style.visibility]), [['ember'], 11000, true, false, true, 'hidden']);
+    const r = await p.evaluate(() => { closeGeneric(); G.relics = Object.keys(RELICS); G.relicsOn = ['ember', 'mirror']; const g = G.gold; shadeFalls({ shade: {} }); const a = [...G.awake]; G.awake = Object.keys(RELICS); shadeFalls({ shade: {} }); saveGame(); return [a, G.gold - g]; }); assert.deepStrictEqual(r, [['ember', 'mirror'], 2500]);
+    await p.reload(); await p.waitForTimeout(400); assert.strictEqual(await p.evaluate(() => { loadGame(); beginAgain(); return G.awake.length; }), 8, 'kept for the next run');
+  },
+  async 'a chest left in New Game+ is found by the next new hero, once'({ open }) {
+    const p = await open('v2.html'); await newHero(p); const chest = () => p.evaluate(() => DECOR.filter(d => d.interact === 'gift').length); assert.strictEqual(await chest(), 0);
+    const left = await p.evaluate(() => { while (DLG) endDialogue(); G.name = 'Mira'; G.ng = 5; G.gold = 21000; const w = () => giftWare(), a = w(); a.run(); const b = w(); b.run(); const none = G.gold; loadFloor(6); const deep = DECOR.some(d => d.interact === 'gift'); G.ng = 0; G.daily = 20260101; loadFloor(1); const daily = DECOR.some(d => d.interact === 'gift'); G.daily = false; return [a.can, b.can, b.cost, none, deep, daily]; });
+    assert.deepStrictEqual(left, [true, false, 'waiting', 11000, false, false]);
+    await p.evaluate(() => localStorage.removeItem(SAVE_KEY)); await p.reload(); await p.waitForTimeout(400); await newHero(p); await p.evaluate(() => { while (DLG) endDialogue(); ENEMIES = []; }); assert.strictEqual(await chest(), 1);
+    const got = await p.evaluate(() => { const d = DECOR.find(d => d.interact === 'gift'), v = G.inv['Vial of Revive'] || 0, near = mdist(d, G) <= 8 && VIS[d.y][d.x]; interactDecor(d); const rare = Object.keys(G.inv).filter(n => /^Rare /.test(n)); return [near, rare.length, ITEMS[rare[0]].rarity, G.inv['Vial of Revive'] - v, giftWaiting(), busy, !!DLG && JSON.stringify(DLG).includes('Mira')]; });
+    assert.deepStrictEqual(got, [true, 1, 'rare', 1, null, false, true]); assert.strictEqual(await p.evaluate(() => { while (DLG) endDialogue(); loadFloor(1); return DECOR.some(d => d.interact === 'gift'); }), false);
+    await p.evaluate(() => { localStorage.setItem(GIFT_KEY, '{"base":"<img>","from":"x"}'); loadFloor(1); }); assert.strictEqual(await chest(), 0, 'a broken note is ignored'); await p.evaluate(() => { G.name = 'M'; leaveGift(); G.diff = 'hard'; loadFloor(1); interactDecor(DECOR.find(d => d.interact === 'gift')); }); assert(await p.evaluate(() => document.getElementById('msg-log').innerText.includes('Health Potion')));
+  },
   async 'the hourglass takes back a whole turn'({ open }) {
     const p = await arena(open, 0);
     await p.evaluate(async () => {

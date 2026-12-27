@@ -169,8 +169,8 @@ function slots(){
   add('shove','🤜','Shove','bonus',!!AIM&&AIM.kind==='shove',()=>setAim({kind:'shove',name:'shove'}),'Push a foe back, off balance or into something worse. Tip over a brazier.');
   Object.keys(G.inv).filter(n=>G.inv[n]>0&&ITEMS[n]&&(ITEMS[n].use==='throw'||ITEMS[n].use==='scroll')).forEach(n=>add('it-'+n,`⟦${n}⟧`,n,ITEMS[n].use==='throw'?flaskCost():'action',!!AIM&&AIM.name===n,()=>useItem(n),ITEMS[n].desc,false,G.inv[n]));
   const q=quickPotion();if(q)add('potion',`⟦${q}⟧`,q,'bonus',false,()=>useItem(q),ITEMS[q].desc,G.hp>=G.maxHp,G.inv[q]);
-  for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,t==='bombs'?flaskCost():Q.cost,!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
-  if(relic('hourglass'))add('rl-glass','⟦Drowned Hourglass⟧','Hourglass','',false,turnGlass,glassSpent()?'Its sand is spent on this floor.':'Take back your whole last turn, and everything that followed. Once a floor, in a fight.',!FIGHT||glassSpent()||!PAST.length);
+  for(const t in TOOLS)if(hasTool(t)){const Q=TOOLS[t];add('tl-'+t,Q.icon,Q.name,toolCost(t),!!AIM&&AIM.kind==='tool'&&AIM.name===t,()=>setAim({kind:'tool',name:t}),Q.tip,t==='bombs'&&!(G.bombs>0),t==='bombs'?G.bombs:'');}
+  if(relic('hourglass'))add('rl-glass','⟦Drowned Hourglass⟧','Hourglass','',false,turnGlass,glassSpent()?'Its sand is spent on this floor.':`Take back your whole last turn, and everything that followed. ${awake('hourglass')?'Twice':'Once'} a floor, in a fight.`,!FIGHT||glassSpent()||!PAST.length,(awake('hourglass')?2:1)-glassTurns());
   add('pack','🎒','Pack','',false,()=>openInventory(),'Everything you carry (E)'+(packUpgrade()?'. Something in it beats what you wear.':''));L.at(-1).up=packUpgrade();
   if(!FIGHT)add('rest','🏕','Rest','',false,shortRest,'Heal and recover abilities. '+(restsPerFloor()>1?'Two':'One')+' per floor.',(G.rests??2)<=0,G.rests??2);
   return L;

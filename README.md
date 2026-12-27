@@ -75,7 +75,7 @@ Tools work in fights too. The lantern lights oil and exposes a foe, bombs go off
 
 At level 3 you choose one of two paths for your class. At 6, 10 and 13 you learn a power from a list of five, and at 16 your path is perfected. That makes 20 builds for each of the seven classes, before you take levels in a second one.
 
-Beat Vol'tharix and you can go again. New Game+ starts the same hero on floor 6, against tougher and stranger company. Each time you choose a curse, which comes with a reward, and the curses add up. The merchant now also sells **relics**: eight rare things that change how you fight, three of them on offer each run. They cost a lot of gold, they are yours for good, and you can wear two at a time. Each run up to **New Game+5** is harder than the last and adds something new; the curse screen tells you what is coming.
+Beat Vol'tharix and you can go again. New Game+ starts the same hero on floor 6, against tougher and stranger company. Each time you choose a curse, which comes with a reward, and the curses add up. The merchant now also sells **relics**: eight rare things that change how you fight, three of them on offer each run. They cost a lot of gold, they are yours for good, and you can wear two at a time. Later he can **awaken** the ones you own, so they do their work better, or carry a chest up to floor 1 for your next new hero to find. Each run up to **New Game+5** is harder than the last and adds something new; the curse screen tells you what is coming.
 
 Every menu works by keyboard too: arrow keys or `Tab` to move, `Enter` to pick, or press a choice's number.
 
@@ -180,7 +180,7 @@ Then open `http://localhost:8000/`. (Serve it over HTTP rather than opening the 
 |---|---|
 | `Main.html` | The original pixel-art version, complete in one file |
 | `tiles.png` | Sprite sheet |
-| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, `again.js` New Game+, `relics.js` its relics, `summit.js` what each later run adds, `runs.js` keeping saved runs safe, `tips.js` the first-time tips, and the other scripts paint: there are no image files |
+| `v2.html`, `v2/` | The repainted version. `game.js` holds the rules, `combat.js` the fighting, `puzzles.js` the tools and puzzle rooms, `bosses.js` the soul jars and boss openings, `deep.js` floors 6 to 9 and their monsters, `powers.js` the paths and powers, `again.js` New Game+, `relics.js` its relics, `summit.js` what each later run adds, `gift.js` the chest left for the next hero, `runs.js` keeping saved runs safe, `tips.js` the first-time tips, and the other scripts paint: there are no image files |
 | `tests/v2-smoke.js` | Browser checks for v2 (`node tests/v2-smoke.js`, needs Playwright) |
 | `index.html` | Redirect into v2 |
 | `manifest.json`, `sw.js`, `icon-*.png` | Installable-app and offline support |

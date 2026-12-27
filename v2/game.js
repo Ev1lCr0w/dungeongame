@@ -1158,12 +1158,12 @@ function spellAttack(c,e,dmgDice,type){
   let d=roll(dmgDice)+spellPower();if(crit)d+=roll(dmgDice);
   if(e.marked)d+=roll('1d6');
   msg(`${c.name}'s spell ${crit?'CRITS':'hits'} the ${e.name} for ${d} ${type}!`,crit?'crit':'magic');
-  damageEnemy(e,d,type);if(type==='radiant')kindle(e);return true;
+  damageEnemy(e,d,type);scorch(e);if(type==='radiant')kindle(e);return true;
 }
 function saveSpell(c,e,abil,dmgDice,type){
   let d=roll(dmgDice)+spellPower();if(firstBlow())d+=roll(dmgDice);if(FIGHT)FIGHT.opened=true;
   if(rollSave(e,abil,spellDC(c))){d=0;msg(`${e.name} dodges the ${type} flame!`,'magic');spawnText(e.x,e.y,'save','#9b8870',14);}
-  else{msg(`${type[0].toUpperCase()+type.slice(1)} engulfs the ${e.name} for ${d}!`,'magic');damageEnemy(e,d,type);if(type==='radiant')kindle(e);}
+  else{msg(`${type[0].toUpperCase()+type.slice(1)} engulfs the ${e.name} for ${d}!`,'magic');damageEnemy(e,d,type);scorch(e);if(type==='radiant')kindle(e);}
   return true;
 }
 function dealSpell(c,e,d,type,label){
@@ -1773,7 +1773,7 @@ function loadFloor(floor){
     }
   }
   if(PET)DECOR=DECOR.filter(d=>d.type!=='wolfcage');
-  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();layFallen(floor);dealDaily(floor+200);layPits(floor);freeDice();placeMerchant(floor);
+  dealDaily(floor+100);layPuzzles(floor);if(G.ng)layCurses();layFallen(floor);dealDaily(floor+200);layPits(floor);freeDice();placeMerchant(floor);placeGift(floor);
   VIS=computeFOV(G.x,G.y);
   resizeCanvas();
   enterFloor();
@@ -2043,6 +2043,7 @@ function interactDecor(d){
   if(busy||gameOver||DLG)return;
   if(d.interact==='pz'){puzzleUse(d);return;}
   if(d.interact==='merchant'&&!FIGHT){visitMerchant();return;}
+  if(d.interact==='gift'&&!FIGHT){openGift(d);return;}
   if(FIGHT&&!/open|smash/.test(d.interact)){msg('Not while there are foes about.','sys');return;}
   if(!spend('action'))return;
   if(d.type==='oilbarrel'){busy=true;spillBarrel(d);endPlayerTurn();return;}

@@ -263,12 +263,12 @@ function chainFx(a,b){CHAIN={a,b:{x:b.x,y:b.y},t:1};}
 function toolIntent(t,foe,I){
   const id=AIM.name,Q=TOOLS[id],d=decorAt(t.x,t.y),straight=(t.x===G.x)!==(t.y===G.y);I.kind='tool';I.using=Q.name;
   if(!foe&&!floorTile(t.x,t.y)&&!SECRETS.some(s=>s.x===t.x&&s.y===t.y))return null;
-  const qc=id==='bombs'?flaskCost():Q.cost;
-  if(FIGHT&&!FIGHT[qc]){I.ok=false;I.why=`No ${qc==='action'?'action':'bonus action'} left`;}
+  const qc=toolCost(id);
+  if(FIGHT&&qc&&!FIGHT[qc]){I.ok=false;I.why=`No ${qc==='action'?'action':'bonus action'} left`;}
   else if(dist(t,G)>(id==='hook'?hookReach()+1:Q.range)){I.ok=false;I.why='Out of range';}
   else if(!los(G.x,G.y,t.x,t.y)){I.ok=false;I.why='Something is in the way';}
   if(id==='bombs'){I.radius=1;if(!(G.bombs>0)){I.ok=false;I.why='No bombs left on this floor';}else if(I.ok&&!foe&&(!floorTile(t.x,t.y)||(d&&d.solid)||pitAt(t.x,t.y))){I.ok=false;I.why='It needs open floor';}
-    const [a,b]=span('3d6',G.floor*2),n=ENEMIES.filter(e=>!e.dead&&inView(e)&&dist(e,t)<=1).length;I.notes.push(`${a}–${b} to all beside it, after your foes move.`);if(n)I.notes.push(`${n} in the blast now.`);if(foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){const [p,q]=span('6d6',G.floor*3);I.notes=[knows('choke')?`Down its throat: ${p}–${q}, and it loses its breath.`:'Its jaws are wide open…'];}if(dist(G,t)<=1)I.warn='You are standing in the blast.';}
+    const [a,b]=span('3d6',G.floor*2),n=ENEMIES.filter(e=>!e.dead&&inView(e)&&dist(e,t)<=1).length;I.notes.push(`${a}–${b} to all beside it, ${awake('satchel')?'at once':'after your foes move'}.`);if(n)I.notes.push(`${n} in the blast now.`);if(foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){const [p,q]=span('6d6',G.floor*3);I.notes=[knows('choke')?`Down its throat: ${p}–${q}, and it loses its breath.`:'Its jaws are wide open…'];}if(dist(G,t)<=1)I.warn='You are standing in the blast.';}
   if(id==='lantern'){if(foe)I.notes.push('Burns 1–6. Your next attack on it has advantage.');else if(d&&d.type==='oilbarrel')I.notes.push('The barrel will explode.');else if(surfAt(t.x,t.y)==='oil')I.notes.push('The oil will catch fire.');else if(d&&d.type==='torch')I.notes.push('Lights the torch.');else return null;}
   if(id==='hook'){
     const it=ITEMS_ON.find(q=>q.x===t.x&&q.y===t.y);
@@ -283,9 +283,9 @@ function useTool(id,t,foe){
   const Q=TOOLS[id];AIM=null;TAPPED=null;KEYFOE=null;
   const hostile=foe||(id==='bombs'&&ENEMIES.find(e=>!e.dead&&inView(e)&&dist(e,t)<=1));
   if(!FIGHT&&hostile)beginFight(!hostile.aware,hostile);
-  if(!spend(id==='bombs'?flaskCost():Q.cost))return;busy=true;
+  {const c=toolCost(id);if(c&&!spend(c))return;}if(id==='hook')pTurn().thrown=true;busy=true;
   if(id==='bombs'&&foe&&isDrake(foe)&&foe.plan&&foe.plan.k==='breath'){G.bombs--;sfx('miss',{id:'fuse'});fireProjectile(G,foe,'#ffb04a',()=>{chokeOnBomb(foe);endPlayerTurn();});return;}
-  if(id==='bombs'){G.bombs--;sfx('miss',{id:'fuse'});fireProjectile(G,t,'#ffb04a',()=>{BOMBS.push({x:t.x,y:t.y,t:FIGHT?1:3});if(!FIGHT)msg('Hiss… three steps to get clear.','warn');endPlayerTurn();});return;}
+  if(id==='bombs'){G.bombs--;sfx('miss',{id:'fuse'});fireProjectile(G,t,'#ffb04a',()=>{if(FIGHT&&awake('satchel')){blowUp(t);endPlayerTurn();return;}BOMBS.push({x:t.x,y:t.y,t:FIGHT?1:3});if(!FIGHT)msg('Hiss… three steps to get clear.','warn');endPlayerTurn();});return;}
   if(id==='lantern'){
     sfx('fire',{id:'ignite'});fireProjectile(G,t,'#ffc25a',()=>{const d=decorAt(t.x,t.y);
       if(d&&d.type==='torch')lightTorch(d);

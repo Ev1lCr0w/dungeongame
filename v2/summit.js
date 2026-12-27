@@ -76,6 +76,7 @@ function shadeMirror(e,dmg,type){ // your first spell at it comes back, as it wo
 function shadeFalls(e){
   if(!e.shade)return;
   const L=shuffle(Object.keys(RELICS).filter(id=>!ownsRelic(id)&&(!RELICS[id].tool||hasTool(RELICS[id].tool)))),id=L[0];flashBanner('You are the one who walks on','#c9a2e8');
+  const asleep=shuffle((G.relics||[]).filter(k=>!isAwake(k)));if(!id&&asleep.length){hear('levelup');msg('The Shade comes apart, and something of yours stirs.','loot');awaken(asleep.find(k=>relic(k))||asleep[0]);return;}
   if(!id){const g=2500;G.gold+=g;msg(`The Shade comes apart. ${g} gold falls out of nothing.`,'loot');return;}
   G.relics=[...(G.relics||[]),id];if((G.relicsOn||[]).length<relicsMax())G.relicsOn=[...(G.relicsOn||[]),id];
   hear('levelup');msg(`The Shade comes apart, and leaves the ${RELICS[id].name} in your hand. ${relicAbout(id)}`,'loot');
